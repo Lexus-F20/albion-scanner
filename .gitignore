@@ -20,3 +20,6 @@ app/android/capacitor-cordova-android-plugins/build/
 app/android/local.properties
 app/android/app/src/main/assets/public/
 .DS_Store
+
+# локальный запуск wrangler
+.wrangler/
