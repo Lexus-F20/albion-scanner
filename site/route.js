@@ -8,6 +8,8 @@ const ROUTE_DEFAULTS = {
 };
 let rs = { ...ROUTE_DEFAULTS, ...store.get("routeSettings", {}) };
 let routeDeals = [];
+let routeExcluded = new Set();   // убранные из рейса позиции (предмет|качество) — вместо них подбираются следующие
+let routePlan = [];
 
 const saveRs = () => store.set("routeSettings", rs);
 const kg = n => (n >= 100 ? Math.round(n) : n.toFixed(1).replace(".", ",")) + " кг";
@@ -43,6 +45,10 @@ function planLoad(list, budget, capacity) {
   return picked;
 }
 
+function addRouteToJournal(p, qty) {
+  addToJournal({ item: p.item, quality: p.quality, qty, buy: p.buy, from: p.from, to: p.to, planSell: p.sell, mode: p.mode });
+}
+
 async function routeScan() {
   const btn = $("#routeBtn"), prog = $("#routeProgress");
   if (rs.from === rs.to) { $("#routeSummary").textContent = "Выбери разные города."; return; }
@@ -54,6 +60,7 @@ async function routeScan() {
     const prices = await fetchPrices(ids, settings.qualities, (d, n) => setProg("Загружаю цены…", d, n), [rs.from, rs.to]);
     const s = { ...settings, from: [rs.from], to: [rs.to], modes: rs.modes, safeOnly: false, minProfit: 1, minRoi: 3, maxBuy: rs.budget };
     routeDeals = findDeals(prices, s);
+    routeExcluded = new Set();
     await enrichDeals(routeDeals, (d, n) => setProg("Проверяю спрос…", d, n), 800);
     routeDeals = routeDeals.filter(d => d.vol != null && d.vol >= rs.minVol && !(d.warn || []).some(w => w.startsWith("Цена продажи")));
     drawRoute();
@@ -65,7 +72,8 @@ async function routeScan() {
 }
 
 function drawRoute() {
-  const plan = planLoad(routeDeals, rs.budget, rs.capacity);
+  const plan = planLoad(routeDeals.filter(d => !routeExcluded.has(d.item + "|" + d.quality)), rs.budget, rs.capacity);
+  routePlan = plan;
   const cost = plan.reduce((a, p) => a + p.qty * p.buy, 0);
   const profit = plan.reduce((a, p) => a + p.qty * p.profit, 0);
   const weight = plan.reduce((a, p) => a + p.qty * p.weight, 0);
@@ -89,7 +97,15 @@ function drawRoute() {
     <td data-label="Вес" class="num">${kg(p.qty * p.weight)}</td>
     <td data-label="Продаж/день" class="num">${p.vol >= 10 ? Math.round(p.vol) : p.vol.toFixed(1).replace(".", ",")}</td>
     <td data-label="Прибыль" class="num"><span class="profit">+${fmt(p.qty * p.profit)}</span>${altProfitLine(p.qty * p.profitAlt)}<div class="sub">${Math.round(p.roi)}%</div></td>
+    <td data-label="Действия" class="num route-actions">
+      <input type="number" class="qty-input" min="1" value="${p.qty}" aria-label="Сколько купил" title="Сколько штук реально купил">
+      <button class="btn ghost small" data-add title="Записать покупку в «Мои сделки»">＋</button>
+      <button class="icon-del" data-remove title="Убрать из рейса — подберётся замена" aria-label="Убрать из рейса">✕</button>
+    </td>
   </tr>`).join("");
+  $("#routeTools").hidden = !plan.length && !routeExcluded.size;
+  $("#routeRestore").hidden = !routeExcluded.size;
+  $("#routeRestore").textContent = `Вернуть убранные (${routeExcluded.size})`;
   $("#routeSummary").textContent = routeDeals.length
     ? `${CITY_RU[rs.from]} → ${CITY_RU[rs.to]}: выгодных сделок ${routeDeals.length}, в рейс взято ${plan.length}. Количество ограничено спросом: своим лотом — не больше половины продаж за ${rs.days} дн., сразу в заказ — до 20% дневных продаж.`
     : "";
@@ -122,7 +138,31 @@ function initRoute() {
     [rs.from, rs.to] = [rs.to, rs.from]; $("#rFrom").value = rs.from; $("#rTo").value = rs.to; saveRs();
   });
   $("#routeBtn").addEventListener("click", routeScan);
-  $("#routeTable tbody").addEventListener("click", e => { const tr = e.target.closest("tr"); if (tr) openItem(tr.dataset.item, +tr.dataset.q); });
+  $("#routeTable tbody").addEventListener("click", e => {
+    const tr = e.target.closest("tr"); if (!tr) return;
+    const key = tr.dataset.item + "|" + tr.dataset.q;
+    if (e.target.closest("[data-remove]")) { routeExcluded.add(key); drawRoute(); return; }
+    if (e.target.closest("[data-add]")) {
+      const p = routePlan.find(x => x.item === tr.dataset.item && x.quality === +tr.dataset.q);
+      const qty = Math.max(1, +tr.querySelector(".qty-input").value || p.qty);
+      addRouteToJournal(p, qty);
+      const b = e.target.closest("[data-add]"); b.textContent = "✓"; b.disabled = true;
+      return;
+    }
+    if (e.target.closest("input, button")) return;
+    openItem(tr.dataset.item, +tr.dataset.q);
+  });
+  $("#routeRestore").addEventListener("click", () => { routeExcluded.clear(); drawRoute(); });
+  $("#routeAddAll").addEventListener("click", () => {
+    $$("#routeTable tbody tr").forEach(tr => {
+      const b = tr.querySelector("[data-add]"); if (!b || b.disabled) return;
+      const p = routePlan.find(x => x.item === tr.dataset.item && x.quality === +tr.dataset.q);
+      addRouteToJournal(p, Math.max(1, +tr.querySelector(".qty-input").value || p.qty));
+      b.textContent = "✓"; b.disabled = true;
+    });
+    $("#routeAddAll").textContent = "✓ Записано в «Мои сделки»";
+    setTimeout(() => { $("#routeAddAll").textContent = "Записать весь рейс в «Мои сделки»"; }, 3000);
+  });
   if (window.innerWidth < 720) $("#routePanel").open = false;
 }
 

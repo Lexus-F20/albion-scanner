@@ -258,6 +258,15 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
 .fresh-panel { margin-top: 14px; }
 .fresh-panel summary { font-weight: 600; }
 .live-toggle input:checked + * , .live-toggle:has(input:checked) { color: var(--text); font-weight: 600; }
+.route-tools { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 0 0 12px; }
+.route-actions { white-space: nowrap; }
+.qty-input { width: 70px; min-height: 32px !important; padding: 4px 6px !important; text-align: right; }
+.route-actions .btn.small { padding: 5px 10px; }
+.journal td { vertical-align: top; }
+.sell-row td { background: var(--surface-2); }
+.sell-form { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.sell-form input { width: 120px; min-height: 34px; }
+.csv-box { width: 100%; margin-top: 10px; font: 12px/1.4 ui-monospace, monospace; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
 .help-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
 .help-grid p { margin: 0; color: var(--text-2); }
 .footer { padding: 28px 16px 36px; font-size: 13px; text-align: center; }

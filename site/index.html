@@ -351,9 +351,14 @@
     <div id="routeProgress" class="progress" hidden><div class="progress-bar"></div><span class="progress-text"></span></div>
     <div id="routeSummary" class="summary" style="margin-top:16px"></div>
     <div class="calc-result" id="routeStats" style="margin-bottom:14px"></div>
+    <div class="route-tools" id="routeTools" hidden>
+      <button class="btn primary small" id="routeAddAll">Записать весь рейс в «Мои сделки»</button>
+      <button class="btn ghost small" id="routeRestore" hidden></button>
+      <span class="muted small">✕ — убрать позицию (на её место подберётся другая) · ＋ — записать покупку с указанным количеством</span>
+    </div>
     <div class="table-wrap">
       <table class="deals" id="routeTable">
-        <thead><tr><th>Предмет</th><th class="num">Купить</th><th class="num">Продать</th><th class="num">Вес</th><th class="num">Продаж/день</th><th class="num">Прибыль</th></tr></thead>
+        <thead><tr><th>Предмет</th><th class="num">Купить</th><th class="num">Продать</th><th class="num">Вес</th><th class="num">Продаж/день</th><th class="num">Прибыль</th><th class="num" title="Сколько купил · записать · убрать">Купил</th></tr></thead>
         <tbody></tbody>
       </table>
       <div id="routeEmpty" class="empty"><div class="empty-icon" aria-hidden="true">🐂</div><p>Выбери маршрут и нажми <b>«Собрать рейс»</b>.</p></div>
@@ -427,6 +432,18 @@
           <button class="btn primary small" type="submit">Добавить</button>
         </form>
         <div class="table-wrap flat"><table class="prices" id="watchTable"></table></div>
+      </div>
+      <div class="panel wide-panel" id="journalPanel">
+        <div class="chart-head"><h3>📒 Мои сделки</h3>
+          <div class="presets" role="group" aria-label="Показать">
+            <button class="pill active" data-jview="active">В пути</button><button class="pill" data-jview="sold">Проданные</button><button class="pill" data-jview="all">Все</button>
+            <button class="btn ghost small" id="journalExport">Скопировать для Excel</button>
+          </div></div>
+        <p class="muted small-note">Записывай покупки из «Рейса», а после продажи жми «Продал» — журнал посчитает реальную прибыль с налогами. Хранится в этом браузере.</p>
+        <div class="calc-result" id="journalStats"></div>
+        <div id="journalBox"></div>
+        <textarea id="journalCsv" class="csv-box" rows="4" hidden aria-label="Таблица для копирования"></textarea>
+        <div class="muted small" id="journalCopied"></div>
       </div>
       <div class="panel wide-panel">
         <div class="chart-head"><h3>🪙 Курс золота</h3><span class="muted" id="goldNow"></span></div>
@@ -518,6 +535,7 @@
 <script src="craft.js"></script>
 <script src="my.js"></script>
 <script src="pvp.js"></script>
+<script src="journal.js"></script>
 <script src="route.js"></script>
 <script src="analytics.js"></script>
 </body>
