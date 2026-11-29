@@ -92,6 +92,8 @@ DEFAULT_CONFIG = {
     "guild": {"name": "", "id": ""},
     "killboard": {"channel_id": 0, "poll_seconds": 60, "min_fame": 0, "show_kills": True, "show_deaths": True, "weekly_top": True},
     "regear": {"slots": ["MainHand", "OffHand", "Head", "Armor", "Shoes", "Cape"]},
+    "realtime": {"enabled": False, "channel_id": 0, "min_profit": 20000, "min_roi_percent": 15,
+                 "max_age_minutes": 60, "cooldown_minutes": 30},
 }
 
 
@@ -162,7 +164,7 @@ def load_config():
         sys.exit(0)
     cfg = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
     merged = {**DEFAULT_CONFIG, **cfg}
-    for key in ("telegram", "discord", "discord_bot", "guild", "killboard", "regear"):
+    for key in ("telegram", "discord", "discord_bot", "guild", "killboard", "regear", "realtime"):
         merged[key] = {**DEFAULT_CONFIG[key], **cfg.get(key, {})}
     if merged["server"] not in API_HOSTS:
         sys.exit(f"Неизвестный сервер '{merged['server']}'. Варианты: {', '.join(API_HOSTS)}")

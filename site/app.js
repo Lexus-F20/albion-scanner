@@ -256,6 +256,7 @@ async function scan() {
   setProg(0, 1);
   try {
     const prices = await fetchPrices(ids, settings.qualities, setProg);
+    renderFreshness(prices);
     deals = findDeals(prices, settings);
     $(".progress-bar", prog).style.width = "0%";
     await enrichDeals(deals, (d, t) => {
@@ -295,6 +296,41 @@ function setAuto() {
   if ($("#autoScan").checked) autoTimer = setInterval(scan, settings.autoMinutes * 60000);
 }
 
+/* ---------------------------------------------------------------- свежесть цен по городам */
+
+function renderFreshness(prices) {
+  const now = Date.now(), ages = {};
+  for (const c of CITIES) ages[c] = [];
+  for (const p of prices) {
+    const a = ages[p.city]; if (!a) continue;
+    for (const k of ["sell_price_min_date", "buy_price_max_date"]) {
+      const d = parseDate(p[k]);
+      if (d) a.push((now - d.getTime()) / 36e5);
+    }
+  }
+  const rows = CITIES.map(c => {
+    const a = ages[c].sort((x, y) => x - y);
+    return { c, n: a.length, last: a.length ? a[0] : null, median: a.length ? a[Math.floor(a.length / 2)] : null,
+             fresh: a.length ? a.filter(x => x <= 1).length / a.length : 0 };
+  }).sort((x, y) => (x.median ?? 1e9) - (y.median ?? 1e9));
+  // оцениваем город по типичному возрасту цен, а не по одной самой свежей
+  const level = r => r.median == null ? "bad" : r.median <= 3 ? "good" : r.median <= 12 ? "mid" : "bad";
+  const badge = { good: "🟢 свежо", mid: "🟡 так себе", bad: "🔴 устарело" };
+  $("#freshTable").innerHTML = `<thead><tr><th>Город</th><th>Обычный возраст цен</th><th class="num">Свежее 1 ч</th><th>Последнее обновление</th><th>Состояние</th></tr></thead><tbody>` +
+    rows.map(r => `<tr><td>${CITY_RU[r.c]}</td><td>${r.median != null ? ago(r.median) : "нет данных"}</td>
+      <td class="num">${r.n ? Math.round(r.fresh * 100) + "%" : "—"}</td>
+      <td>${r.last != null ? ago(r.last) + " назад" : "—"}</td><td>${badge[level(r)]}</td></tr>`).join("") + "</tbody>";
+  const stale = rows.filter(r => level(r) === "bad").map(r => CITY_RU[r.c]);
+  $("#freshSummary").textContent = stale.length ? `· устарели: ${stale.join(", ")}` : "· цены в норме";
+  $("#freshPanel").hidden = false;
+}
+
+function initHelpBanner() {
+  const b = $("#helpBanner");
+  if (!store.get("helpBannerHidden", false)) b.hidden = false;
+  $("#helpBannerClose").addEventListener("click", () => { b.hidden = true; store.set("helpBannerHidden", true); });
+}
+
 /* ---------------------------------------------------------------- таблица сделок */
 
 function visibleDeals() {
@@ -304,6 +340,7 @@ function visibleDeals() {
     if (view.preset === "safe" && d.risky) return false;
     if (view.preset === "instant" && d.mode !== "instant") return false;
     if (view.preset === "reliable" && !(d.vol >= 3 && d.warn && !d.warn.length)) return false;
+    if (view.preset === "fresh" && !(d.age <= 1)) return false;
     if (settings.minVolume > 0 && !(d.vol >= settings.minVolume)) return false;
     if (q) {
       const it = ITEMS[d.item] || [d.item, d.item];
@@ -643,6 +680,7 @@ function initTheme() {
 }
 
 function initDealsUI() {
+  initHelpBanner();
   $("#scanBtn").addEventListener("click", scan);
   $("#autoScan").addEventListener("change", () => { setAuto(); if ($("#autoScan").checked && !deals.length) scan(); });
   const nb = $("#notifyBtn");

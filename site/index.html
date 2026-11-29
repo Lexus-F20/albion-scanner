@@ -127,6 +127,23 @@
       </div>
     </details>
 
+    <div class="help-banner" id="helpBanner" hidden>
+      <div>
+        <b>🔄 Хочешь цены свежее?</b>
+        Цены собирают сами игроки. Поставь бесплатный
+        <a href="https://www.albion-online-data.com/" target="_blank" rel="noopener">клиент Albion Data</a>,
+        запускай вместе с игрой и открывай рынки — цены этих городов обновятся для всех через пару минут.
+        <a href="#help">Подробнее</a>
+      </div>
+      <button type="button" class="icon-del" id="helpBannerClose" aria-label="Скрыть подсказку" title="Скрыть">✕</button>
+    </div>
+
+    <details class="panel fresh-panel" id="freshPanel" hidden>
+      <summary>Свежесть цен по городам <span class="muted" id="freshSummary"></span></summary>
+      <p class="muted small-note">Когда цены в городе последний раз обновлялись. Город с устаревшими ценами — зайди туда с клиентом Albion Data и открой рынок.</p>
+      <div class="table-wrap flat"><table class="prices" id="freshTable"></table></div>
+    </details>
+
     <div id="progress" class="progress" hidden><div class="progress-bar"></div><span class="progress-text"></span></div>
 
     <div class="results-head">
@@ -136,6 +153,7 @@
         <button class="pill" data-preset="safe">Без риска</button>
         <button class="pill" data-preset="instant">Продать сразу</button>
         <button class="pill" data-preset="reliable" title="Продаётся от 3 штук в день и без подозрительных цен">Надёжные</button>
+        <button class="pill" data-preset="fresh" title="Обе цены обновлялись не больше часа назад">Свежие (до 1 ч)</button>
       </div>
       <input type="search" id="dealSearch" placeholder="Поиск по названию…">
     </div>
@@ -475,6 +493,13 @@
         <p><b>Android (Chrome):</b> меню ⋮ → «Установить приложение» или кнопка «📲 Установить» вверху.<br>
         <b>iPhone (Safari):</b> кнопка «Поделиться» → «На экран Домой».<br>
         Приложение открывается на весь экран и запускается даже без интернета (для цен интернет, конечно, нужен).</p>
+      </article>
+      <article class="panel">
+        <h3>🔄 Как сделать цены свежее</h3>
+        <p>1. Скачай клиент на <a href="https://www.albion-online-data.com/" target="_blank" rel="noopener">albion-online-data.com</a> (Windows, Mac, Linux).<br>
+        2. Запусти его вместе с игрой — он только читает данные рынка, ничего не меняет в игре.<br>
+        3. Открывай рынки в городах и листай нужные категории — через пару минут цены обновятся на сайте у всех.<br>
+        Работает только с ПК-версией игры. Чем больше игроков с клиентом, тем свежее цены.</p>
       </article>
       <article class="panel">
         <h3>Помоги данным</h3>

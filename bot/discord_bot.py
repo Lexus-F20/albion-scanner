@@ -9,6 +9,9 @@ Albion Online — Discord-бот со сделками и ценами.
   /status  — когда было последнее сканирование
   /scan    — просканировать прямо сейчас (только для админов сервера)
   /player, /guild, /battles, /battle, /regear, /regear_player, /kill — гильдия и PvP
+  /top, /week, /topkills, /topbattles — топы
+
+Мгновенные сделки: бот слушает поток новых цен и сразу сообщает о выгодной сделке (realtime.py).
 
 Плюс килборд: бот сам публикует убийства и смерти участников гильдии.
 
@@ -35,6 +38,7 @@ except ImportError:
 
 import albion_scanner as core
 from guild_features import GuildFeatures
+from realtime import RealtimeWatcher
 
 SENT_DISCORD_PATH = core.BASE_DIR / "sent_discord.json"
 GOLD = 0xE5B04A
@@ -135,9 +139,11 @@ class AlbionBot(discord.Client):
             self.sent = {}
         register_commands(self)
         self.guild_features = GuildFeatures(self)
+        self.realtime = RealtimeWatcher(self)
 
     async def setup_hook(self):
         await self.guild_features.start()
+        await self.realtime.start()
         await self.tree.sync()
         self.scan_loop.change_interval(minutes=self.cfg["scan_interval_minutes"])
         self.scan_loop.start()
@@ -149,6 +155,7 @@ class AlbionBot(discord.Client):
         async with self.scan_lock:
             core.log(f"Сканирую {len(self.items)} предметов...")
             prices = await asyncio.to_thread(core.fetch_prices, self.items, self.cfg)
+            self.realtime.seed(prices)  # мгновенным сделкам есть с чем сравнивать новые цены
             self.deals = core.find_deals(prices, self.cfg)
             self.last_scan = datetime.now(timezone.utc)
             core.log(f"Найдено сделок: {len(self.deals)}")
