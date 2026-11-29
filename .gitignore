@@ -1,0 +1,22 @@
+# секреты — никогда не коммитить
+bot/config.json
+app/albion-release.keystore
+app/keystore.properties
+*.keystore
+*.jks
+
+# временные и служебные файлы
+__pycache__/
+bot/items_cache.json
+bot/killboard_state.json
+bot/sent_*.json
+bot/deals.csv
+node_modules/
+app/www/
+app/android/.gradle/
+app/android/build/
+app/android/app/build/
+app/android/capacitor-cordova-android-plugins/build/
+app/android/local.properties
+app/android/app/src/main/assets/public/
+.DS_Store

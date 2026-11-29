@@ -1,0 +1,704 @@
+"use strict";
+/* Торговый сканер Albion — всё работает в браузере, данные: Albion Online Data Project */
+
+const API = {
+  europe: "https://europe.albion-online-data.com",
+  west: "https://west.albion-online-data.com",
+  east: "https://east.albion-online-data.com",
+};
+const CITIES = ["Bridgewatch", "Martlock", "Lymhurst", "Fort Sterling", "Thetford", "Caerleon", "Brecilien", "Black Market"];
+const CITY_RU = {
+  "Bridgewatch": "Бриджуотч", "Martlock": "Мартлок", "Lymhurst": "Лимхёрст", "Fort Sterling": "Форт Стерлинг",
+  "Thetford": "Тетфорд", "Caerleon": "Карлеон", "Brecilien": "Брецилиэн", "Black Market": "Чёрный рынок",
+};
+// цвет закреплён за городом (а не за порядком), чтобы не менялся при фильтрации
+const CITY_COLOR = Object.fromEntries(CITIES.map((c, i) => [c, `var(--s${i + 1})`]));
+const RISKY = new Set(["Caerleon", "Black Market", "Brecilien"]);
+const QUALITY_RU = { 1: "Обычное", 2: "Хорошее", 3: "Выдающееся", 4: "Превосходное", 5: "Шедевр" };
+const CATEGORIES = {
+  weapons: ["Оружие", /_(MAIN|2H|OFF)_(?!TOOL)/],
+  armor: ["Броня", /_(HEAD|ARMOR|SHOES)_/],
+  accessories: ["Сумки и плащи", /_(BAG|CAPE)(?:_|@|$)/],
+  resources: ["Ресурсы", /^T\d_(WOOD|ORE|HIDE|FIBER|ROCK|PLANKS|METALBAR|LEATHER|CLOTH|STONEBLOCK)(_LEVEL\d)?(@\d)?$/],
+  artifacts: ["Артефакты", /_ARTEFACT_/],
+  mounts: ["Маунты", /_MOUNT_/],
+  consumables: ["Зелья и еда", /_(POTION|MEAL)_/],
+};
+const SETUP_FEE = 0.025;
+
+const DEFAULTS = {
+  server: "europe",
+  categories: ["weapons", "armor", "accessories", "resources"],
+  tiers: [4, 5, 6, 7, 8], enchants: [0, 1, 2, 3], qualities: [1, 2, 3],
+  from: CITIES.filter(c => c !== "Black Market"), to: [...CITIES],
+  modes: ["instant", "order"],
+  minProfit: 5000, minRoi: 10, maxBuy: 0, maxAge: 3, maxRoi: 300,
+  premium: true, safeOnly: false, autoMinutes: 10, minVolume: 0,
+};
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* приватный режим */ } },
+};
+
+let ITEMS = {};       // id -> [ru, en]
+let settings = { ...DEFAULTS, ...store.get("settings", {}) };
+let deals = [];
+let seenKeys = new Set(store.get("seenDeals", []));
+let newKeys = new Set();
+let view = { preset: "all", search: "", sort: "profit", asc: false, shown: 100 };
+let scanning = false, autoTimer = null;
+
+/* ---------------------------------------------------------------- утилиты */
+
+const fmt = n => Math.round(n).toLocaleString("ru-RU");
+const short = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(".", ",") + " млн" : n >= 1e3 ? Math.round(n / 1e3) + " тыс" : String(Math.round(n));
+const tierOf = id => { const m = /^T(\d)_/.exec(id); return m ? +m[1] : null; };
+const enchOf = id => { const m = /@(\d)$/.exec(id); return m ? +m[1] : 0; };
+const nameOf = id => (ITEMS[id] ? ITEMS[id][0] : id);
+const tierLabel = id => tierOf(id) ? `T${tierOf(id)}.${enchOf(id)}` : "";
+const icon = (id, q = 1, size = 64) => `https://render.albiononline.com/v1/item/${encodeURIComponent(id)}.png?quality=${q}&size=${size}`;
+const parseDate = s => (!s || s.startsWith("0001")) ? null : new Date(s.endsWith("Z") ? s : s + "Z");
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function ago(hours) {
+  if (hours == null) return "—";
+  const m = hours * 60;
+  if (m < 60) return `${Math.max(1, Math.round(m))} мин`;
+  if (hours < 48) return `${Math.round(hours)} ч`;
+  return `${Math.round(hours / 24)} дн`;
+}
+
+/* ---------------------------------------------------------------- данные */
+
+async function loadItems() {
+  const r = await fetch("items.json");
+  ITEMS = await r.json();
+}
+
+function selectItems(s) {
+  const rx = s.categories.map(c => CATEGORIES[c][1]);
+  const tiers = new Set(s.tiers), ench = new Set(s.enchants);
+  return Object.keys(ITEMS).filter(id => tiers.has(tierOf(id)) && ench.has(enchOf(id)) && rx.some(r => r.test(id)));
+}
+
+function batches(ids, maxLen = 3000) {
+  const out = []; let cur = [], len = 0;
+  for (const id of ids) {
+    if (len + id.length + 1 > maxLen && cur.length) { out.push(cur); cur = []; len = 0; }
+    cur.push(id); len += id.length + 1;
+  }
+  if (cur.length) out.push(cur);
+  return out;
+}
+
+async function getJSON(url, tries = 4) {
+  for (let i = 0; i < tries; i++) {
+    try {
+      const r = await fetch(url);
+      if (r.status === 429) { await sleep(30000); continue; }
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return await r.json();
+    } catch (e) {
+      if (i === tries - 1) throw e;
+      await sleep(2000 * (i + 1));
+    }
+  }
+  throw new Error("Сервер цен не отвечает");
+}
+
+async function fetchPrices(ids, qualities, onProgress, locations = CITIES) {
+  const base = API[settings.server];
+  const loc = encodeURIComponent(locations.join(","));
+  const list = batches(ids);
+  const results = [];
+  let done = 0, idx = 0;
+  async function worker() {  // 3 запроса параллельно — в пределах лимита API
+    while (idx < list.length) {
+      const b = list[idx++];
+      const url = `${base}/api/v2/stats/prices/${b.map(encodeURIComponent).join(",")}.json?locations=${loc}&qualities=${qualities.join(",")}`;
+      results.push(...await getJSON(url));
+      onProgress && onProgress(++done, list.length);
+      await sleep(350);
+    }
+  }
+  await Promise.all([worker(), worker(), worker()]);
+  return results;
+}
+
+/* История продаж: сколько штук в день продаётся и средняя цена за неделю */
+async function fetchHistoryStats(items, qualities, days = 7, onProgress) {
+  const base = API[settings.server], loc = encodeURIComponent(CITIES.join(","));
+  const since = Date.now() - days * 864e5;
+  const date = new Date(since).toISOString().slice(0, 10);
+  const out = new Map(), list = batches(items, 2500);
+  let n = 0;
+  for (const b of list) {
+    const url = `${base}/api/v2/stats/history/${b.map(encodeURIComponent).join(",")}.json?locations=${loc}&qualities=${qualities.join(",")}&time-scale=24&date=${date}`;
+    try {
+      for (const s of await getJSON(url, 2)) {
+        const pts = (s.data || []).filter(p => parseDate(p.timestamp) >= since);
+        const sold = pts.reduce((a, p) => a + p.item_count, 0);
+        const avg = sold ? pts.reduce((a, p) => a + p.avg_price * p.item_count, 0) / sold : 0;
+        out.set(`${s.item_id}|${s.quality}|${s.location}`, { perDay: sold / days, avg });
+      }
+    } catch { /* без истории — просто не покажем объём */ }
+    onProgress && onProgress(++n, list.length);
+    await sleep(300);
+  }
+  return out;
+}
+
+async function enrichDeals(list, onProgress, top = 600) {
+  const best = [...list].sort((a, b) => b.profit - a.profit).slice(0, top);
+  const items = [...new Set(best.map(d => d.item))];
+  const quals = [...new Set(best.map(d => d.quality))];
+  if (!items.length) return;
+  const stats = await fetchHistoryStats(items, quals, 7, onProgress);
+  for (const d of best) {
+    const dst = stats.get(`${d.item}|${d.quality}|${d.to}`), src = stats.get(`${d.item}|${d.quality}|${d.from}`);
+    d.vol = dst ? dst.perDay : 0;
+    d.avgDst = dst ? dst.avg : 0;
+    d.warn = [];
+    if (d.mode === "order" && d.avgDst && d.sell > d.avgDst * 1.5)
+      d.warn.push(`Цена продажи в ${(d.sell / d.avgDst).toFixed(1).replace(".", ",")} раза выше средней за неделю (${fmt(d.avgDst)}) — по такой цене могут не купить`);
+    if (d.vol < 1) d.warn.push("Продаётся реже раза в день — можно долго ждать покупателя");
+    if (src && src.avg && d.buy < src.avg * 0.5) d.warn.push("Подозрительно дешёвый лот — его могли уже купить");
+  }
+}
+
+/* ---------------------------------------------------------------- поиск сделок */
+
+/* Налог рынка: 4% с премиумом, 8% без; за свой лот ещё 2.5% */
+const taxRate = prem => (prem ? 0.04 : 0.08);
+const netSell = (gross, mode, prem) => gross * (1 - taxRate(prem) - (mode === "instant" ? 0 : SETUP_FEE));
+
+/* Пересчитать прибыль сделок под текущий переключатель премиума (цены не меняются) */
+function applyPremium(list) {
+  for (const d of list) {
+    d.profit = netSell(d.sell, d.mode, settings.premium) - d.buy;
+    d.profitAlt = netSell(d.sell, d.mode, !settings.premium) - d.buy;
+    d.roi = d.profit / d.buy * 100;
+  }
+}
+
+/* Строка «с премом / без према» под прибылью */
+function altProfitLine(alt) {
+  return `<div class="sub">${settings.premium ? "без према" : "с премом"}: ${alt >= 0 ? "+" : ""}${fmt(alt)}</div>`;
+}
+
+function findDeals(prices, s, now = new Date()) {
+  const tax = s.premium ? 0.04 : 0.08;
+  const book = new Map();
+  for (const p of prices) {
+    if (!CITY_RU[p.city]) continue;
+    const k = p.item_id + "|" + p.quality;
+    if (!book.has(k)) book.set(k, {});
+    book.get(k)[p.city] = p;
+  }
+  const fresh = (p, pk, dk) => {
+    const price = p[pk] || 0, d = parseDate(p[dk]);
+    if (!price || !d) return null;
+    const age = (now - d) / 36e5;
+    return age <= s.maxAge ? { price, age } : null;
+  };
+  const from = new Set(s.from), to = new Set(s.to), out = [];
+  for (const [k, cities] of book) {
+    const [item, q] = k.split("|");
+    for (const [src, sp] of Object.entries(cities)) {
+      if (src === "Black Market" || !from.has(src)) continue;
+      const buy = fresh(sp, "sell_price_min", "sell_price_min_date");
+      if (!buy || (s.maxBuy && buy.price > s.maxBuy)) continue;
+      for (const [dst, dp] of Object.entries(cities)) {
+        if (dst === src || !to.has(dst)) continue;
+        const risky = RISKY.has(src) || RISKY.has(dst);
+        if (risky && s.safeOnly) continue;
+        const opts = [];
+        if (s.modes.includes("instant")) {
+          const bo = fresh(dp, "buy_price_max", "buy_price_max_date");
+          if (bo) opts.push({ mode: "instant", sell: bo.price, net: bo.price * (1 - tax), age: bo.age });
+        }
+        if (s.modes.includes("order") && dst !== "Black Market") {
+          const so = fresh(dp, "sell_price_min", "sell_price_min_date");
+          if (so) opts.push({ mode: "order", sell: so.price - 1, net: (so.price - 1) * (1 - tax - SETUP_FEE), age: so.age });
+        }
+        for (const o of opts) {
+          const profit = o.net - buy.price, roi = profit / buy.price * 100;
+          if (profit < s.minProfit || roi < s.minRoi || roi > s.maxRoi) continue;
+          out.push({ item, quality: +q, from: src, to: dst, mode: o.mode, buy: buy.price, sell: o.sell,
+                     profit, roi, profitAlt: netSell(o.sell, o.mode, !s.premium) - buy.price,
+                     age: Math.max(buy.age, o.age), risky, key: `${item}|${q}|${src}|${dst}|${o.mode}` });
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/* ---------------------------------------------------------------- сканирование */
+
+async function scan() {
+  if (scanning) return;
+  const ids = selectItems(settings);
+  if (!ids.length) { alert("По настройкам не выбран ни один предмет."); return; }
+  if (!settings.qualities.length || !settings.modes.length) { alert("Выбери хотя бы одно качество и способ продажи."); return; }
+  scanning = true;
+  const btn = $("#scanBtn"), prog = $("#progress");
+  btn.disabled = true; btn.textContent = "Сканирую…";
+  prog.hidden = false;
+  const setProg = (d, t) => {
+    $(".progress-bar", prog).style.width = (d / t * 100) + "%";
+    $(".progress-text", prog).textContent = `Загружено ${d} из ${t} · ${ids.length.toLocaleString("ru-RU")} предметов`;
+  };
+  setProg(0, 1);
+  try {
+    const prices = await fetchPrices(ids, settings.qualities, setProg);
+    deals = findDeals(prices, settings);
+    $(".progress-bar", prog).style.width = "0%";
+    await enrichDeals(deals, (d, t) => {
+      $(".progress-bar", prog).style.width = (d / t * 100) + "%";
+      $(".progress-text", prog).textContent = `Проверяю объёмы продаж… ${d} из ${t}`;
+    });
+    const firstRun = seenKeys.size === 0;
+    newKeys = firstRun ? new Set() : new Set(deals.filter(d => !seenKeys.has(d.key)).map(d => d.key));
+    deals.forEach(d => seenKeys.add(d.key));
+    store.set("seenDeals", [...seenKeys].slice(-5000));
+    view.shown = 100;
+    renderDeals(new Date());
+    if (!firstRun) notifyNew();
+  } catch (e) {
+    $("#summary").textContent = "Ошибка загрузки цен: " + e.message + ". Попробуй ещё раз через минуту.";
+  } finally {
+    scanning = false;
+    btn.disabled = false; btn.textContent = "Сканировать рынок";
+    prog.hidden = true;
+  }
+}
+
+function notifyNew() {
+  const fresh = deals.filter(d => newKeys.has(d.key)).sort((a, b) => b.profit - a.profit);
+  if (!fresh.length || !("Notification" in window) || Notification.permission !== "granted") return;
+  const top = fresh[0];
+  const n = new Notification(`Albion: ${fresh.length} новых сделок`, {
+    body: `${nameOf(top.item)} ${tierLabel(top.item)}: ${CITY_RU[top.from]} → ${CITY_RU[top.to]}, прибыль ${fmt(top.profit)}`,
+    icon: icon(top.item, top.quality, 128),
+    tag: "albion-deals",
+  });
+  n.onclick = () => { window.focus(); n.close(); };
+}
+
+function setAuto() {
+  clearInterval(autoTimer);
+  if ($("#autoScan").checked) autoTimer = setInterval(scan, settings.autoMinutes * 60000);
+}
+
+/* ---------------------------------------------------------------- таблица сделок */
+
+function visibleDeals() {
+  const q = view.search.trim().toLowerCase();
+  let list = deals.filter(d => {
+    if (view.preset === "bm" && d.to !== "Black Market") return false;
+    if (view.preset === "safe" && d.risky) return false;
+    if (view.preset === "instant" && d.mode !== "instant") return false;
+    if (view.preset === "reliable" && !(d.vol >= 3 && d.warn && !d.warn.length)) return false;
+    if (settings.minVolume > 0 && !(d.vol >= settings.minVolume)) return false;
+    if (q) {
+      const it = ITEMS[d.item] || [d.item, d.item];
+      if (!(`${it[0]} ${it[1]} ${d.item}`.toLowerCase().includes(q))) return false;
+    }
+    return true;
+  });
+  const key = { name: d => nameOf(d.item), from: d => CITY_RU[d.from], to: d => CITY_RU[d.to],
+                profit: d => d.profit, roi: d => d.roi, age: d => d.age, vol: d => d.vol ?? -1 }[view.sort];
+  list.sort((a, b) => { const x = key(a), y = key(b); const c = typeof x === "string" ? x.localeCompare(y, "ru") : x - y; return view.asc ? c : -c; });
+  return list;
+}
+
+let lastScanTime = null;
+function renderDeals(scanTime) {
+  if (scanTime) lastScanTime = scanTime;
+  const list = visibleDeals();
+  const tb = $("#dealsTable tbody");
+  $("#emptyState").hidden = deals.length > 0 && list.length > 0;
+  if (deals.length && !list.length) $("#emptyState").innerHTML = "<p>По этому фильтру сделок нет.</p>";
+  if (!deals.length && lastScanTime) $("#emptyState").innerHTML = "<p>Подходящих сделок не нашлось. Попробуй снизить мин. прибыль или увеличить «Не старше, часов».</p>";
+  tb.innerHTML = list.slice(0, view.shown).map(d => {
+    const mode = d.mode === "instant" ? "сразу в заказ" : "своим лотом";
+    return `<tr data-item="${esc(d.item)}" data-q="${d.quality}">
+      <td><div class="item-cell"><img loading="lazy" src="${icon(d.item, d.quality)}" alt="">
+        <div><div class="item-name">${esc(nameOf(d.item))} ${newKeys.has(d.key) && lastScanTime ? '<span class="tag new">новая</span>' : ""}</div>
+        <div class="sub">${tierLabel(d.item)} · ${QUALITY_RU[d.quality]}</div></div></div></td>
+      <td data-label="Купить">${CITY_RU[d.from]}<div class="price">${fmt(d.buy)}</div></td>
+      <td data-label="Продать">${CITY_RU[d.to]}<div class="price">${fmt(d.sell)}</div><div class="sub">${mode}</div></td>
+      <td data-label="Прибыль" class="num"><span class="profit">+${fmt(d.profit)}</span>${altProfitLine(d.profitAlt)}${d.risky ? '<div class="risk">⚠️ опасный путь</div>' : ""}${d.warn && d.warn.length ? `<div class="risk" title="${esc(d.warn.join("\n"))}">❗ ${esc(d.warn[0].split(" — ")[0])}</div>` : ""}</td>
+      <td data-label="Доходность" class="num">${Math.round(d.roi)}%</td>
+      <td data-label="Продаж в день" class="num">${d.vol == null ? '<span class="muted">—</span>' : d.vol >= 10 ? Math.round(d.vol) : d.vol.toFixed(1).replace(".", ",")}</td>
+      <td data-label="Данные" class="num ${d.age > 2 ? "old" : ""}">${ago(d.age)}</td>
+    </tr>`;
+  }).join("");
+  $("#moreBtn").hidden = list.length <= view.shown;
+  if (lastScanTime) {
+    $("#summary").textContent = deals.length
+      ? `Найдено ${deals.length} сделок (показано ${Math.min(list.length, view.shown)} из ${list.length}) · обновлено в ${lastScanTime.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}`
+      : `Обновлено в ${lastScanTime.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}`;
+  }
+  $$("#dealsTable th").forEach(th => {
+    th.classList.toggle("sorted", th.dataset.sort === view.sort);
+    th.classList.toggle("asc", th.dataset.sort === view.sort && view.asc);
+  });
+}
+
+/* ---------------------------------------------------------------- настройки */
+
+function chipGroup(el, options, key, onChange) {
+  el.innerHTML = options.map(([v, label]) =>
+    `<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="${settings[key].includes(v)}">${esc(label)}</button>`).join("");
+  el.addEventListener("click", e => {
+    const b = e.target.closest(".chip"); if (!b) return;
+    const raw = b.dataset.v, v = typeof options[0][0] === "number" ? +raw : raw;
+    const set = new Set(settings[key]);
+    set.has(v) ? set.delete(v) : set.add(v);
+    settings[key] = options.map(o => o[0]).filter(o => set.has(o));
+    b.setAttribute("aria-pressed", set.has(v));
+    onChange();
+  });
+}
+
+function saveSettings() { store.set("settings", settings); }
+
+/* Переключатель премиума: меняет расчёт прибыли везде — в сделках, крафте и рейсе */
+function setPremium(on) {
+  settings.premium = !!on;
+  saveSettings();
+  applyPremium(deals);
+  renderDeals();
+  document.dispatchEvent(new Event("premiumchange"));
+}
+
+function initSettings() {
+  chipGroup($("#catChips"), Object.entries(CATEGORIES).map(([k, v]) => [k, v[0]]), "categories", saveSettings);
+  chipGroup($("#tierChips"), [4, 5, 6, 7, 8].map(t => [t, "T" + t]), "tiers", saveSettings);
+  chipGroup($("#enchChips"), [0, 1, 2, 3, 4].map(e => [e, "." + e]), "enchants", saveSettings);
+  chipGroup($("#qualChips"), [1, 2, 3, 4, 5].map(q => [q, QUALITY_RU[q]]), "qualities", saveSettings);
+  const refilter = () => { saveSettings(); };
+  chipGroup($("#fromChips"), CITIES.filter(c => c !== "Black Market").map(c => [c, CITY_RU[c]]), "from", refilter);
+  chipGroup($("#toChips"), CITIES.map(c => [c, CITY_RU[c]]), "to", refilter);
+  chipGroup($("#modeChips"), [["instant", "Сразу в заказ"], ["order", "Своим лотом"]], "modes", saveSettings);
+
+  const nums = { minProfit: "#minProfit", minRoi: "#minRoi", maxBuy: "#maxBuy", maxAge: "#maxAge", maxRoi: "#maxRoi", minVolume: "#minVolume" };
+  for (const [k, sel] of Object.entries(nums)) {
+    const el = $(sel); el.value = settings[k];
+    el.addEventListener("change", () => { settings[k] = Math.max(0, +el.value || 0); saveSettings(); if (k === "minVolume") renderDeals(); });
+  }
+  const so = $("#safeOnly"); so.checked = settings.safeOnly;
+  so.addEventListener("change", () => { settings.safeOnly = so.checked; saveSettings(); });
+  const pb = $("#premBtn");
+  const syncPrem = () => { pb.setAttribute("aria-pressed", settings.premium); pb.title = settings.premium ? "Премиум включён: налог 4%. Нажми, чтобы считать без према (8%)" : "Без према: налог 8%. Нажми, чтобы считать с премом (4%)"; };
+  pb.addEventListener("click", () => setPremium(!settings.premium));
+  document.addEventListener("premiumchange", syncPrem);
+  syncPrem();
+  const srv = $("#server"); srv.value = settings.server;
+  srv.addEventListener("change", () => { settings.server = srv.value; saveSettings(); seenKeys.clear(); deals = []; renderDeals(); });
+  const am = $("#autoMinutes"); am.value = settings.autoMinutes;
+  am.addEventListener("change", () => { settings.autoMinutes = +am.value; saveSettings(); setAuto(); });
+  if (window.innerWidth < 720) $("#settingsPanel").open = false;
+}
+
+/* ---------------------------------------------------------------- поиск предмета */
+
+function searchItems(query, limit = 12) {
+  let q = query.toLowerCase().trim(), tier = null, ench = null, m;
+  if ((m = /(?:^|\s)[tт]?(\d)\.(\d)(?=\s|$)/.exec(q))) { tier = +m[1]; ench = +m[2]; q = q.replace(m[0], " "); }
+  else if ((m = /(?:^|\s)[tт](\d)(?=\s|$)/.exec(q))) { tier = +m[1]; q = q.replace(m[0], " "); }
+  const words = q.split(/\s+/).filter(Boolean);
+  if (!words.length && !tier) return [];
+  const out = [];
+  for (const [id, [ru, en]] of Object.entries(ITEMS)) {
+    if (tier && tierOf(id) !== tier) continue;
+    const e = enchOf(id);
+    if (ench !== null ? e !== ench : e !== 0) continue;
+    const hay = `${ru} ${en} ${id}`.toLowerCase();
+    if (words.every(w => hay.includes(w))) { out.push(id); if (out.length >= limit) break; }
+  }
+  return out;
+}
+
+let currentItem = null, historyRange = 7, hiddenCities = new Set(store.get("hiddenCities", []));
+
+function initPriceSearch() {
+  const input = $("#itemSearch"), list = $("#itemList");
+  let active = -1, results = [];
+  const close = () => { list.hidden = true; input.setAttribute("aria-expanded", "false"); active = -1; };
+  const draw = () => {
+    list.innerHTML = results.map((id, i) =>
+      `<li role="option" data-id="${esc(id)}" aria-selected="${i === active}"><img loading="lazy" src="${icon(id, 1, 48)}" alt="">
+       <span>${esc(nameOf(id))} <span class="muted">${tierLabel(id)}</span></span></li>`).join("");
+    list.hidden = !results.length; input.setAttribute("aria-expanded", String(!!results.length));
+  };
+  input.addEventListener("input", () => { results = searchItems(input.value); active = -1; draw(); });
+  input.addEventListener("keydown", e => {
+    if (list.hidden) return;
+    if (e.key === "ArrowDown") { active = Math.min(results.length - 1, active + 1); draw(); e.preventDefault(); }
+    else if (e.key === "ArrowUp") { active = Math.max(0, active - 1); draw(); e.preventDefault(); }
+    else if (e.key === "Enter") { const id = results[Math.max(0, active)]; if (id) { close(); openItem(id); } e.preventDefault(); }
+    else if (e.key === "Escape") close();
+  });
+  list.addEventListener("mousedown", e => { const li = e.target.closest("li"); if (li) { e.preventDefault(); close(); openItem(li.dataset.id); } });
+  input.addEventListener("blur", () => setTimeout(close, 100));
+
+  const qs = $("#priceQuality");
+  qs.innerHTML = [1, 2, 3, 4, 5].map(q => `<option value="${q}">${QUALITY_RU[q]}</option>`).join("");
+  qs.addEventListener("change", () => currentItem && openItem(currentItem, +qs.value));
+  $$(".chart-head .pill").forEach(b => b.addEventListener("click", () => {
+    $$(".chart-head .pill").forEach(x => x.classList.toggle("active", x === b));
+    historyRange = +b.dataset.range;
+    currentItem && loadHistory(currentItem, +qs.value);
+  }));
+}
+
+async function openItem(id, quality) {
+  const q = quality || +$("#priceQuality").value || 1;
+  $("#priceQuality").value = q;
+  currentItem = id;
+  if (location.hash !== "#prices") location.hash = "#prices";
+  $("#itemSearch").value = `${nameOf(id)} ${tierLabel(id)}`;
+  $("#priceResult").hidden = false;
+  $("#itemIcon").src = icon(id, q, 128);
+  $("#itemName").textContent = `${nameOf(id)} ${tierLabel(id)}`;
+  $("#itemId").textContent = `${id} · ${QUALITY_RU[q]}`;
+  document.dispatchEvent(new CustomEvent("itemopened", { detail: { id, q } }));
+  const tb = $("#pricesTable tbody");
+  tb.innerHTML = `<tr><td colspan="3" class="muted">Загружаю цены…</td></tr>`;
+  loadHistory(id, q);
+  try {
+    const prices = await fetchPrices([id], [q]);
+    const now = new Date();
+    const rows = CITIES.map(c => prices.find(p => p.city === c)).filter(Boolean);
+    const sells = rows.map(p => p.sell_price_min).filter(Boolean), buys = rows.map(p => p.buy_price_max).filter(Boolean);
+    const minSell = sells.length ? Math.min(...sells) : null, maxBuy = buys.length ? Math.max(...buys) : null;
+    const cell = (price, date, best) => {
+      if (!price) return `<td class="num muted">—</td>`;
+      const d = parseDate(date), a = d ? (now - d) / 36e5 : null;
+      return `<td class="num ${best ? "best" : ""}">${fmt(price)}<div class="sub ${a > 6 ? "old" : ""}">${ago(a)} назад</div></td>`;
+    };
+    tb.innerHTML = rows.length ? rows.map(p => `<tr>
+      <td><span class="tag" style="background:transparent;padding:0"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${CITY_COLOR[p.city]};margin-right:6px"></span></span>${CITY_RU[p.city]}${RISKY.has(p.city) ? ' <span class="risk">⚠️</span>' : ""}</td>
+      ${cell(p.sell_price_min, p.sell_price_min_date, p.sell_price_min === minSell)}
+      ${cell(p.buy_price_max, p.buy_price_max_date, p.buy_price_max === maxBuy)}</tr>`).join("")
+      : `<tr><td colspan="3" class="muted">Нет данных о ценах на этот предмет.</td></tr>`;
+  } catch (e) {
+    tb.innerHTML = `<tr><td colspan="3" class="muted">Не удалось загрузить цены: ${esc(e.message)}</td></tr>`;
+  }
+}
+
+/* ---------------------------------------------------------------- график истории */
+
+let historyData = [];
+
+async function loadHistory(id, q) {
+  const chart = $("#chart");
+  chart.innerHTML = `<div class="chart-empty">Загружаю историю…</div>`;
+  const scale = historyRange <= 7 ? 6 : 24;
+  const from = new Date(Date.now() - historyRange * 864e5).toISOString().slice(0, 10);
+  const url = `${API[settings.server]}/api/v2/stats/charts/${encodeURIComponent(id)}.json?locations=${encodeURIComponent(CITIES.join(","))}&qualities=${q}&time-scale=${scale}&date=${from}`;
+  try {
+    const raw = await getJSON(url);
+    const since = Date.now() - historyRange * 864e5;
+    historyData = raw.filter(s => CITY_RU[s.location]).map(s => ({
+      city: s.location,
+      points: s.data.timestamps.map((t, i) => ({ t: parseDate(t).getTime(), v: s.data.prices_avg[i], n: s.data.item_count[i] }))
+        .filter(p => p.t >= since && p.v > 0),
+    })).filter(s => s.points.length);
+    historyData.sort((a, b) => CITIES.indexOf(a.city) - CITIES.indexOf(b.city));
+  } catch {
+    historyData = [];
+  }
+  drawLegend(); drawChart(); drawHistoryTable();
+}
+
+function drawLegend() {
+  $("#legend").innerHTML = historyData.map(s =>
+    `<button type="button" data-city="${esc(s.city)}" aria-pressed="${!hiddenCities.has(s.city)}"><span class="sw" style="background:${CITY_COLOR[s.city]}"></span>${CITY_RU[s.city]}</button>`).join("");
+}
+
+$("#legend").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const c = b.dataset.city;
+  hiddenCities.has(c) ? hiddenCities.delete(c) : hiddenCities.add(c);
+  store.set("hiddenCities", [...hiddenCities]);
+  drawLegend(); drawChart();
+});
+
+function niceTicks(min, max, count = 4) {
+  const span = max - min || max || 1;
+  const step0 = span / count, mag = 10 ** Math.floor(Math.log10(step0));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= step0);
+  const lo = Math.floor(min / step) * step, ticks = [];
+  for (let v = lo; v <= max + step * 0.001; v += step) ticks.push(v);
+  if (ticks[ticks.length - 1] < max) ticks.push(ticks[ticks.length - 1] + step);
+  return ticks;
+}
+
+function drawChart() {
+  const el = $("#chart"), tip = $("#tooltip");
+  const series = historyData.filter(s => !hiddenCities.has(s.city));
+  if (!series.length) {
+    el.innerHTML = `<div class="chart-empty">${historyData.length ? "Выбери хотя бы один город в легенде" : "Нет истории цен для этого предмета"}</div>`;
+    return;
+  }
+  const W = el.clientWidth || 600, H = el.clientHeight || 300;
+  const m = { l: 62, r: 14, t: 10, b: 26 };
+  const all = series.flatMap(s => s.points);
+  const t0 = Math.min(...all.map(p => p.t)), t1 = Math.max(...all.map(p => p.t));
+  const vmin = Math.min(...all.map(p => p.v)), vmax = Math.max(...all.map(p => p.v));
+  const ticks = niceTicks(Math.max(0, vmin - (vmax - vmin) * 0.1), vmax);
+  const y0 = ticks[0], y1 = ticks[ticks.length - 1];
+  const x = t => m.l + (t1 === t0 ? 0.5 : (t - t0) / (t1 - t0)) * (W - m.l - m.r);
+  const y = v => H - m.b - (v - y0) / (y1 - y0 || 1) * (H - m.t - m.b);
+
+  const days = Math.max(1, Math.round((t1 - t0) / 864e5));
+  const xticks = [];
+  const stepDays = days <= 8 ? 1 : days <= 16 ? 2 : 5;
+  const start = new Date(t0); start.setUTCHours(0, 0, 0, 0);
+  for (let d = start.getTime() + 864e5; d <= t1; d += stepDays * 864e5) xticks.push(d);
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="График средней цены по городам">`;
+  for (const v of ticks) svg += `<line class="gridline" x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">${short(v)}</text>`;
+  for (const t of xticks) svg += `<text x="${x(t)}" y="${H - 6}" text-anchor="middle">${new Date(t).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" })}</text>`;
+  for (const s of series) {
+    const d = s.points.map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join("");
+    svg += `<path d="${d}" fill="none" stroke="${CITY_COLOR[s.city]}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    if (s.points.length <= 3)  // одиночные точки без линии иначе не видны
+      svg += s.points.map(p => `<circle cx="${x(p.t)}" cy="${y(p.v)}" r="4" fill="${CITY_COLOR[s.city]}" stroke="var(--surface)" stroke-width="2"/>`).join("");
+  }
+  svg += `<line class="crosshair" id="xh" y1="${m.t}" y2="${H - m.b}" visibility="hidden"/><g id="dots"></g>`;
+  svg += `<rect id="hit" x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}" fill="transparent"/></svg>`;
+  el.innerHTML = svg;
+
+  const times = [...new Set(all.map(p => p.t))].sort((a, b) => a - b);
+  const hit = $("#hit", el), xh = $("#xh", el), dots = $("#dots", el);
+  const hide = () => { tip.hidden = true; xh.setAttribute("visibility", "hidden"); dots.innerHTML = ""; };
+  const move = ev => {
+    const rect = el.getBoundingClientRect();
+    const px = (ev.touches ? ev.touches[0].clientX : ev.clientX) - rect.left;
+    const tx = t0 + (px - m.l) / (W - m.l - m.r) * (t1 - t0);
+    const t = times.reduce((a, b) => Math.abs(b - tx) < Math.abs(a - tx) ? b : a);
+    const rows = series.map(s => ({ s, p: s.points.find(p => p.t === t) })).filter(r => r.p).sort((a, b) => b.p.v - a.p.v);
+    if (!rows.length) return hide();
+    xh.setAttribute("x1", x(t)); xh.setAttribute("x2", x(t)); xh.setAttribute("visibility", "visible");
+    dots.innerHTML = rows.map(r => `<circle cx="${x(t)}" cy="${y(r.p.v)}" r="4.5" fill="${CITY_COLOR[r.s.city]}" stroke="var(--surface)" stroke-width="2"/>`).join("");
+    const dt = new Date(t);
+    tip.innerHTML = `<div class="t-date">${dt.toLocaleDateString("ru-RU", { day: "numeric", month: "long" })}${historyRange <= 7 ? ", " + dt.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : ""}</div>` +
+      rows.map(r => `<div class="t-row"><span class="sw" style="background:${CITY_COLOR[r.s.city]}"></span>${CITY_RU[r.s.city]}<b>${fmt(r.p.v)}</b></div>`).join("");
+    tip.hidden = false;
+    const panel = el.parentElement.getBoundingClientRect();
+    let left = rect.left - panel.left + x(t) + 14;
+    if (left + tip.offsetWidth > panel.width - 8) left = rect.left - panel.left + x(t) - tip.offsetWidth - 14;
+    tip.style.left = Math.max(8, left) + "px";
+    tip.style.top = (rect.top - panel.top + 10) + "px";
+  };
+  hit.addEventListener("mousemove", move);
+  hit.addEventListener("touchmove", e => { move(e); e.preventDefault(); }, { passive: false });
+  hit.addEventListener("touchstart", move, { passive: true });
+  hit.addEventListener("mouseleave", hide);
+}
+
+function drawHistoryTable() {
+  const t = $("#historyTable");
+  if (!historyData.length) { t.innerHTML = ""; return; }
+  const times = [...new Set(historyData.flatMap(s => s.points.map(p => p.t)))].sort((a, b) => b - a);
+  t.innerHTML = `<thead><tr><th>Дата</th>${historyData.map(s => `<th class="num">${CITY_RU[s.city]}</th>`).join("")}</tr></thead><tbody>` +
+    times.map(tm => `<tr><td>${new Date(tm).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: historyRange <= 7 ? "2-digit" : undefined, minute: historyRange <= 7 ? "2-digit" : undefined })}</td>${historyData.map(s => {
+      const p = s.points.find(p => p.t === tm); return `<td class="num">${p ? fmt(p.v) : "—"}</td>`;
+    }).join("")}</tr>`).join("") + "</tbody>";
+}
+
+let resizeT;
+window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => historyData.length && drawChart(), 150); });
+
+/* ---------------------------------------------------------------- навигация, тема */
+
+function route() {
+  const tab = (location.hash || "#deals").slice(1).split("/")[0];
+  const valid = $("#tab-" + tab) ? tab : "deals";
+  $$(".page").forEach(p => p.hidden = p.id !== "tab-" + valid);
+  $$(".tab").forEach(a => a.classList.toggle("active", a.dataset.tab === valid));
+  if (valid === "prices" && historyData.length) requestAnimationFrame(drawChart);
+  document.dispatchEvent(new CustomEvent("tabshown", { detail: valid }));
+}
+
+function initTheme() {
+  const saved = store.get("theme", null);
+  if (saved) document.documentElement.dataset.theme = saved;
+  $("#themeBtn").addEventListener("click", () => {
+    const cur = document.documentElement.dataset.theme ||
+      (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    const next = cur === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    store.set("theme", next);
+  });
+}
+
+function initDealsUI() {
+  $("#scanBtn").addEventListener("click", scan);
+  $("#autoScan").addEventListener("change", () => { setAuto(); if ($("#autoScan").checked && !deals.length) scan(); });
+  const nb = $("#notifyBtn");
+  if (!("Notification" in window)) nb.hidden = true;
+  else {
+    const upd = () => { nb.textContent = Notification.permission === "granted" ? "🔔 Уведомления включены" : "🔔 Включить уведомления"; nb.disabled = Notification.permission === "granted"; };
+    upd();
+    nb.addEventListener("click", async () => { await Notification.requestPermission(); upd(); });
+  }
+  $$(".results-head .pill").forEach(b => b.addEventListener("click", () => {
+    $$(".results-head .pill").forEach(x => x.classList.toggle("active", x === b));
+    view.preset = b.dataset.preset; view.shown = 100; renderDeals();
+  }));
+  $("#dealSearch").addEventListener("input", e => { view.search = e.target.value; view.shown = 100; renderDeals(); });
+  $$("#dealsTable th[data-sort]").forEach(th => th.addEventListener("click", () => {
+    const k = th.dataset.sort;
+    if (view.sort === k) view.asc = !view.asc; else { view.sort = k; view.asc = ["name", "from", "to", "age"].includes(k); }
+    renderDeals();
+  }));
+  $("#moreBtn").addEventListener("click", () => { view.shown += 100; renderDeals(); });
+  $("#dealsTable tbody").addEventListener("click", e => {
+    const tr = e.target.closest("tr"); if (tr) openItem(tr.dataset.item, +tr.dataset.q);
+  });
+}
+
+/* Установка как приложение (PWA) */
+function initPwa() {
+  if (window.Capacitor) return;  // внутри Android-приложения всё и так лежит на телефоне
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    navigator.serviceWorker.register("sw.js").catch(() => { /* без офлайна тоже работает */ });
+  }
+  let deferred = null;
+  const btn = $("#installBtn");
+  window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferred = e; btn.hidden = false; });
+  btn.addEventListener("click", async () => {
+    if (!deferred) return;
+    deferred.prompt();
+    await deferred.userChoice.catch(() => null);
+    deferred = null; btn.hidden = true;
+  });
+  window.addEventListener("appinstalled", () => { btn.hidden = true; });
+}
+
+(async function init() {
+  initTheme();
+  initPwa();
+  window.addEventListener("hashchange", route);
+  route();
+  initSettings();
+  initDealsUI();
+  try {
+    await loadItems();
+  } catch {
+    $("#summary").textContent = "Не удалось загрузить список предметов (items.json). Открой сайт через веб-сервер, а не как файл.";
+    return;
+  }
+  initPriceSearch();
+  document.dispatchEvent(new Event("itemsready"));
+})();

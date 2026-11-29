@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Albion сканер</string>
+    <string name="title_activity_main">Albion сканер</string>
+    <string name="package_name">app.albionscanner.trade</string>
+    <string name="custom_url_scheme">app.albionscanner.trade</string>
+</resources>

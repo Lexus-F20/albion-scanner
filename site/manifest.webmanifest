@@ -1,0 +1,24 @@
+{
+  "name": "Торговый сканер Albion",
+  "short_name": "Albion сканер",
+  "description": "Выгодные сделки, крафт, рейсы, аналитика и PvP для Albion Online.",
+  "lang": "ru",
+  "start_url": "./#deals",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#17181c",
+  "theme_color": "#17181c",
+  "categories": ["games", "utilities"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Сделки", "url": "./#deals", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Крафт", "url": "./#craft", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Рейс", "url": "./#route", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "PvP", "url": "./#pvp", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

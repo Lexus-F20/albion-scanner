@@ -1,0 +1,14 @@
+{
+  "appId": "app.albionscanner.trade",
+  "appName": "Albion сканер",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#17181c",
+    "adjustMarginsForEdgeToEdge": "auto"
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}
