@@ -19,8 +19,9 @@ const GAMEINFO = { europe: "https://gameinfo-ams.albiononline.com/api/gameinfo",
 async function gi(path, params = {}) {
   const qs = new URLSearchParams(params).toString();
   if (IS_NATIVE) return getJSON(`${GAMEINFO[settings.server]}/${path}${qs ? "?" + qs : ""}`, 3);
-  if (!pvp.proxy) throw new Error("Не указан адрес прокси");
-  return getJSON(`${pvp.proxy.replace(/\/+$/, "")}/${settings.server}/${path}${qs ? "?" + qs : ""}`, 3);
+  const base = pvp.proxy || pvp.autoProxy;
+  if (!base) throw new Error("Не указан адрес прокси");
+  return getJSON(`${base.replace(/\/+$/, "")}/${settings.server}/${path}${qs ? "?" + qs : ""}`, 3);
 }
 
 /* Оценка снаряжения: нижняя четверть свежих цен на рынках, иначе средняя цена продаж за неделю */
@@ -412,8 +413,8 @@ function renderMyGuildBtn() {
 function pvpRoute() {
   const parts = location.hash.slice(1).split("/");
   if (parts[0] !== "pvp") return;
-  const ready = IS_NATIVE || !!pvp.proxy;
-  $("#proxyPanel").hidden = IS_NATIVE;
+  const ready = IS_NATIVE || !!pvp.proxy || !!pvp.autoProxy;
+  $("#proxyPanel").hidden = IS_NATIVE || !!pvp.autoProxy;
   $("#proxyPanel").open = !ready;
   $("#pvpMain").hidden = !ready;
   if (!ready) return;
@@ -447,6 +448,20 @@ function initPvp() {
   window.addEventListener("hashchange", pvpRoute);
   $("#server").addEventListener("change", () => { valueCache.clear(); pvpRoute(); });
   pvpRoute();
+  detectSameOriginProxy();
+}
+
+/* Если сайт открыт с Cloudflare Worker из репозитория, прокси уже есть по адресу /gi — настраивать ничего не нужно */
+async function detectSameOriginProxy() {
+  if (IS_NATIVE || pvp.proxy || !/^https?:$/.test(location.protocol)) return;
+  try {
+    const r = await fetch(`${location.origin}/gi/${settings.server}/search?q=albion`);
+    const ct = r.headers.get("content-type") || "";
+    if (r.ok && ct.includes("json") && "players" in await r.json()) {
+      pvp.autoProxy = `${location.origin}/gi`;
+      pvpRoute();
+    }
+  } catch { /* прокси на этом адресе нет — останется ручная настройка */ }
 }
 
 document.addEventListener("itemsready", initPvp);

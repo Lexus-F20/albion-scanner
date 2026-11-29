@@ -1,0 +1,38 @@
+/*
+ * Cloudflare Worker: раздаёт сайт из папки site/ и работает прокси к официальному API игры для вкладки PvP.
+ * Прокси: /gi/europe/..., /gi/west/..., /gi/east/... → gameinfo API. Только GET, ответы кэшируются на минуту.
+ */
+const HOSTS = {
+  europe: "gameinfo-ams.albiononline.com",
+  west: "gameinfo.albiononline.com",
+  east: "gameinfo-sgp.albiononline.com",
+};
+const ALLOWED = /^(search|players|guilds|events|battles|alliances|items)(\/|$)/;
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Max-Age": "86400" };
+
+async function gameinfo(request, url, ctx) {
+  if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
+  const m = url.pathname.match(/^\/gi\/(europe|west|east)\/(.+)$/);
+  if (request.method !== "GET" || !m || !ALLOWED.test(m[2])) return new Response("Not found", { status: 404, headers: CORS });
+  const target = `https://${HOSTS[m[1]]}/api/gameinfo/${m[2]}${url.search}`;
+  const cache = caches.default;
+  let res = await cache.match(target);
+  if (!res) {
+    const upstream = await fetch(target, { headers: { "User-Agent": "albion-site-proxy", "Accept": "application/json" } });
+    res = new Response(upstream.body, upstream);
+    res.headers.delete("Set-Cookie");
+    res.headers.set("Cache-Control", "public, max-age=60");
+    if (upstream.ok) ctx.waitUntil(cache.put(target, res.clone()));
+  }
+  res = new Response(res.body, res);
+  for (const [k, v] of Object.entries(CORS)) res.headers.set(k, v);
+  return res;
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith("/gi/")) return gameinfo(request, url, ctx);
+    return env.ASSETS.fetch(request);
+  },
+};
