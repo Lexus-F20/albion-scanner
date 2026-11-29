@@ -291,6 +291,54 @@ function notifyNew() {
   n.onclick = () => { window.focus(); n.close(); };
 }
 
+/* ---------------------------------------------------------------- живой режим */
+/* Раз в минуту перепроверяем только предметы, по которым уже есть сделки (несколько запросов вместо полного скана). */
+const LIVE_SECONDS = 60;
+let liveTimer = null, liveNext = 0, liveBusy = false;
+
+async function liveTick() {
+  if (liveBusy || scanning || !deals.length) return;
+  liveBusy = true;
+  $("#liveStatus").textContent = "· обновляю…";
+  try {
+    const items = [...new Set([...deals].sort((a, b) => b.profit - a.profit).slice(0, 400).map(d => d.item))];
+    const prices = await fetchPrices(items, settings.qualities);
+    const old = new Map(deals.map(d => [d.key, d]));
+    const fresh = findDeals(prices, settings);
+    for (const d of fresh) {  // объём продаж и предупреждения берём из прошлого скана
+      const o = old.get(d.key);
+      if (o) { d.vol = o.vol; d.avgDst = o.avgDst; d.warn = o.warn; }
+    }
+    const touched = new Set(items);
+    deals = [...deals.filter(d => !touched.has(d.item)), ...fresh];
+    const added = fresh.filter(d => !seenKeys.has(d.key));
+    added.forEach(d => { seenKeys.add(d.key); newKeys.add(d.key); });
+    store.set("seenDeals", [...seenKeys].slice(-5000));
+    renderDeals(new Date());
+    if (added.length) notifyNew();
+    $("#liveStatus").textContent = added.length ? `· +${added.length} новых` : "· новых нет";
+  } catch {
+    $("#liveStatus").textContent = "· нет связи, повторю";
+  } finally {
+    liveBusy = false;
+    liveNext = Date.now() + LIVE_SECONDS * 1000;
+  }
+}
+
+function setLive(on) {
+  clearInterval(liveTimer);
+  liveTimer = null;
+  if (!on) { $("#liveStatus").textContent = ""; return; }
+  liveNext = Date.now() + 1000;
+  liveTimer = setInterval(() => {
+    if (document.hidden) return;  // во фоновой вкладке не тратим запросы
+    const left = Math.round((liveNext - Date.now()) / 1000);
+    if (left <= 0) liveTick();
+    else if (!liveBusy) $("#liveStatus").textContent = `· через ${left} с`;
+  }, 1000);
+  if (!deals.length && !scanning) scan();
+}
+
 function setAuto() {
   clearInterval(autoTimer);
   if ($("#autoScan").checked) autoTimer = setInterval(scan, settings.autoMinutes * 60000);
@@ -680,6 +728,8 @@ function initTheme() {
 }
 
 function initDealsUI() {
+  const lm = $("#liveMode");
+  lm.addEventListener("change", () => setLive(lm.checked));
   initHelpBanner();
   $("#scanBtn").addEventListener("click", scan);
   $("#autoScan").addEventListener("change", () => { setAuto(); if ($("#autoScan").checked && !deals.length) scan(); });
