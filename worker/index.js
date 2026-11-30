@@ -29,10 +29,25 @@ async function gameinfo(request, url, ctx) {
   return res;
 }
 
+/* В HTML-страницу дописываем то, что зависит от адреса сайта:
+   полный адрес картинки превью (Discord/Telegram требуют абсолютный) и, если задан токен, счётчик Cloudflare Web Analytics. */
+function decorate(res, url, env) {
+  const ct = res.headers.get("content-type") || "";
+  if (!ct.includes("text/html")) return res;
+  const token = /^[a-f0-9]{32}$/i.test(env.CF_BEACON_TOKEN || "") ? env.CF_BEACON_TOKEN : "";
+  return new HTMLRewriter().on("head", {
+    element(el) {
+      el.append(`<meta property="og:url" content="${url.origin}/"><meta property="og:image" content="${url.origin}/og.png">` +
+                `<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:image" content="${url.origin}/og.png">`, { html: true });
+      if (token) el.append(`<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"${token}"}'></script>`, { html: true });
+    },
+  }).transform(res);
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/gi/")) return gameinfo(request, url, ctx);
-    return env.ASSETS.fetch(request);
+    return decorate(await env.ASSETS.fetch(request), url, env);
   },
 };

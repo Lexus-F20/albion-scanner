@@ -1,0 +1,33 @@
+# Раз в неделю пересобирает базу предметов, рецептов, зачарования и фермы из файлов игры (ao-bin-dumps).
+# Если после патча что-то изменилось — коммитит, и Cloudflare сам обновляет сайт.
+name: Обновить базу предметов
+
+on:
+  schedule:
+    - cron: "17 4 * * 3"   # по средам в 04:17 UTC (после обычных патчей)
+  workflow_dispatch:       # можно запустить вручную: Actions → «Обновить базу предметов» → Run workflow
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Пересобрать базу
+        run: python site/tools/build_data.py
+      - name: Сохранить, если изменилось
+        run: |
+          if git diff --quiet -- site/items.json site/recipes.json site/extra.json; then
+            echo "База не изменилась"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/items.json site/recipes.json site/extra.json
+          git commit -m "Обновлена база предметов из файлов игры"
+          git push

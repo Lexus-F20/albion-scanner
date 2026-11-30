@@ -1,5 +1,5 @@
 /* Сервис-воркер: приложение открывается мгновенно и без интернета (цены, конечно, нужны свежие из сети). */
-const VERSION = "v12";
+const VERSION = "v14";
 const SHELL = [
   "./", "index.html", "style.css", "app.js", "craft.js", "my.js", "pvp.js", "route.js", "analytics.js", "journal.js", "earn.js",
   "items.json", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png",
@@ -19,8 +19,10 @@ self.addEventListener("activate", e => {
 self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
+  // прокси к API игры (/gi/...) и любые запросы с параметрами — только из сети, иначе вернётся чужой ответ
+  if (url.pathname.startsWith("/gi/") || (url.search && e.request.mode !== "navigate")) return;
   e.respondWith(caches.open(VERSION).then(async cache => {
-    const cached = await cache.match(e.request, { ignoreSearch: true });
+    const cached = await cache.match(e.request, { ignoreSearch: e.request.mode === "navigate" });
     const fresh = fetch(e.request).then(res => {
       if (res.ok) cache.put(e.request, res.clone());
       return res;

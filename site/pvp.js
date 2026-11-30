@@ -129,7 +129,7 @@ async function showPlayer(id) {
     const [p, kills, deaths] = await Promise.all([gi(`players/${id}`), gi(`players/${id}/kills`), gi(`players/${id}/deaths`)]);
     const ls = p.LifetimeStatistics || {};
     pvpBox().innerHTML = `<div class="panel">
-      <div class="pvp-head"><div><h2>👤 ${esc(p.Name)}</h2><div class="muted">${guildLink(p.GuildId, p.GuildName || "без гильдии")}${p.AllianceName ? " · " + esc(p.AllianceName) : ""}</div></div></div>
+      <div class="pvp-head"><div><h2>👤 ${esc(p.Name)}</h2><div class="muted">${guildLink(p.GuildId, p.GuildName || "без гильдии")}${p.AllianceName ? " · " + esc(p.AllianceName) : ""}</div></div>${watchButton("player", p.Id, p.Name)}</div>
       <div class="calc-result">
         ${stat("Слава за убийства", short2(p.KillFame || 0))}${stat("Слава за смерти", short2(p.DeathFame || 0))}${stat("Соотношение", p.FameRatio ?? "—")}
         ${stat("PvE", short2((ls.PvE || {}).Total || 0))}${stat("Сбор", short2(((ls.Gathering || {}).All || {}).Total || 0))}${stat("Крафт", short2((ls.Crafting || {}).Total || 0))}
@@ -157,7 +157,8 @@ async function showGuild(id) {
     pvpBox().innerHTML = `<div class="panel">
       <div class="pvp-head"><div><h2>🏰 ${esc(g.Name)}${g.AllianceTag ? ` <span class="muted">[${esc(g.AllianceTag)}]</span>` : ""}</h2>
         <div class="muted">Основатель: ${esc(g.FounderName || "—")} · основана ${(g.Founded || "").slice(0, 10)}</div></div>
-        <button class="btn ghost small" id="myGuildBtn" aria-pressed="${isMine}">${isMine ? "★ Моя гильдия" : "☆ Сделать моей гильдией"}</button></div>
+        <div class="pvp-links"><button class="btn ghost small" id="myGuildBtn" aria-pressed="${isMine}">${isMine ? "★ Моя гильдия" : "☆ Сделать моей гильдией"}</button>${watchButton("guild", id, g.Name)}</div></div>
+      ${compareBox(id)}
       <div class="calc-result">${stat("Участников", g.MemberCount || members.length)}${stat("Слава за убийства", short2(g.killFame || 0))}${stat("Слава за смерти", short2(g.DeathFame || 0))}${stat("Битв за неделю", battles.length)}</div></div>
       <div class="pvp-cols">
         <div class="panel"><h3>⚔️ Лента гильдии</h3><div id="feedBox"><p class="muted">Загружаю…</p></div></div>
@@ -314,6 +315,153 @@ async function showServerTop() {
   } catch (e) { fail(e); }
 }
 
+/* ---------------------------------------------------------------- сравнение гильдий */
+
+async function guildSnapshot(id) {
+  const [g, members, battles] = await Promise.all([
+    gi(`guilds/${id}`), gi(`guilds/${id}/members`),
+    gi("battles", { range: "week", limit: 51, offset: 0, sort: "recent", guildId: id }).catch(() => []),
+  ]);
+  const since = Date.now() - 7 * 864e5;
+  const week = await guildWeek(id).catch(() => ({}));
+  const rows = Object.values(week);
+  const pvp = m => m.KillFame || 0;
+  return {
+    id, name: g.Name, tag: g.AllianceTag, members: g.MemberCount || members.length,
+    killFame: g.killFame || 0, deathFame: g.DeathFame || 0,
+    ratio: g.DeathFame ? (g.killFame || 0) / g.DeathFame : 0,
+    battles: battles.filter(b => tsOf(b.startTime) >= since).length,
+    kills: rows.reduce((a, r) => a + r.kills, 0), deaths: rows.reduce((a, r) => a + r.deaths, 0),
+    active: rows.filter(r => r.kills || r.deaths || r.assists).length,
+    avgPvp: members.length ? members.reduce((a, m) => a + pvp(m), 0) / members.length : 0,
+    top: [...members].sort((a, b) => pvp(b) - pvp(a)).slice(0, 5),
+  };
+}
+
+async function showCompare(a, b) {
+  loading("Собираю статистику обеих гильдий…");
+  try {
+    const [A, B] = await Promise.all([guildSnapshot(a), guildSnapshot(b)]);
+    const metric = (label, ka, fmtv = short2, higherBetter = true) => {
+      const va = A[ka], vb = B[ka];
+      const win = va === vb ? 0 : (va > vb) === higherBetter ? 1 : 2;
+      return `<tr><td>${label}</td><td class="num ${win === 1 ? "best" : ""}">${fmtv(va)}</td><td class="num ${win === 2 ? "best" : ""}">${fmtv(vb)}</td></tr>`;
+    };
+    const int = v => fmt(v), ratio = v => v ? v.toFixed(2).replace(".", ",") : "—";
+    const tops = (G) => G.top.map((m, i) => `<li><span class="lb-place">${["🥇", "🥈", "🥉"][i] || i + 1 + "."}</span><span class="lb-name">${playerLink(m.Id, m.Name)}</span><b>${short2(m.KillFame || 0)}</b></li>`).join("");
+    pvpBox().innerHTML = `<div class="panel"><div class="pvp-head"><div><h2>⚖️ ${esc(A.name)} против ${esc(B.name)}</h2>
+        <div class="muted">Зелёным — у кого лучше. Неделя — по килборду за 7 дней.</div></div></div>
+      <div class="table-wrap flat"><table class="prices compare"><thead><tr><th></th><th class="num">${guildLink(A.id, A.name)}</th><th class="num">${guildLink(B.id, B.name)}</th></tr></thead><tbody>
+        ${metric("Участников", "members", int)}
+        ${metric("Активных в PvP за неделю", "active", int)}
+        ${metric("Убийств за неделю", "kills", int)}
+        ${metric("Смертей за неделю", "deaths", int, false)}
+        ${metric("Битв за неделю", "battles", int)}
+        ${metric("Слава за убийства (всего)", "killFame")}
+        ${metric("Слава за смерти (всего)", "deathFame", short2, false)}
+        ${metric("Соотношение убийств/смертей", "ratio", ratio)}
+        ${metric("Средняя слава PvP на участника", "avgPvp")}
+      </tbody></table></div></div>
+      <div class="pvp-cols"><div class="panel"><h3>Лучшие бойцы ${esc(A.name)}</h3><ol class="leaderboard">${tops(A)}</ol></div>
+        <div class="panel"><h3>Лучшие бойцы ${esc(B.name)}</h3><ol class="leaderboard">${tops(B)}</ol></div></div>`;
+  } catch (e) { fail(e); }
+}
+
+function compareBox(id) {
+  return `<form class="watch-form compare-form" data-compare="${esc(id)}">
+    <input type="search" placeholder="С какой гильдией сравнить?" required aria-label="Гильдия для сравнения">
+    <button class="btn ghost small" type="submit">⚖️ Сравнить</button><span class="muted small compare-status"></span></form>`;
+}
+
+async function startCompare(form) {
+  const q = form.querySelector("input").value.trim(), st = form.querySelector(".compare-status");
+  if (!q) return;
+  st.textContent = "Ищу…";
+  try {
+    const r = await gi("search", { q });
+    const g = (r.guilds || []).find(x => x.Name.toLowerCase() === q.toLowerCase()) || (r.guilds || [])[0];
+    if (!g) { st.textContent = "Гильдия не найдена"; return; }
+    location.hash = `#pvp/compare/${form.dataset.compare}/${g.Id}`;
+  } catch (e) { st.textContent = "Ошибка: " + e.message; }
+}
+
+/* ---------------------------------------------------------------- слежка за врагами */
+
+let watchList = store.get("pvpWatch", []);         // [{type: "player"|"guild", id, name}]
+let watchSeen = new Set(store.get("pvpWatchSeen", []));
+let watchFeed = store.get("pvpWatchFeed", []);     // последние события по слежке
+let watchTimer = null;
+const isWatched = id => watchList.some(w => w.id === id);
+
+function watchButton(type, id, name) {
+  const on = isWatched(id);
+  return `<button class="btn ghost small" data-watch-type="${type}" data-watch-id="${esc(id)}" data-watch-name="${esc(name)}" aria-pressed="${on}">${on ? "👁 Слежу" : "👁 Следить"}</button>`;
+}
+
+function toggleWatch(btn) {
+  const { watchType: type, watchId: id, watchName: name } = btn.dataset;
+  if (isWatched(id)) watchList = watchList.filter(w => w.id !== id);
+  else {
+    watchList.push({ type, id, name });
+    if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
+  }
+  store.set("pvpWatch", watchList);
+  btn.setAttribute("aria-pressed", isWatched(id));
+  btn.textContent = isWatched(id) ? "👁 Слежу" : "👁 Следить";
+  startWatch();
+}
+
+async function pollWatch(first = false) {
+  if (!watchList.length || !(IS_NATIVE || pvp.proxy || pvp.autoProxy)) return;
+  const fresh = [];
+  for (const w of watchList) {
+    try {
+      const evs = w.type === "player"
+        ? [...await gi(`players/${w.id}/kills`), ...await gi(`players/${w.id}/deaths`)]
+        : await gi("events", { guildId: w.id, limit: 20, offset: 0 });
+      for (const e of evs) {
+        if (watchSeen.has(e.EventId)) continue;
+        watchSeen.add(e.EventId);
+        if (Date.now() - tsOf(e.TimeStamp) > 24 * 36e5) continue;   // старое не показываем
+        fresh.push({ w: w.name, id: e.EventId, t: e.TimeStamp, k: e.Killer.Name, kid: e.Killer.Id, kg: e.Killer.GuildName || "",
+                     v: e.Victim.Name, vid: e.Victim.Id, vg: e.Victim.GuildName || "", fame: e.TotalVictimKillFame || 0 });
+      }
+    } catch { /* сеть — попробуем в следующий раз */ }
+  }
+  store.set("pvpWatchSeen", [...watchSeen].slice(-3000));
+  if (!fresh.length) return;
+  fresh.sort((a, b) => tsOf(b.t) - tsOf(a.t));
+  watchFeed = [...fresh, ...watchFeed].slice(0, 60);
+  store.set("pvpWatchFeed", watchFeed);
+  if (!first && "Notification" in window && Notification.permission === "granted") {
+    const e = fresh[0];
+    new Notification(`👁 ${e.w}: ${fresh.length > 1 ? fresh.length + " новых боя" : "новый бой"}`, {
+      body: `${e.k}${e.kg ? " [" + e.kg + "]" : ""} убил ${e.v}${e.vg ? " [" + e.vg + "]" : ""} · ${fmt(e.fame)} славы`, tag: "pvp-watch",
+    });
+  }
+  if (location.hash === "#pvp/watch") showWatch();
+}
+
+function startWatch() {
+  clearInterval(watchTimer);
+  if (!watchList.length) return;
+  watchTimer = setInterval(() => { if (!document.hidden) pollWatch(); }, 2 * 60000);
+}
+
+function showWatch() {
+  pvpBox().innerHTML = `<div class="panel"><div class="pvp-head"><div><h2>👁 Слежка</h2>
+      <div class="muted">Сайт проверяет килборд каждые 2 минуты, пока он открыт, и присылает уведомление, когда игрок или гильдия из списка кого-то убивает или погибает.</div></div>
+      <button class="btn ghost small" id="watchNow">Проверить сейчас</button></div>
+    ${watchList.length ? `<div class="chips watch-chips">${watchList.map(w => `<span class="chip" aria-pressed="true">${w.type === "guild" ? "🏰" : "👤"}
+        <a href="#pvp/${w.type}/${esc(w.id)}">${esc(w.name)}</a> <button class="icon-del" data-unwatch="${esc(w.id)}" aria-label="Перестать следить">✕</button></span>`).join("")}</div>`
+      : `<p class="muted">Список пуст. Открой игрока или гильдию и нажми «👁 Следить».</p>`}</div>
+    <div class="panel"><h3>Последние события</h3>${watchFeed.length ? `<div class="table-wrap flat"><table class="prices"><thead><tr><th>Время</th><th>За кем</th><th>Кто кого</th><th class="num">Слава</th><th></th></tr></thead><tbody>
+      ${watchFeed.map(e => `<tr><td class="nowrap">${timeStr(e.t)}</td><td>${esc(e.w)}</td>
+        <td>${playerLink(e.kid, e.k)} <span class="sub">${esc(e.kg)}</span> → ${playerLink(e.vid, e.v)} <span class="sub">${esc(e.vg)}</span></td>
+        <td class="num">${fmt(e.fame)}</td><td class="num"><a href="${kbLink(e.id)}" target="_blank" rel="noopener">↗</a></td></tr>`).join("")}
+      </tbody></table></div>` : `<p class="muted">Новых событий пока нет. Показываются бои не старше суток.</p>`}</div>`;
+}
+
 /* ---------------------------------------------------------------- битва и регир */
 
 async function showBattle(id) {
@@ -424,6 +572,8 @@ function pvpRoute() {
   else if (type === "guild" && id) showGuild(decodeURIComponent(id));
   else if (type === "battle" && id) showBattle(decodeURIComponent(id));
   else if (type === "top") { $("#pvpResults").innerHTML = ""; showServerTop(); }
+  else if (type === "watch") { $("#pvpResults").innerHTML = ""; showWatch(); }
+  else if (type === "compare" && id && parts[3]) showCompare(decodeURIComponent(id), decodeURIComponent(parts[3]));
   else if (pvp.myGuild) location.replace(`#pvp/guild/${pvp.myGuild.id}`);
   else pvpBox().innerHTML = `<div class="panel"><p class="muted">Найди игрока или гильдию через поиск выше. Открой свою гильдию и нажми «☆ Сделать моей гильдией» — она будет открываться сразу.</p></div>`;
 }
@@ -449,6 +599,15 @@ function initPvp() {
   $("#server").addEventListener("change", () => { valueCache.clear(); pvpRoute(); });
   pvpRoute();
   detectSameOriginProxy();
+  pvpBox().addEventListener("click", e => {
+    const w = e.target.closest("[data-watch-id]"); if (w) { toggleWatch(w); return; }
+    const u = e.target.closest("[data-unwatch]");
+    if (u) { watchList = watchList.filter(x => x.id !== u.dataset.unwatch); store.set("pvpWatch", watchList); startWatch(); showWatch(); return; }
+    if (e.target.id === "watchNow") { e.target.textContent = "Проверяю…"; pollWatch().then(showWatch); }
+  });
+  pvpBox().addEventListener("submit", e => { const f = e.target.closest("[data-compare]"); if (f) { e.preventDefault(); startCompare(f); } });
+  startWatch();
+  setTimeout(() => pollWatch(true), 5000);   // первый проход тихий: только запоминаем уже случившееся
 }
 
 /* Если сайт открыт с Cloudflare Worker из репозитория, прокси уже есть по адресу /gi — настраивать ничего не нужно */

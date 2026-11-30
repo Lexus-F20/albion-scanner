@@ -283,6 +283,12 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
 .subnav { margin: -4px 0 16px; }
 .ctab > .panel { margin-bottom: 14px; }
 .ctab h2 { font-size: 18px; margin: 0; }
+.compare-form { margin: 0 0 14px; }
+.compare-form input { flex: 1 1 240px; }
+.compare td.best { color: var(--good); font-weight: 700; }
+.watch-chips { margin-top: 8px; }
+.watch-chips .chip { display: inline-flex; align-items: center; gap: 6px; cursor: default; }
+.watch-chips a { color: var(--text); }
 .help-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
 .help-grid p { margin: 0; color: var(--text-2); }
 .footer { padding: 28px 16px 36px; font-size: 13px; text-align: center; }
