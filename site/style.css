@@ -267,6 +267,19 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
 .sell-form { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .sell-form input { width: 120px; min-height: 34px; }
 .csv-box { width: 100%; margin-top: 10px; font: 12px/1.4 ui-monospace, monospace; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
+.best-panel { margin-top: 16px; }
+.best-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-top: 10px; }
+.best-card { font: inherit; text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); cursor: pointer; }
+.best-card:hover, .best-card:focus-visible { border-color: var(--accent); }
+.best-route { font-weight: 600; }
+.best-card .profit { font-size: 18px; }
+.route-notice { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); font-size: 14px; }
+.buy-check { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; cursor: pointer; margin: 0 4px; }
+.buy-check input { width: 18px; height: 18px; accent-color: var(--accent); }
+#routeTable tr.bought td { background: color-mix(in srgb, var(--good) 10%, transparent); }
+#routeTable tr.bought .item-name { text-decoration: line-through; text-decoration-color: var(--text-2); }
+.travel-edit input { width: 52px; min-height: 26px; padding: 2px 4px; font-size: 13px; }
+.insights h4 { margin: 14px 0 0; }
 .help-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
 .help-grid p { margin: 0; color: var(--text-2); }
 .footer { padding: 28px 16px 36px; font-size: 13px; text-align: center; }

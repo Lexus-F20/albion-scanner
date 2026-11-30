@@ -18,6 +18,52 @@ function addToJournal(entry) {
   renderJournal();
 }
 
+function removeJournalEntry(id) {
+  journal = journal.filter(x => x.id !== id);
+  saveJournal(); renderJournal();
+}
+
+function updateJournalEntry(id, patch) {
+  const e = journal.find(x => x.id === id);
+  if (!e) return;
+  Object.assign(e, patch);
+  if (e.qty < soldQty(e)) e.qty = soldQty(e);
+  saveJournal(); renderJournal();
+}
+
+/* Ожидание против реальности: какие маршруты и предметы реально приносят серебро */
+function renderInsights() {
+  const box = $("#journalInsights");
+  if (!box) return;
+  const routes = {}, items = {};
+  let exp = 0, act = 0;
+  for (const e of journal) {
+    const sold = soldQty(e);
+    if (!sold) continue;
+    const s = entryStats(e);
+    const expected = e.planSell ? (netSell(e.planSell, e.mode, settings.premium) - e.buy) * sold : null;
+    const rk = `${CITY_RU[e.from] || "?"} → ${CITY_RU[e.to] || "?"}`, ik = e.item + "|" + e.quality;
+    for (const [map, k] of [[routes, rk], [items, ik]]) {
+      const r = map[k] = map[k] || { profit: 0, expected: 0, hasExp: false, n: 0, spent: 0 };
+      r.profit += s.profit; r.n++; r.spent += sold * e.buy;
+      if (expected != null) { r.expected += expected; r.hasExp = true; }
+    }
+    if (expected != null) { exp += expected; act += s.profit; }
+  }
+  const rows = (map, label) => Object.entries(map).sort((a, b) => b[1].profit - a[1].profit).map(([k, r]) =>
+    `<tr><td>${label(k)}</td><td class="num"><b class="${r.profit >= 0 ? "profit" : "risk"}">${r.profit >= 0 ? "+" : ""}${fmt(r.profit)}</b></td>
+     <td class="num">${r.hasExp ? fmt(r.expected) : "—"}</td><td class="num">${r.hasExp && r.expected ? Math.round(r.profit / r.expected * 100) + "%" : "—"}</td>
+     <td class="num">${r.spent ? Math.round(r.profit / r.spent * 100) + "%" : "—"}</td></tr>`).join("");
+  if (!Object.keys(routes).length) { box.innerHTML = ""; return; }
+  const head = `<thead><tr><th></th><th class="num">Реальная прибыль</th><th class="num">Ожидалось</th><th class="num">Совпало</th><th class="num">Доходность</th></tr></thead>`;
+  box.innerHTML = `<h4>📊 Что реально работает</h4>
+    <p class="muted small-note">По проданному. «Совпало» — сколько процентов от ожидаемой прибыли получилось на деле${exp ? `; в среднем <b>${Math.round(act / exp * 100)}%</b>` : ""}.</p>
+    <div class="pvp-cols">
+      <div class="table-wrap flat"><table class="prices">${head.replace("<th></th>", "<th>Маршрут</th>")}<tbody>${rows(routes, k => esc(k))}</tbody></table></div>
+      <div class="table-wrap flat"><table class="prices">${head.replace("<th></th>", "<th>Предмет</th>")}<tbody>${rows(items, k => { const [id] = k.split("|"); return `${esc(nameOf(id))} <span class="muted">${tierLabel(id)}</span>`; })}</tbody></table></div>
+    </div>`;
+}
+
 function entryStats(e) {
   const sold = soldQty(e), left = e.qty - sold;
   const revenue = e.sales.reduce((a, s) => a + saleNet(s), 0);
@@ -28,6 +74,7 @@ function entryStats(e) {
 function renderJournal() {
   const box = $("#journalBox");
   if (!box) return;
+  renderInsights();
   const all = journal.map(e => ({ e, s: entryStats(e) }));
   const inGoods = all.reduce((a, x) => a + x.s.costLeft, 0);
   const revenue = all.reduce((a, x) => a + x.s.revenue, 0);

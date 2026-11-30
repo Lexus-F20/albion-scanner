@@ -328,7 +328,7 @@
         <h1>Планировщик рейса</h1>
         <p class="muted">Скажи, откуда и куда едешь, сколько денег и сколько унесёт маунт, — получишь готовый список закупки.</p>
       </div>
-      <button id="routeBtn" class="btn primary">Собрать рейс</button>
+      <div class="scan-box"><button id="routeBestBtn" class="btn ghost">🔍 Лучшие маршруты</button><button id="routeBtn" class="btn primary">Собрать рейс</button></div>
     </div>
     <details class="panel" id="routePanel" open>
       <summary>Маршрут и груз</summary>
@@ -341,6 +341,9 @@
         <label class="field"><span class="label">Грузоподъёмность, кг</span><input type="number" id="rCap" min="10" step="100"></label>
         <label class="field"><span class="label">За сколько дней готов продать</span><input type="number" id="rDays" min="1" step="1"></label>
         <label class="field"><span class="label">Мин. продаж в день</span><input type="number" id="rMinVol" min="0" step="1"></label>
+        <label class="field"><span class="label">Не больше % бюджета на одну позицию</span><input type="number" id="rShare" min="5" max="100" step="5"></label>
+        <label class="field"><span class="label">Как покупаю</span><select id="rBuyMode"><option value="instant">Выкупаю лоты (сразу)</option><option value="order">Ставлю заказ на покупку (дешевле, но ждать)</option></select></label>
+        <div class="field"><span class="label">Учёт</span><label class="check"><input type="checkbox" id="rSkipTransit"> Учитывать то, что уже везу (из «Моих сделок»)</label></div>
         <div class="field"><span class="label">Способ продажи</span><div class="chips" id="rModes"></div></div>
         <div class="field wide"><span class="label">Что возить</span><div class="chips" id="rCats"></div></div>
         <div class="field"><span class="label">Тир</span><div class="chips" id="rTiers"></div></div>
@@ -349,13 +352,17 @@
       <p class="muted small-note">Грузоподъёмность смотри в игре: сумка + маунт + сила персонажа. Перегруз сильно замедляет.</p>
     </details>
     <div id="routeProgress" class="progress" hidden><div class="progress-bar"></div><span class="progress-text"></span></div>
+    <div class="panel best-panel" id="bestRoutes" hidden></div>
     <div id="routeSummary" class="summary" style="margin-top:16px"></div>
     <div class="calc-result" id="routeStats" style="margin-bottom:14px"></div>
     <div class="route-tools" id="routeTools" hidden>
-      <button class="btn primary small" id="routeAddAll">Записать весь рейс в «Мои сделки»</button>
+      <button class="btn ghost small" id="routeRecheck" title="Подтянуть свежие цены только по позициям этого рейса">🔄 Перепроверить цены</button>
+      <button class="btn ghost small" id="routeBack"></button>
+      <button class="btn primary small" id="routeAddAll">Отметить всё купленным</button>
       <button class="btn ghost small" id="routeRestore" hidden></button>
-      <span class="muted small">✕ — убрать позицию (на её место подберётся другая) · ＋ — записать покупку с указанным количеством</span>
+      <span class="muted small">Отмечай «купил» прямо во время закупки — позиция запишется в «Мои сделки». ✕ — убрать позицию, подберётся замена.</span>
     </div>
+    <div class="route-notice" id="routeNotice" hidden></div>
     <div class="table-wrap">
       <table class="deals" id="routeTable">
         <thead><tr><th>Предмет</th><th class="num">Купить</th><th class="num">Продать</th><th class="num">Вес</th><th class="num">Продаж/день</th><th class="num">Прибыль</th><th class="num" title="Сколько купил · записать · убрать">Купил</th></tr></thead>
@@ -441,6 +448,7 @@
           </div></div>
         <p class="muted small-note">Записывай покупки из «Рейса», а после продажи жми «Продал» — журнал посчитает реальную прибыль с налогами. Хранится в этом браузере.</p>
         <div class="calc-result" id="journalStats"></div>
+        <div id="journalInsights" class="insights"></div>
         <div id="journalBox"></div>
         <textarea id="journalCsv" class="csv-box" rows="4" hidden aria-label="Таблица для копирования"></textarea>
         <div class="muted small" id="journalCopied"></div>

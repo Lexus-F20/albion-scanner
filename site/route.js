@@ -1,29 +1,113 @@
 "use strict";
-/* Планировщик рейса: что купить в городе А и отвезти в город Б с учётом бюджета, веса и спроса */
+/* Планировщик рейса: лучшие маршруты, список закупки с учётом бюджета, веса и спроса, перепроверка цен,
+   обратный рейс, отметки «купил» прямо в журнал, серебро в час. */
 
 const ROUTE_DEFAULTS = {
   from: "Martlock", to: "Black Market", budget: 1000000, capacity: 1500, days: 2,
   categories: ["weapons", "armor", "accessories"], tiers: [4, 5, 6], enchants: [0, 1, 2], modes: ["instant", "order"],
-  minVol: 1,
+  minVol: 1, maxShare: 40, buyMode: "instant", skipTransit: true, travel: {}, bestSort: "profit",
 };
 let rs = { ...ROUTE_DEFAULTS, ...store.get("routeSettings", {}) };
-let routeDeals = [];
-let routeExcluded = new Set();   // убранные из рейса позиции (предмет|качество) — вместо них подбираются следующие
+rs.travel = rs.travel || {};
+let routeData = null;              // {prices, deals, at, key} — цены по всем городам, загружаются один раз
+let routeDeals = [];               // сделки выбранного маршрута
+let routeExcluded = new Set();     // убранные позиции (предмет|качество) — вместо них подбираются другие
 let routePlan = [];
+let routeBought = {};              // предмет|качество → id записи в журнале (отметка «купил»)
+let routeDiff = null;              // результат перепроверки цен: предмет|качество → {buy, sell, profit}
+let routeVanished = [];
 
 const saveRs = () => store.set("routeSettings", rs);
 const kg = n => (n >= 100 ? Math.round(n) : n.toFixed(1).replace(".", ",")) + " кг";
+const MARKETS = CITIES.filter(c => c !== "Black Market");
+const pkey = d => d.item + "|" + d.quality;
+
+/* ---------------------------------------------------------------- время в пути (примерно) */
+// Королевские города стоят кольцом; соседние ближе, через один — дальше. Чёрный рынок находится в Карлеоне.
+const RING = ["Thetford", "Fort Sterling", "Lymhurst", "Bridgewatch", "Martlock"];
+function travelDefault(a, b) {
+  a = a === "Black Market" ? "Caerleon" : a; b = b === "Black Market" ? "Caerleon" : b;
+  if (a === b) return 3;
+  if (a === "Brecilien" || b === "Brecilien") return 25;
+  if (a === "Caerleon" || b === "Caerleon") return 14;
+  const d = Math.abs(RING.indexOf(a) - RING.indexOf(b));
+  return Math.min(d, 5 - d) === 1 ? 12 : 20;
+}
+const travelMin = (a, b) => rs.travel[a + "|" + b] || travelDefault(a, b);
+const perHour = (profit, a, b) => profit / ((travelMin(a, b) + 10) / 60);   // +10 минут на закупку и продажу
+
+/* ---------------------------------------------------------------- поиск сделок для рейса */
+/* Как findDeals, но покупать можно и через свой заказ на покупку (дешевле, но ждать) */
+function routeFindDeals(prices, buyMode) {
+  const now = new Date(), maxAge = settings.maxAge;
+  const book = new Map();
+  for (const p of prices) {
+    if (!CITY_RU[p.city]) continue;
+    const k = p.item_id + "|" + p.quality;
+    if (!book.has(k)) book.set(k, {});
+    book.get(k)[p.city] = p;
+  }
+  const fresh = (p, pk, dk) => {
+    const price = p[pk] || 0, d = parseDate(p[dk]);
+    if (!price || !d) return null;
+    const age = (now - d) / 36e5;
+    return age <= maxAge ? { price, age } : null;
+  };
+  const out = [];
+  for (const [k, cities] of book) {
+    const [item, q] = k.split("|");
+    for (const [src, sp] of Object.entries(cities)) {
+      if (src === "Black Market") continue;
+      const b = buyMode === "order" ? fresh(sp, "buy_price_max", "buy_price_max_date") : fresh(sp, "sell_price_min", "sell_price_min_date");
+      if (!b) continue;
+      const buy = buyMode === "order" ? b.price + 1 : b.price;
+      if (buy > rs.budget) continue;
+      for (const [dst, dp] of Object.entries(cities)) {
+        if (dst === src) continue;
+        const opts = [];
+        if (rs.modes.includes("instant")) {
+          const bo = fresh(dp, "buy_price_max", "buy_price_max_date");
+          if (bo) opts.push({ mode: "instant", sell: bo.price, age: bo.age });
+        }
+        if (rs.modes.includes("order") && dst !== "Black Market") {
+          const so = fresh(dp, "sell_price_min", "sell_price_min_date");
+          if (so) opts.push({ mode: "order", sell: so.price - 1, age: so.age });
+        }
+        for (const o of opts) {
+          const profit = netSell(o.sell, o.mode, settings.premium) - buy, roi = profit / buy * 100;
+          if (profit < 1 || roi < 3 || roi > settings.maxRoi) continue;
+          out.push({ item, quality: +q, from: src, to: dst, mode: o.mode, buy, sell: o.sell, buyMode,
+                     profit, roi, profitAlt: netSell(o.sell, o.mode, !settings.premium) - buy,
+                     age: Math.max(b.age, o.age), risky: RISKY.has(src) || RISKY.has(dst), key: `${item}|${q}|${src}|${dst}|${o.mode}` });
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/* ---------------------------------------------------------------- укладка груза */
+/* Сколько уже везём этого предмета в этот город (из «Моих сделок») */
+function inTransit(item, quality, to) {
+  if (!rs.skipTransit || typeof journal === "undefined") return 0;
+  const mine = new Set(Object.values(routeBought));   // покупки этого же рейса — не «уже везу», а сам рейс
+  return journal.filter(e => e.item === item && e.quality === quality && e.to === to && !mine.has(e.id))
+    .reduce((a, e) => a + Math.max(0, e.qty - soldQty(e)), 0);
+}
 
 /* Сколько штук разумно везти: доля продаж за срок продажи (мы не единственный продавец) */
 function routeCap(d) {
-  if (d.vol == null) return 3;
-  // заказы на покупку быстро заканчиваются: при продаже «сразу» берём не больше 20% дневного спроса и до 100 шт.
-  if (d.mode === "instant") return Math.max(1, Math.min(100, Math.floor(d.vol * 0.2)));
-  return Math.max(1, Math.floor(d.vol * rs.days * 0.5));
+  let cap;
+  if (d.vol == null) cap = 3;
+  // заказы на покупку быстро заканчиваются: при продаже «сразу» — не больше 20% дневного спроса и до 100 шт.
+  else if (d.mode === "instant") cap = Math.max(1, Math.min(100, Math.floor(d.vol * 0.2)));
+  else cap = Math.max(1, Math.floor(d.vol * rs.days * 0.5));
+  return cap - inTransit(d.item, d.quality, d.to);
 }
 
 /* Жадная укладка: берём сделки с лучшей прибылью на «самый дефицитный» ресурс — серебро или вес */
 function planLoad(list, budget, capacity) {
+  const shareCap = budget * Math.min(100, Math.max(5, rs.maxShare)) / 100;
   const cand = list.map(d => {
     const w = WEIGHTS[d.item] || 0;
     const use = Math.max(w / capacity, d.buy / budget);
@@ -32,94 +116,224 @@ function planLoad(list, budget, capacity) {
   let money = budget, load = capacity;
   const picked = [], used = new Set();
   for (const c of cand) {
-    const key = c.d.item + "|" + c.d.quality;
+    const key = pkey(c.d);
     if (used.has(key)) continue;  // одну вещь везём одним способом продажи — лучшим
-    const byMoney = Math.floor(money / c.d.buy), byWeight = c.w > 0 ? Math.floor(load / c.w) : Infinity;
+    if (c.d.buy > shareCap) continue;  // одна вещь не должна съедать больше заданной доли бюджета
+    const byMoney = Math.floor(Math.min(money, shareCap) / c.d.buy), byWeight = c.w > 0 ? Math.floor(load / c.w) : Infinity;
     const qty = Math.min(routeCap(c.d), byMoney, byWeight);
     if (qty < 1) continue;
     used.add(key);
-    picked.push({ ...c.d, qty, weight: c.w });
+    picked.push({ ...c.d, qty, weight: c.w, transit: inTransit(c.d.item, c.d.quality, c.d.to) });
     money -= qty * c.d.buy; load -= qty * c.w;
     if (money < 1000 || load < 0.5) break;
   }
   return picked;
 }
 
-function addRouteToJournal(p, qty) {
-  addToJournal({ item: p.item, quality: p.quality, qty, buy: p.buy, from: p.from, to: p.to, planSell: p.sell, mode: p.mode });
+/* ---------------------------------------------------------------- загрузка цен (один раз на все города) */
+function dataKey() {
+  return JSON.stringify([settings.server, rs.categories, rs.tiers, rs.enchants, settings.qualities, rs.modes, rs.buyMode, rs.budget, settings.maxAge]);
 }
 
-async function routeScan() {
-  const btn = $("#routeBtn"), prog = $("#routeProgress");
-  if (rs.from === rs.to) { $("#routeSummary").textContent = "Выбери разные города."; return; }
-  btn.disabled = true; btn.textContent = "Считаю…"; prog.hidden = false;
+async function ensureRouteData(force = false) {
+  if (!force && routeData && routeData.key === dataKey() && Date.now() - routeData.at < 10 * 60000) return routeData;
+  const prog = $("#routeProgress");
+  prog.hidden = false;
   const setProg = (t, d, n) => { $(".progress-bar", prog).style.width = (d / n * 100) + "%"; $(".progress-text", prog).textContent = `${t} ${d} из ${n}`; };
   try {
     await loadRecipes();
     const ids = selectItems({ ...settings, categories: rs.categories, tiers: rs.tiers, enchants: rs.enchants });
-    const prices = await fetchPrices(ids, settings.qualities, (d, n) => setProg("Загружаю цены…", d, n), [rs.from, rs.to]);
-    const s = { ...settings, from: [rs.from], to: [rs.to], modes: rs.modes, safeOnly: false, minProfit: 1, minRoi: 3, maxBuy: rs.budget };
-    routeDeals = findDeals(prices, s);
-    routeExcluded = new Set();
-    await enrichDeals(routeDeals, (d, n) => setProg("Проверяю спрос…", d, n), 800);
-    routeDeals = routeDeals.filter(d => d.vol != null && d.vol >= rs.minVol && !(d.warn || []).some(w => w.startsWith("Цена продажи")));
-    drawRoute();
-  } catch (e) {
-    $("#routeSummary").textContent = "Ошибка: " + e.message;
+    if (!ids.length) throw new Error("не выбрано ни одного предмета — проверь категории, тиры и зачарования");
+    const prices = await fetchPrices(ids, settings.qualities, (d, n) => setProg("Загружаю цены всех городов…", d, n), CITIES);
+    let deals = routeFindDeals(prices, rs.buyMode);
+    $(".progress-bar", prog).style.width = "0%";
+    await enrichDeals(deals, (d, n) => setProg("Проверяю спрос…", d, n), 2000);
+    deals = deals.filter(d => d.vol != null && d.vol >= rs.minVol && !(d.warn || []).some(w => w.startsWith("Цена продажи")));
+    routeData = { prices, deals, at: Date.now(), key: dataKey() };
+    return routeData;
   } finally {
-    btn.disabled = false; btn.textContent = "Собрать рейс"; prog.hidden = true;
+    prog.hidden = true;
   }
 }
 
-function drawRoute() {
-  const plan = planLoad(routeDeals.filter(d => !routeExcluded.has(d.item + "|" + d.quality)), rs.budget, rs.capacity);
+function busy(btn, text, fn) {
+  return async () => {
+    const old = btn.textContent;
+    btn.disabled = true; btn.textContent = text;
+    try { await fn(); } catch (e) { $("#routeSummary").textContent = "Ошибка: " + e.message; }
+    finally { btn.disabled = false; btn.textContent = old; }
+  };
+}
+
+/* ---------------------------------------------------------------- маршрут */
+function selectPair(from, to) {
+  rs.from = from; rs.to = to; saveRs();
+  $("#rFrom").value = from; $("#rTo").value = to;
+  routeDeals = routeData ? routeData.deals.filter(d => d.from === from && d.to === to) : [];
+  routeExcluded = new Set(); routeBought = {}; routeDiff = null; routeVanished = [];
+  drawRoute();
+}
+
+async function routeScan() {
+  if (rs.from === rs.to) { $("#routeSummary").textContent = "Выбери разные города."; return; }
+  await ensureRouteData();
+  selectPair(rs.from, rs.to);
+  $("#routeTable").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+/* ---------------------------------------------------------------- лучшие маршруты */
+function bestRoutes(fromOnly) {
+  const pairs = new Map();
+  for (const d of routeData.deals) {
+    if (fromOnly && d.from !== fromOnly) continue;
+    const k = d.from + "|" + d.to;
+    if (!pairs.has(k)) pairs.set(k, []);
+    pairs.get(k).push(d);
+  }
+  const rows = [];
+  for (const [k, list] of pairs) {
+    const [from, to] = k.split("|");
+    const plan = planLoad(list, rs.budget, rs.capacity);
+    if (!plan.length) continue;
+    const profit = plan.reduce((a, p) => a + p.qty * p.profit, 0), cost = plan.reduce((a, p) => a + p.qty * p.buy, 0);
+    rows.push({ from, to, profit, cost, n: plan.length, roi: profit / cost * 100, hour: perHour(profit, from, to), min: travelMin(from, to),
+                risky: RISKY.has(from) || RISKY.has(to) });
+  }
+  return rows.sort((a, b) => rs.bestSort === "hour" ? b.hour - a.hour : b.profit - a.profit);
+}
+
+function drawBest(fromOnly) {
+  const box = $("#bestRoutes"), rows = bestRoutes(fromOnly).slice(0, 12);
+  box.hidden = false;
+  box.innerHTML = `<div class="chart-head"><h3>${fromOnly ? `↩️ Что везти из города ${CITY_RU[fromOnly]}` : "🔍 Лучшие маршруты сейчас"}</h3>
+      <div class="presets" role="group" aria-label="Сортировка"><button class="pill ${rs.bestSort === "profit" ? "active" : ""}" data-bsort="profit">Больше прибыль</button><button class="pill ${rs.bestSort === "hour" ? "active" : ""}" data-bsort="hour">Больше в час</button></div></div>
+    <p class="muted small-note">Для бюджета ${fmt(rs.budget)} и ${fmt(rs.capacity)} кг. Время в пути примерное (+10 мин на закупку и продажу) — поправь его под свой маунт в итогах рейса.</p>
+    ${rows.length ? `<div class="best-grid">${rows.map(r => `<button type="button" class="best-card" data-from="${esc(r.from)}" data-to="${esc(r.to)}">
+        <span class="best-route">${CITY_RU[r.from]} → ${CITY_RU[r.to]}${r.risky ? ' <span class="risk">⚠️</span>' : ""}</span>
+        <span class="profit">+${fmt(r.profit)}</span>
+        <span class="sub">${Math.round(r.roi)}% · ${r.n} поз. · ~${r.min} мин · ${short(r.hour)}/час</span>
+      </button>`).join("")}</div>`
+      : `<p class="muted">${fromOnly ? "Отсюда сейчас нечего выгодно везти — попробуй другие категории или вернись пустым." : "Выгодных маршрутов не нашлось. Попробуй другие категории или увеличь бюджет."}</p>`}`;
+  box.dataset.from = fromOnly || "";
+  box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+/* ---------------------------------------------------------------- перепроверка цен перед покупкой */
+async function recheckRoute() {
+  if (!routePlan.length) return;
+  const items = [...new Set(routePlan.map(p => p.item))];
+  const prev = new Map(routePlan.map(p => [pkey(p), p]));
+  const prices = await fetchPrices(items, settings.qualities, null, [rs.from, rs.to]);
+  const fresh = routeFindDeals(prices, rs.buyMode).filter(d => d.from === rs.from && d.to === rs.to);
+  const old = new Map(routeDeals.map(d => [d.key, d]));
+  for (const d of fresh) { const o = old.get(d.key); if (o) { d.vol = o.vol; d.warn = o.warn; d.avgDst = o.avgDst; } }
+  const touched = new Set(items);
+  routeDeals = [...routeDeals.filter(d => !touched.has(d.item)), ...fresh.filter(d => d.vol != null)];
+  routeDiff = prev;
+  routeVanished = [...prev.values()].filter(p => !fresh.some(d => pkey(d) === pkey(p)));
+  if (routeData) routeData.prices = routeData.prices.filter(p => !touched.has(p.item_id)).concat(prices);
+  drawRoute(new Date());
+}
+
+function diffBadge(p) {
+  if (!routeDiff) return "";
+  const o = routeDiff.get(pkey(p));
+  if (!o) return `<div class="sub">🆕 новая позиция</div>`;
+  const parts = [];
+  const pct = (a, b) => ((a - b) / b * 100);
+  if (Math.abs(pct(p.buy, o.buy)) >= 1) parts.push(`покупка ${p.buy > o.buy ? "▲" : "▼"} ${Math.abs(pct(p.buy, o.buy)).toFixed(0)}%`);
+  if (Math.abs(pct(p.sell, o.sell)) >= 1) parts.push(`продажа ${p.sell > o.sell ? "▲" : "▼"} ${Math.abs(pct(p.sell, o.sell)).toFixed(0)}%`);
+  if (!parts.length) return `<div class="sub">✓ цена та же</div>`;
+  const worse = p.profit < o.profit;
+  return `<div class="sub ${worse ? "risk" : "profit"}">${parts.join(", ")}</div>`;
+}
+
+/* ---------------------------------------------------------------- отметка «купил» → журнал */
+function markBought(p, qty, on) {
+  const k = pkey(p);
+  if (on && !routeBought[k]) {
+    addToJournal({ item: p.item, quality: p.quality, qty, buy: p.buy, from: p.from, to: p.to, planSell: p.sell, mode: p.mode });
+    routeBought[k] = journal[0].id;
+  } else if (!on && routeBought[k]) {
+    removeJournalEntry(routeBought[k]);
+    delete routeBought[k];
+  }
+}
+
+/* ---------------------------------------------------------------- отрисовка рейса */
+function drawRoute(recheckedAt) {
+  const plan = planLoad(routeDeals.filter(d => !routeExcluded.has(pkey(d)) || routeBought[pkey(d)]), rs.budget, rs.capacity);
   routePlan = plan;
   const cost = plan.reduce((a, p) => a + p.qty * p.buy, 0);
   const profit = plan.reduce((a, p) => a + p.qty * p.profit, 0);
   const weight = plan.reduce((a, p) => a + p.qty * p.weight, 0);
   const risky = RISKY.has(rs.from) || RISKY.has(rs.to);
+  const bought = plan.filter(p => routeBought[pkey(p)]).length;
   $("#routeEmpty").hidden = plan.length > 0;
   if (!plan.length) $("#routeEmpty").innerHTML = routeDeals.length
-    ? "<p>Под этот бюджет и вес ничего не подошло. Увеличь бюджет или грузоподъёмность.</p>"
-    : "<p>Выгодных сделок на этом маршруте сейчас нет. Попробуй другие города или категории.</p>";
+    ? "<p>Под этот бюджет и вес ничего не подошло. Увеличь бюджет, грузоподъёмность или долю на одну позицию.</p>"
+    : routeData ? "<p>Выгодных сделок на этом маршруте сейчас нет. Нажми «🔍 Лучшие маршруты» — сайт подскажет, куда ехать.</p>"
+    : "<p>Выбери маршрут и нажми <b>«Собрать рейс»</b> или <b>«🔍 Лучшие маршруты»</b>.</p>";
   $("#routeStats").innerHTML = plan.length ? `
     <div class="stat"><div class="k">Потратишь</div><div class="v">${fmt(cost)}</div></div>
     <div class="stat"><div class="k">Чистая прибыль ${settings.premium ? "с премом" : "без према"}</div><div class="v good">+${fmt(profit)}</div><div class="sub">${settings.premium ? "без према" : "с премом"}: +${fmt(plan.reduce((a, p) => a + p.qty * p.profitAlt, 0))}</div></div>
     <div class="stat"><div class="k">Доходность</div><div class="v good">${Math.round(profit / cost * 100)}%</div></div>
+    <div class="stat"><div class="k">Серебро в час ≈</div><div class="v">${short(perHour(profit, rs.from, rs.to))}</div>
+      <div class="sub"><label class="travel-edit">в пути <input type="number" id="travelInput" min="1" max="120" value="${travelMin(rs.from, rs.to)}"> мин</label></div></div>
     <div class="stat"><div class="k">Вес груза</div><div class="v">${kg(weight)} <span class="sub">из ${fmt(rs.capacity)}</span></div></div>
-    <div class="stat"><div class="k">Позиций</div><div class="v">${plan.length}</div></div>
+    <div class="stat"><div class="k">Куплено</div><div class="v">${bought} из ${plan.length}</div></div>
     ${risky ? `<div class="stat warn-stat"><div class="k">⚠️ Опасный маршрут</div><div class="v small">Рискуешь грузом на ${fmt(cost)}</div></div>` : ""}` : "";
-  $("#routeTable tbody").innerHTML = plan.map(p => `<tr data-item="${esc(p.item)}" data-q="${p.quality}">
+  $("#routeNotice").hidden = !routeDiff;
+  if (routeDiff) {
+    $("#routeNotice").innerHTML = `🔄 Цены перепроверены${recheckedAt ? " в " + recheckedAt.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : ""}.` +
+      (routeVanished.length ? ` <b>Пропали:</b> ${routeVanished.map(p => esc(nameOf(p.item)) + " " + tierLabel(p.item)).join(", ")} — их раскупили или цена изменилась, вместо них подобраны другие.` : " Все позиции на месте.");
+  }
+  $("#routeTable tbody").innerHTML = plan.map(p => {
+    const k = pkey(p), isBought = !!routeBought[k];
+    return `<tr data-item="${esc(p.item)}" data-q="${p.quality}" class="${isBought ? "bought" : ""}">
     <td><div class="item-cell"><img loading="lazy" src="${icon(p.item, p.quality)}" alt="">
-      <div><div class="item-name">${esc(nameOf(p.item))}</div><div class="sub">${tierLabel(p.item)} · ${QUALITY_RU[p.quality]}</div></div></div></td>
-    <td data-label="Купить" class="num"><b>${p.qty} шт.</b><div class="sub">по ${fmt(p.buy)}</div></td>
-    <td data-label="Продать" class="num">${fmt(p.sell)}<div class="sub">${p.mode === "instant" ? "сразу в заказ" : "своим лотом"}</div></td>
+      <div><div class="item-name">${esc(nameOf(p.item))}</div><div class="sub">${tierLabel(p.item)} · ${QUALITY_RU[p.quality]}${p.transit ? ` · уже везёшь ${p.transit}` : ""}</div></div></div></td>
+    <td data-label="Купить" class="num"><b>${p.qty} шт.</b><div class="sub">по ${fmt(p.buy)}${p.buyMode === "order" ? " (заказом)" : ""}</div></td>
+    <td data-label="Продать" class="num">${fmt(p.sell)}<div class="sub">${p.mode === "instant" ? "сразу в заказ" : "своим лотом"}</div>${diffBadge(p)}</td>
     <td data-label="Вес" class="num">${kg(p.qty * p.weight)}</td>
     <td data-label="Продаж/день" class="num">${p.vol >= 10 ? Math.round(p.vol) : p.vol.toFixed(1).replace(".", ",")}</td>
     <td data-label="Прибыль" class="num"><span class="profit">+${fmt(p.qty * p.profit)}</span>${altProfitLine(p.qty * p.profitAlt)}<div class="sub">${Math.round(p.roi)}%</div></td>
-    <td data-label="Действия" class="num route-actions">
+    <td data-label="Купил" class="num route-actions">
       <input type="number" class="qty-input" min="1" value="${p.qty}" aria-label="Сколько купил" title="Сколько штук реально купил">
-      <button class="btn ghost small" data-add title="Записать покупку в «Мои сделки»">＋</button>
-      <button class="icon-del" data-remove title="Убрать из рейса — подберётся замена" aria-label="Убрать из рейса">✕</button>
-    </td>
-  </tr>`).join("");
+      <label class="buy-check" title="Отметь, когда купишь — запишется в «Мои сделки»"><input type="checkbox" data-bought ${isBought ? "checked" : ""}> купил</label>
+      ${isBought ? "" : `<button class="icon-del" data-remove title="Убрать из рейса — подберётся замена" aria-label="Убрать из рейса">✕</button>`}
+    </td></tr>`;
+  }).join("");
   $("#routeTools").hidden = !plan.length && !routeExcluded.size;
   $("#routeRestore").hidden = !routeExcluded.size;
   $("#routeRestore").textContent = `Вернуть убранные (${routeExcluded.size})`;
-  $("#routeSummary").textContent = routeDeals.length
-    ? `${CITY_RU[rs.from]} → ${CITY_RU[rs.to]}: выгодных сделок ${routeDeals.length}, в рейс взято ${plan.length}. Количество ограничено спросом: своим лотом — не больше половины продаж за ${rs.days} дн., сразу в заказ — до 20% дневных продаж.`
+  $("#routeBack").textContent = `↩️ Что везти обратно из города ${CITY_RU[rs.to === "Black Market" ? "Caerleon" : rs.to]}`;
+  $("#routeSummary").textContent = routeData
+    ? `${CITY_RU[rs.from]} → ${CITY_RU[rs.to]}: выгодных сделок ${routeDeals.length}, в рейс взято ${plan.length}. Количество ограничено спросом и долей бюджета (до ${rs.maxShare}% на позицию).`
     : "";
 }
 
+/* ---------------------------------------------------------------- настройки и события */
 function initRoute() {
   const opts = (list, val) => list.map(c => `<option value="${esc(c)}" ${c === val ? "selected" : ""}>${CITY_RU[c]}</option>`).join("");
-  $("#rFrom").innerHTML = opts(CITIES.filter(c => c !== "Black Market"), rs.from);
+  $("#rFrom").innerHTML = opts(MARKETS, rs.from);
   $("#rTo").innerHTML = opts(CITIES, rs.to);
-  for (const [id, k] of Object.entries({ rFrom: "from", rTo: "to" })) $("#" + id).addEventListener("change", e => { rs[k] = e.target.value; saveRs(); });
-  for (const [id, k] of Object.entries({ rBudget: "budget", rCap: "capacity", rDays: "days", rMinVol: "minVol" })) {
+  for (const [id, k] of Object.entries({ rFrom: "from", rTo: "to" })) $("#" + id).addEventListener("change", e => {
+    rs[k] = e.target.value; saveRs();
+    if (routeData && rs.from !== rs.to) selectPair(rs.from, rs.to);
+  });
+  for (const [id, k] of Object.entries({ rBudget: "budget", rCap: "capacity", rDays: "days", rMinVol: "minVol", rShare: "maxShare" })) {
     const el = $("#" + id); el.value = rs[k];
-    el.addEventListener("change", () => { rs[k] = Math.max(k === "minVol" ? 0 : 1, +el.value || 0); saveRs(); if (routeDeals.length) drawRoute(); });
+    el.addEventListener("change", () => {
+      rs[k] = Math.max(k === "minVol" ? 0 : 1, +el.value || 0); saveRs();
+      if (k === "minVol" || k === "budget") routeData = null;  // меняет набор сделок — пересчитаем при следующем запуске
+      else if (routeDeals.length) drawRoute();
+    });
   }
+  const bm = $("#rBuyMode"); bm.value = rs.buyMode;
+  bm.addEventListener("change", () => { rs.buyMode = bm.value; saveRs(); routeData = null; });
+  const st = $("#rSkipTransit"); st.checked = rs.skipTransit;
+  st.addEventListener("change", () => { rs.skipTransit = st.checked; saveRs(); if (routeDeals.length) drawRoute(); });
   const chips = (el, options, key) => {
     el.innerHTML = options.map(([v, l]) => `<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="${rs[key].includes(v)}">${esc(l)}</button>`).join("");
     el.addEventListener("click", e => {
@@ -127,6 +341,7 @@ function initRoute() {
       const v = typeof options[0][0] === "number" ? +b.dataset.v : b.dataset.v;
       const set = new Set(rs[key]); set.has(v) ? set.delete(v) : set.add(v);
       rs[key] = options.map(o => o[0]).filter(o => set.has(o)); b.setAttribute("aria-pressed", set.has(v)); saveRs();
+      routeData = null;
     });
   };
   chips($("#rCats"), Object.entries(CATEGORIES).map(([k, v]) => [k, v[0]]), "categories");
@@ -136,35 +351,58 @@ function initRoute() {
   $("#rSwap").addEventListener("click", () => {
     if (rs.to === "Black Market") return;
     [rs.from, rs.to] = [rs.to, rs.from]; $("#rFrom").value = rs.from; $("#rTo").value = rs.to; saveRs();
+    if (routeData) selectPair(rs.from, rs.to);
   });
-  $("#routeBtn").addEventListener("click", routeScan);
+
+  const scanBtn = $("#routeBtn"), bestBtn = $("#routeBestBtn");
+  scanBtn.addEventListener("click", busy(scanBtn, "Считаю…", routeScan));
+  bestBtn.addEventListener("click", busy(bestBtn, "Ищу…", async () => { await ensureRouteData(); drawBest(); }));
+  $("#bestRoutes").addEventListener("click", e => {
+    const s = e.target.closest("[data-bsort]");
+    if (s) { rs.bestSort = s.dataset.bsort; saveRs(); drawBest($("#bestRoutes").dataset.from || undefined); return; }
+    const c = e.target.closest(".best-card");
+    if (c) { selectPair(c.dataset.from, c.dataset.to); $("#routeTable").scrollIntoView({ behavior: "smooth", block: "start" }); }
+  });
+  const recheckBtn = $("#routeRecheck");
+  recheckBtn.addEventListener("click", busy(recheckBtn, "Проверяю…", recheckRoute));
+  $("#routeBack").addEventListener("click", busy($("#routeBack"), "Ищу…", async () => {
+    await ensureRouteData();
+    drawBest(rs.to === "Black Market" ? "Caerleon" : rs.to);
+  }));
+
+  $("#routeStats").addEventListener("change", e => {
+    if (e.target.id !== "travelInput") return;
+    rs.travel[rs.from + "|" + rs.to] = Math.max(1, +e.target.value || 0); saveRs(); drawRoute();
+  });
   $("#routeTable tbody").addEventListener("click", e => {
     const tr = e.target.closest("tr"); if (!tr) return;
-    const key = tr.dataset.item + "|" + tr.dataset.q;
-    if (e.target.closest("[data-remove]")) { routeExcluded.add(key); drawRoute(); return; }
-    if (e.target.closest("[data-add]")) {
-      const p = routePlan.find(x => x.item === tr.dataset.item && x.quality === +tr.dataset.q);
-      const qty = Math.max(1, +tr.querySelector(".qty-input").value || p.qty);
-      addRouteToJournal(p, qty);
-      const b = e.target.closest("[data-add]"); b.textContent = "✓"; b.disabled = true;
-      return;
+    const p = routePlan.find(x => x.item === tr.dataset.item && x.quality === +tr.dataset.q);
+    if (e.target.closest("[data-remove]")) { routeExcluded.add(pkey(p)); drawRoute(); return; }
+    if (e.target.matches("[data-bought]")) {
+      markBought(p, Math.max(1, +tr.querySelector(".qty-input").value || p.qty), e.target.checked);
+      drawRoute(); return;
     }
-    if (e.target.closest("input, button")) return;
+    if (e.target.closest("input, button, label")) return;
     openItem(tr.dataset.item, +tr.dataset.q);
+  });
+  $("#routeTable tbody").addEventListener("change", e => {   // поменял количество уже отмеченной позиции — обновим журнал
+    if (!e.target.matches(".qty-input")) return;
+    const tr = e.target.closest("tr"), k = tr.dataset.item + "|" + tr.dataset.q;
+    if (routeBought[k]) updateJournalEntry(routeBought[k], { qty: Math.max(1, +e.target.value || 1) });
   });
   $("#routeRestore").addEventListener("click", () => { routeExcluded.clear(); drawRoute(); });
   $("#routeAddAll").addEventListener("click", () => {
     $$("#routeTable tbody tr").forEach(tr => {
-      const b = tr.querySelector("[data-add]"); if (!b || b.disabled) return;
       const p = routePlan.find(x => x.item === tr.dataset.item && x.quality === +tr.dataset.q);
-      addRouteToJournal(p, Math.max(1, +tr.querySelector(".qty-input").value || p.qty));
-      b.textContent = "✓"; b.disabled = true;
+      if (p && !routeBought[pkey(p)]) markBought(p, Math.max(1, +tr.querySelector(".qty-input").value || p.qty), true);
     });
-    $("#routeAddAll").textContent = "✓ Записано в «Мои сделки»";
-    setTimeout(() => { $("#routeAddAll").textContent = "Записать весь рейс в «Мои сделки»"; }, 3000);
+    drawRoute();
   });
   if (window.innerWidth < 720) $("#routePanel").open = false;
 }
 
 document.addEventListener("itemsready", initRoute);
-document.addEventListener("premiumchange", () => { if (routeDeals.length) { applyPremium(routeDeals); drawRoute(); } });
+document.addEventListener("premiumchange", () => {
+  if (routeData) applyPremium(routeData.deals);
+  if (routeDeals.length) { applyPremium(routeDeals); drawRoute(); }
+});
