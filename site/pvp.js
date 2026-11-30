@@ -72,7 +72,7 @@ async function valueEvents(events, slots) {
 
 /* ---------------------------------------------------------------- вид */
 
-const short2 = n => n >= 1e9 ? (n / 1e9).toFixed(1).replace(".", ",") + " млрд" : short(n);
+const short2 = n => n >= 1e9 ? (typeof LANG !== "undefined" && LANG === "en" ? (n / 1e9).toFixed(1) + "B" : (n / 1e9).toFixed(1).replace(".", ",") + " млрд") : short(n);
 const pvpBox = () => $("#pvpView");
 const loading = (t = "Загружаю…") => { pvpBox().innerHTML = `<div class="panel"><p class="muted">${t}</p></div>`; };
 const fail = e => { pvpBox().innerHTML = `<div class="panel"><p>Не удалось загрузить: ${esc(e.message)}</p><p class="muted">Проверь адрес прокси. API игры иногда отвечает медленно — попробуй ещё раз.</p></div>`; };

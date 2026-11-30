@@ -323,12 +323,14 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
 .fb-form textarea { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px; resize: vertical; }
 .fb-form input { width: 100%; }
 .footer a { color: var(--text-2); margin: 0 8px; }
+.lang-btn { font-size: 12px; font-weight: 700; }
 .help-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
 .help-grid p { margin: 0; color: var(--text-2); }
 .footer { padding: 28px 16px 36px; font-size: 13px; text-align: center; }
 
 /* телефон: сделки карточками */
 @media (display-mode: standalone) { .footer { padding-bottom: calc(36px + env(safe-area-inset-bottom, 0px)); } }
+@media (max-width: 420px) { .brand b { display: none; } .topbar-right { gap: 4px; } .prem-btn .prem-on, .prem-btn .prem-off { display: none !important; } .prem-btn { padding: 6px 8px; } }
 @media (max-width: 720px) {
   .brand-long { display: none; }
   .brand { gap: 8px; }

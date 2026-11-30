@@ -54,11 +54,13 @@ let scanning = false, autoTimer = null;
 
 /* ---------------------------------------------------------------- утилиты */
 
-const fmt = n => Math.round(n).toLocaleString("ru-RU");
-const short = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(".", ",") + " млн" : n >= 1e3 ? Math.round(n / 1e3) + " тыс" : String(Math.round(n));
+const fmt = n => Math.round(n).toLocaleString(typeof LOCALE !== "undefined" ? LOCALE : "ru-RU");
+const short = n => typeof LANG !== "undefined" && LANG === "en"
+  ? (n >= 1e9 ? (n / 1e9).toFixed(1) + "B" : n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(Math.round(n)))
+  : (n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(".", ",") + " млн" : n >= 1e3 ? Math.round(n / 1e3) + " тыс" : String(Math.round(n)));
 const tierOf = id => { const m = /^T(\d)_/.exec(id); return m ? +m[1] : null; };
 const enchOf = id => { const m = /@(\d)$/.exec(id); return m ? +m[1] : 0; };
-const nameOf = id => (ITEMS[id] ? ITEMS[id][0] : id);
+const nameOf = id => (ITEMS[id] ? ITEMS[id][typeof LANG !== "undefined" && LANG === "en" ? 1 : 0] : id);
 const tierLabel = id => tierOf(id) ? `T${tierOf(id)}.${enchOf(id)}` : "";
 const icon = (id, q = 1, size = 64) => `https://render.albiononline.com/v1/item/${encodeURIComponent(id)}.png?quality=${q}&size=${size}`;
 const parseDate = s => (!s || s.startsWith("0001")) ? null : new Date(s.endsWith("Z") ? s : s + "Z");
