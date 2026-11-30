@@ -456,9 +456,28 @@
     <div class="page-head">
       <div>
         <h1>Аналитика рынка</h1>
-        <p class="muted">Что дорожает, что дешевеет и в какое время лучше выставлять товар.</p>
+        <p class="muted">Тренды, лучшее время для продажи, флиппинг в городе, скидки и дефицит.</p>
       </div>
     </div>
+    <div class="presets subnav" role="tablist" aria-label="Раздел">
+      <button class="pill active" data-mtab="trends">📈 Тренды и время</button>
+      <button class="pill" data-mtab="flip">🔄 Флиппинг в городе<span class="cnt"></span></button>
+      <button class="pill" data-mtab="cheap">🏷️ Дёшево сейчас<span class="cnt"></span></button>
+      <button class="pill" data-mtab="deficit">📦 Дефицит<span class="cnt"></span></button>
+    </div>
+    <div class="panel" id="mkControls" hidden>
+      <div class="chart-head"><h2>Рынок города</h2><button id="mkBtn" class="btn primary small">Загрузить рынок города</button></div>
+      <div class="settings">
+        <label class="field"><span class="label">Город</span><select id="mkCity"></select></label>
+        <label class="field"><span class="label">Мин. продаж в день</span><input type="number" id="mkMinVol" min="0" step="1"></label>
+        <div class="field wide"><span class="label">Категории</span><div class="chips" id="mkCats"></div></div>
+        <div class="field"><span class="label">Тир</span><div class="chips" id="mkTiers"></div></div>
+        <div class="field"><span class="label">Зачарование</span><div class="chips" id="mkEnch"></div></div>
+      </div>
+      <div id="mkProgress" class="progress" hidden><div class="progress-bar"></div><span class="progress-text"></span></div>
+      <div id="mkSummary" class="summary" style="margin-top:12px"></div>
+    </div>
+    <div class="mtab" id="mtab-trends">
     <div class="panel">
       <div class="chart-head"><h2>Тренды цен</h2><button id="trendBtn" class="btn primary small">Показать тренды</button></div>
       <div class="settings">
@@ -483,6 +502,22 @@
         <select id="timeQuality" aria-label="Качество"></select>
       </div>
       <div id="timeResult"></div>
+    </div>
+    </div>
+    <div class="mtab" id="mtab-flip" hidden>
+      <p class="muted small-note">Ставишь заказ на покупку на 1 серебро дороже лучшего, а купленное выставляешь своим лотом на 1 дешевле лучшего — никуда ехать не нужно. Учтены 2,5% за заказ и за лот и налог рынка. «В день» — если перехватить примерно 20% дневных продаж (не больше 500 шт.). Нужен капитал на заказы.</p>
+      <div class="table-wrap"><table class="deals" id="flipTable"><thead><tr><th>Предмет</th><th class="num">Заказ на покупку</th><th class="num">Свой лот</th><th class="num">С одной штуки</th><th class="num">Продаж/день</th><th class="num">В день ≈</th></tr></thead><tbody></tbody></table>
+        <div id="flipEmpty" class="empty"><div class="empty-icon" aria-hidden="true">🔄</div><p>Выбери город и нажми «Загрузить рынок города».</p></div></div>
+    </div>
+    <div class="mtab" id="mtab-cheap" hidden>
+      <p class="muted small-note">Лоты, которые сейчас дешевле средней цены продаж за неделю на 15% и больше. Можно купить и перепродать, когда цена вернётся. Проверь в игре: дешёвый лот могли уже выкупить.</p>
+      <div class="table-wrap"><table class="deals" id="cheapTable"><thead><tr><th>Предмет</th><th class="num">Сейчас</th><th class="num">Средняя за неделю</th><th class="num">Скидка</th><th class="num">Если продать по средней</th><th class="num">Продаж/день</th></tr></thead><tbody></tbody></table>
+        <div id="cheapEmpty" class="empty"><div class="empty-icon" aria-hidden="true">🏷️</div><p>Выбери город и нажми «Загрузить рынок города».</p></div></div>
+    </div>
+    <div class="mtab" id="mtab-deficit" hidden>
+      <p class="muted small-note">Вещи, которые хорошо продаются, но лотов сейчас нет или они заметно дороже обычного. Хорошие кандидаты, что скрафтить или привезти и выставить. Точного числа лотов данные не показывают — это оценка по ценам.</p>
+      <div class="table-wrap"><table class="deals" id="defTable"><thead><tr><th>Предмет</th><th class="num">Продаж/день</th><th class="num">Обычная цена</th><th class="num">Сейчас</th><th class="num">Оборот в день</th></tr></thead><tbody></tbody></table>
+        <div id="defEmpty" class="empty"><div class="empty-icon" aria-hidden="true">📦</div><p>Выбери город и нажми «Загрузить рынок города».</p></div></div>
     </div>
   </section>
 
@@ -626,5 +661,6 @@
 <script src="earn.js"></script>
 <script src="route.js"></script>
 <script src="analytics.js"></script>
+<script src="market.js"></script>
 </body>
 </html>

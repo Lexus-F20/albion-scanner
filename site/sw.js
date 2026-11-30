@@ -1,7 +1,7 @@
 /* Сервис-воркер: приложение открывается мгновенно и без интернета (цены, конечно, нужны свежие из сети). */
-const VERSION = "v14";
+const VERSION = "v15";
 const SHELL = [
-  "./", "index.html", "style.css", "app.js", "craft.js", "my.js", "pvp.js", "route.js", "analytics.js", "journal.js", "earn.js",
+  "./", "index.html", "style.css", "app.js", "craft.js", "my.js", "pvp.js", "route.js", "analytics.js", "market.js", "journal.js", "earn.js",
   "items.json", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png",
 ];
 
