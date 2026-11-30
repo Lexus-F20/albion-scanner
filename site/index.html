@@ -42,6 +42,7 @@
       <a href="#help" class="tab" data-tab="help">Помощь</a>
     </nav>
     <div class="topbar-right">
+      <button id="gsOpen" class="icon-btn" type="button" title="Поиск (Ctrl+K)" aria-label="Поиск">🔎</button>
       <button id="premBtn" class="prem-btn" type="button" aria-pressed="true">👑 <span class="prem-on">Прем</span><span class="prem-off">Без према</span></button>
       <button id="installBtn" class="btn primary small" hidden>📲 Установить</button>
       <a href="#my" class="gold-badge" id="goldBadge" title="Цена 1 золота в серебре" hidden></a>
@@ -212,6 +213,7 @@
           <div class="muted" id="itemId"></div>
         </div>
         <button id="favBtn" class="btn ghost small fav-btn" aria-pressed="false">☆ В избранное</button>
+        <button id="itemShare" class="btn ghost small">🔗 Ссылка</button>
       </div>
 
       <div class="table-wrap">
@@ -255,6 +257,7 @@
       <button class="pill" data-ctab="enchant">✨ Зачарование</button>
       <button class="pill" data-ctab="transmute">🔁 Трансмутация</button>
       <button class="pill" data-ctab="farm">🌾 Ферма</button>
+      <button class="pill" data-ctab="journals">📒 Журналы</button>
     </div>
     <div class="ctab" id="ctab-craft">
     <details class="panel" id="craftPanel" open>
@@ -376,6 +379,17 @@
       </div>
     </div>
 
+    <!-- 📒 Журналы -->
+    <div class="ctab" id="ctab-journals" hidden>
+      <div class="panel">
+        <div class="chart-head"><h2>Журналы и работники</h2><button id="jrBtn" class="btn primary small">Посчитать журналы</button></div>
+        <p class="muted small-note">Пустой журнал заполняется славой, пока ты собираешь, крафтишь или воюешь. Его можно продать полным — или отдать работнику на острове, и он принесёт ресурсы. «Работник вернёт» — по базовому количеству из файлов игры (при полном настроении работника; реальное зависит от мебели и уровня).</p>
+      </div>
+      <div id="jrProgress" class="progress" hidden><div class="progress-bar"></div><span class="progress-text"></span></div>
+      <div id="jrSummary" class="summary"></div>
+      <div id="jrResult" hidden><div class="table-wrap"><table class="deals" id="jrTable"><thead><tr><th>Журнал</th><th class="num">Пустой</th><th class="num">Полный</th><th class="num">Заполнить и продать</th><th class="num">Серебро за 1000 славы</th><th class="num">Работник вернёт</th><th class="num">Купить полный → работнику</th></tr></thead><tbody></tbody></table></div></div>
+    </div>
+
     <!-- 🌾 Ферма -->
     <div class="ctab" id="ctab-farm" hidden>
       <div class="panel">
@@ -435,6 +449,7 @@
     <div id="routeSummary" class="summary" style="margin-top:16px"></div>
     <div class="calc-result" id="routeStats" style="margin-bottom:14px"></div>
     <div class="route-tools" id="routeTools" hidden>
+      <button class="btn ghost small" id="routeShare">🔗 Поделиться рейсом</button>
       <button class="btn ghost small" id="routeRecheck" title="Подтянуть свежие цены только по позициям этого рейса">🔄 Перепроверить цены</button>
       <button class="btn ghost small" id="routeBack"></button>
       <button class="btn primary small" id="routeAddAll">Отметить всё купленным</button>
@@ -554,6 +569,24 @@
         </form>
         <div class="table-wrap flat"><table class="prices" id="watchTable"></table></div>
       </div>
+      <div class="panel">
+        <h3>👑 Окупается ли прем</h3>
+        <div class="watch-form">
+          <label class="inline-field">Прем, золото <input type="number" id="premGold" min="1" step="50"></label>
+          <label class="inline-field">Твой оборот в месяц <input type="number" id="premTurnover" min="0" step="1000000"></label>
+        </div>
+        <div id="premBox"></div>
+      </div>
+      <div class="panel">
+        <h3>🎯 Цель по серебру</h3>
+        <div class="watch-form">
+          <label class="inline-field">Хочу <input type="number" id="goalTarget" min="0" step="1000000"></label>
+          <label class="inline-field">Уже есть <input type="number" id="goalHave" min="0" step="1000000"></label>
+          <label class="inline-field">За дней <input type="number" id="goalDays" min="1" step="1"></label>
+          <label class="inline-field" title="Пусто — возьмём лучший маршрут из «Рейса»">Прибыль за рейс <input type="number" id="goalPerTrip" min="0" step="100000" placeholder="авто"></label>
+        </div>
+        <div id="goalBox"></div>
+      </div>
       <div class="panel wide-panel" id="journalPanel">
         <div class="chart-head"><h3>📒 Мои сделки</h3>
           <div class="presets" role="group" aria-label="Показать">
@@ -582,7 +615,7 @@
         <h1>PvP и гильдия</h1>
         <p class="muted">Игроки, гильдии, лента убийств, отчёты о битвах и расчёт регира со стоимостью снаряжения.</p>
       </div>
-      <div class="pvp-links"><a href="#pvp/top" class="btn ghost">🏆 Топ недели</a><a href="#pvp/watch" class="btn ghost">👁 Слежка</a><a href="#pvp" class="btn ghost" id="myGuildLink" hidden></a></div>
+      <div class="pvp-links"><a href="#pvp/top" class="btn ghost">🏆 Топ недели</a><a href="#pvp/watch" class="btn ghost">👁 Слежка</a><a href="#pvp/builds" class="btn ghost">🔥 Билды</a><a href="#pvp/build" class="btn ghost">🧰 Стоимость билда</a><a href="#pvp" class="btn ghost" id="myGuildLink" hidden></a></div>
     </div>
     <details class="panel" id="proxyPanel">
       <summary>Подключение к API игры</summary>
@@ -649,6 +682,14 @@
   </section>
 </main>
 
+<div class="gs-modal" id="gsModal" hidden>
+  <div class="gs-box" role="dialog" aria-label="Поиск">
+    <input type="search" id="gsInput" placeholder="Предмет, игрок, гильдия или раздел…" autocomplete="off">
+    <ul id="gsList" class="gs-list"></ul>
+    <div class="muted small gs-hint">↑↓ — выбрать · Enter — открыть · Esc — закрыть</div>
+  </div>
+</div>
+
 <footer class="wrap footer muted">
   Фанатский проект. Не связан с Sandbox Interactive. Данные — Albion Online Data Project. Сайт ничего не делает в игре.
 </footer>
@@ -662,5 +703,6 @@
 <script src="route.js"></script>
 <script src="analytics.js"></script>
 <script src="market.js"></script>
+<script src="ideas.js"></script>
 </body>
 </html>

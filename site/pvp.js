@@ -173,6 +173,7 @@ async function showGuild(id) {
         <div class="chips tops-boards" id="topBoards"></div>
         <div id="topsBox"><p class="muted">Считаю…</p></div>
       </div>
+      <div class="panel"><h3>🕒 Когда гильдия воюет</h3><p class="muted small-note">Убийства и смерти за 7 дней по дням недели и часам (твоё время).</p><div id="heatBox"><p class="muted">Считаю…</p></div></div>
       <div class="panel"><h3>👥 Участники</h3><div class="table-wrap flat"><table class="prices"><thead><tr><th>#</th><th>Игрок</th><th class="num">Слава PvP</th><th class="num">Смерти</th><th class="num">Соотн.</th><th class="num">PvE</th></tr></thead><tbody>
         ${top.map((m, i) => `<tr><td>${i + 1}</td><td>${playerLink(m.Id, m.Name)}</td><td class="num">${short2(m.KillFame || 0)}</td><td class="num">${short2(m.DeathFame || 0)}</td><td class="num">${m.FameRatio ?? "—"}</td><td class="num">${short2(((m.LifetimeStatistics || {}).PvE || {}).Total || 0)}</td></tr>`).join("")}
       </tbody></table></div></div>`;
@@ -181,6 +182,7 @@ async function showGuild(id) {
       store.set("myGuild", pvp.myGuild); renderMyGuildBtn(); showGuild(id);
     });
     initTops(id, members);
+    guildWeek(id).then(() => { const c = weekCache.get(id); if ($("#heatBox")) $("#heatBox").innerHTML = c && c.times.length ? activityHeatmap(c.times) : `<p class="muted">За неделю боёв нет.</p>`; }).catch(() => {});
     const feed = await gi("events", { guildId: id, limit: 30, offset: 0 });
     await valueEvents(feed);
     $("#feedBox").innerHTML = eventsTable(feed, id);
@@ -205,7 +207,7 @@ const tsOf = s => new Date(s.slice(0, 19) + "Z").getTime();
 async function guildWeek(gid) {
   const c = weekCache.get(gid);
   if (c && Date.now() - c.t < 10 * 60000) return c.st;
-  const since = Date.now() - 7 * 864e5, st = {};
+  const since = Date.now() - 7 * 864e5, st = {}, times = [];
   const P = x => st[x.Id] = st[x.Id] || { id: x.Id, name: x.Name, kills: 0, assists: 0, deaths: 0, damage: 0, heal: 0, fame: 0, best: null };
   const seen = new Set();
   for (let off = 0; off <= 1000; off += 51) {
@@ -221,6 +223,7 @@ async function guildWeek(gid) {
       if (k.GuildId === gid) {
         const s = P(k);
         s.kills++;
+        times.push(tsOf(e.TimeStamp));
         if (!s.best || fame > s.best.fame) s.best = { fame, victim: e.Victim.Name, event: e.EventId };
         if (!parts.length) s.fame += fame;
       }
@@ -240,11 +243,11 @@ async function guildWeek(gid) {
     for (const b of page) {
       if (tsOf(b.startTime) < since) { old = true; continue; }
       for (const [pid, p] of Object.entries(b.players || {}))
-        if (p.guildId === gid && p.deaths) P({ Id: pid, Name: p.name }).deaths += p.deaths;
+        if (p.guildId === gid && p.deaths) { P({ Id: pid, Name: p.name }).deaths += p.deaths; for (let i = 0; i < p.deaths; i++) times.push(tsOf(b.startTime)); }
     }
     if (old || page.length < 51) break;
   }
-  weekCache.set(gid, { t: Date.now(), st });
+  weekCache.set(gid, { t: Date.now(), st, times });
   return st;
 }
 
@@ -561,7 +564,7 @@ function renderMyGuildBtn() {
 function pvpRoute() {
   const parts = location.hash.slice(1).split("/");
   if (parts[0] !== "pvp") return;
-  const ready = IS_NATIVE || !!pvp.proxy || !!pvp.autoProxy;
+  const ready = IS_NATIVE || !!pvp.proxy || !!pvp.autoProxy || parts[1] === "build";   // стоимость билда работает и без прокси
   $("#proxyPanel").hidden = IS_NATIVE || !!pvp.autoProxy;
   $("#proxyPanel").open = !ready;
   $("#pvpMain").hidden = !ready;
@@ -573,6 +576,8 @@ function pvpRoute() {
   else if (type === "battle" && id) showBattle(decodeURIComponent(id));
   else if (type === "top") { $("#pvpResults").innerHTML = ""; showServerTop(); }
   else if (type === "watch") { $("#pvpResults").innerHTML = ""; showWatch(); }
+  else if (type === "builds") { $("#pvpResults").innerHTML = ""; showPopularBuilds(); }
+  else if (type === "build") { $("#pvpResults").innerHTML = ""; showBuild(); }
   else if (type === "compare" && id && parts[3]) showCompare(decodeURIComponent(id), decodeURIComponent(parts[3]));
   else if (pvp.myGuild) location.replace(`#pvp/guild/${pvp.myGuild.id}`);
   else pvpBox().innerHTML = `<div class="panel"><p class="muted">Найди игрока или гильдию через поиск выше. Открой свою гильдию и нажми «☆ Сделать моей гильдией» — она будет открываться сразу.</p></div>`;

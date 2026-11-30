@@ -14,7 +14,7 @@ OUT = Path(__file__).resolve().parent.parent
 FORMATTED = "https://raw.githubusercontent.com/ao-data/ao-bin-dumps/master/formatted/items.json"
 RAW = "https://raw.githubusercontent.com/ao-data/ao-bin-dumps/master/items.json"
 LOOT = "https://raw.githubusercontent.com/ao-data/ao-bin-dumps/master/loot.json"
-JUNK = re.compile(r"UNIQUE|SKIN|QUESTITEM|TOKEN|_EVENT|JOURNAL|TREASURE|TROPHY|FURNITURE|_VANITY|_TUTORIAL|NONTRADABLE")
+JUNK = re.compile(r"UNIQUE|SKIN|QUESTITEM|TOKEN|_EVENT|JOURNAL_TROPHY|TREASURE|TROPHY|FURNITURE|_VANITY|_TUTORIAL|NONTRADABLE")
 
 
 def load(src):
@@ -118,7 +118,20 @@ def build_extra(defs, names, loot_src):
                             "focusBonus": float(d.get("@activefarmbonus", 0)),
                             "product": loot_avg(product.get("@lootlist")) if product else [],
                             "npc": int(float((d.get("craftingrequirements") or {}).get("@silver", 0) or 0))})
-    return {"enchant": enchant, "transmute": transmute, "plants": plants, "animals": animals}
+    # --- журналы: пустой → полный (за славу), и что приносит работник
+    journals = []
+    for name, d in defs.items():
+        m = re.match(r"^(T[2-8])_JOURNAL_([A-Z]+)$", name)
+        if not m or "@maxfame" not in d:
+            continue
+        empty, full = name + "_EMPTY", name + "_FULL"
+        if empty not in known or full not in known:
+            continue
+        journals.append({"base": name, "tier": int(d.get("@tier", 0)), "kind": d.get("@shopsubcategory3", ""),
+                         "fame": int(float(d["@maxfame"])), "loot": int(float(d.get("@baselootamount", 0) or 0)),
+                         "npc": int(float((d.get("craftingrequirements") or {}).get("@silver", 0) or 0)),
+                         "empty": empty, "full": full})
+    return {"enchant": enchant, "transmute": transmute, "plants": plants, "animals": animals, "journals": journals}
 
 
 def main(formatted_src=FORMATTED, raw_src=RAW, loot_src=LOOT):
@@ -207,7 +220,7 @@ def main(formatted_src=FORMATTED, raw_src=RAW, loot_src=LOOT):
     extra = build_extra(defs, names, loot_src)
     (OUT / "extra.json").write_text(json.dumps(extra, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"extra.json: зачарование {len(extra['enchant'])}, трансмутация {len(extra['transmute'])}, "
-          f"растения {len(extra['plants'])}, животные {len(extra['animals'])}")
+          f"растения {len(extra['plants'])}, животные {len(extra['animals'])}, журналы {len(extra['journals'])}")
 
 
 if __name__ == "__main__":
