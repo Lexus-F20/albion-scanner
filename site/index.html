@@ -238,12 +238,19 @@
   <section id="tab-craft" class="page" hidden>
     <div class="page-head">
       <div>
-        <h1>Что выгодно крафтить</h1>
-        <p class="muted">Сравнивает стоимость ресурсов с ценой готовой вещи. Учтены возврат ресурсов, бонус города, фокус, налог станции и рынка.</p>
+        <h1>Производство</h1>
+        <p class="muted">Крафт, зачарование, трансмутация и ферма: что выгодно делать прямо сейчас. Налоги и возврат ресурсов учтены.</p>
       </div>
       <button id="craftScanBtn" class="btn primary">Посчитать</button>
     </div>
 
+    <div class="presets subnav" role="tablist" aria-label="Раздел">
+      <button class="pill active" data-ctab="craft">⚒️ Крафт</button>
+      <button class="pill" data-ctab="enchant">✨ Зачарование</button>
+      <button class="pill" data-ctab="transmute">🔁 Трансмутация</button>
+      <button class="pill" data-ctab="farm">🌾 Ферма</button>
+    </div>
+    <div class="ctab" id="ctab-craft">
     <details class="panel" id="craftPanel" open>
       <summary>Настройки крафта</summary>
       <div class="settings">
@@ -266,6 +273,7 @@
         <div class="field">
           <span class="label">Условия</span>
           <label class="check"><input type="checkbox" id="cFocus"> Использую фокус</label>
+          <label class="check" title="Если отрефайнить ресурс из сырья самому дешевле, чем купить готовый — считаем свою себестоимость"><input type="checkbox" id="cChain"> Рефайню ресурсы сам из сырья</label>
           <label class="check"><input type="checkbox" id="cRealistic"> Скрывать завышенные цены</label>
         </div>
       </div>
@@ -312,11 +320,76 @@
         <label class="field"><span class="label">💰 Продаю в</span><select id="calcSellCity"></select></label>
         <label class="field"><span class="label">Как продаю</span><select id="calcSellMode"><option value="order">Своим лотом</option><option value="instant">Сразу в заказ</option></select></label>
         <label class="field"><span class="label">Фокус</span><select id="calcFocus"><option value="0">Без фокуса</option><option value="1">С фокусом</option></select></label>
+        <label class="field"><span class="label">Ресурсы</span><select id="calcChain"><option value="0">Покупаю готовые</option><option value="1">Рефайню сам, если дешевле</option></select></label>
       </div>
       <div id="calcBody" hidden>
         <div class="item-card"><img id="calcIcon" alt="" width="64" height="64"><div><h3 id="calcName"></h3><div class="muted" id="calcHint"></div></div></div>
         <div class="table-wrap"><table class="prices" id="calcTable"></table></div>
         <div class="calc-result" id="calcResult"></div>
+      </div>
+    </div>
+    </div>
+
+    <!-- ✨ Зачарование -->
+    <div class="ctab" id="ctab-enchant" hidden>
+      <div class="panel">
+        <div class="chart-head"><h2>Выгодное зачарование</h2><button id="enBtn" class="btn primary small">Найти выгодное зачарование</button></div>
+        <p class="muted small-note">Купить вещь (.0, .1 или .2), докупить руны, души или реликвии, зачаровать и продать дороже. Сайт перебирает все пути, например .0 → .2, и показывает лучший.</p>
+        <div class="settings">
+          <div class="field wide"><span class="label">Что зачаровываем</span><div class="chips" id="enGroups"></div></div>
+          <div class="field"><span class="label">Тир</span><div class="chips" id="enTiers"></div></div>
+          <label class="field"><span class="label">Где покупать</span><select id="enBuyCity"></select></label>
+          <label class="field"><span class="label">Где продавать</span><select id="enSellCity"></select></label>
+          <label class="field"><span class="label">Как продавать</span><select id="enSellMode"><option value="order">Своим лотом</option><option value="instant">Сразу в заказ</option></select></label>
+        </div>
+      </div>
+      <div id="enProgress" class="progress" hidden><div class="progress-bar"></div><span class="progress-text"></span></div>
+      <div id="enSummary" class="summary" style="margin-top:14px"></div>
+      <div class="table-wrap">
+        <table class="deals" id="enTable"><thead><tr><th>Предмет</th><th class="num">Купить</th><th class="num">Материалы</th><th class="num">Продать</th><th class="num">Прибыль</th><th class="num">Продаж/день</th></tr></thead><tbody></tbody></table>
+        <div id="enEmpty" class="empty"><div class="empty-icon" aria-hidden="true">✨</div><p>Выбери категории и нажми «Найти выгодное зачарование».</p></div>
+      </div>
+    </div>
+
+    <!-- 🔁 Трансмутация -->
+    <div class="ctab" id="ctab-transmute" hidden>
+      <div class="panel">
+        <div class="chart-head"><h2>Трансмутация ресурсов</h2><button id="tmBtn" class="btn primary small">Посчитать трансмутацию</button></div>
+        <p class="muted small-note">Поднять тир или зачарование сырья за серебро. «Прибыль» — если продать результат, «Экономия» — насколько дешевле, чем купить готовый ресурс (полезно для своего крафта). Стоимость в серебре — из файлов игры, в игре она может немного отличаться.</p>
+        <div class="settings">
+          <label class="field"><span class="label">Где покупать</span><select id="tmBuyCity"></select></label>
+          <label class="field"><span class="label">Где продавать</span><select id="tmSellCity"></select></label>
+          <label class="field"><span class="label">Как продавать</span><select id="tmSellMode"><option value="order">Своим лотом</option><option value="instant">Сразу в заказ</option></select></label>
+        </div>
+      </div>
+      <div id="tmProgress" class="progress" hidden><div class="progress-bar"></div><span class="progress-text"></span></div>
+      <div id="tmSummary" class="summary" style="margin-top:14px"></div>
+      <div class="table-wrap">
+        <table class="deals" id="tmTable"><thead><tr><th>Получаем</th><th class="num">Исходник</th><th class="num">Серебро</th><th class="num">Итого</th><th class="num">Продать</th><th class="num">Прибыль</th><th class="num">Экономия</th></tr></thead><tbody></tbody></table>
+        <div id="tmEmpty" class="empty"><div class="empty-icon" aria-hidden="true">🔁</div><p>Нажми «Посчитать трансмутацию».</p></div>
+      </div>
+    </div>
+
+    <!-- 🌾 Ферма -->
+    <div class="ctab" id="ctab-farm" hidden>
+      <div class="panel">
+        <div class="chart-head"><h2>Ферма и животные</h2><button id="fmBtn" class="btn primary small">Посчитать ферму</button></div>
+        <p class="muted small-note">Урожай и шансы — из файлов игры. Если твой реальный урожай больше (например, с премом), поставь множитель — проверь по своему последнему сбору.</p>
+        <div class="settings">
+          <label class="field"><span class="label">Где покупать семена и корм</span><select id="fmBuyCity"></select></label>
+          <label class="field"><span class="label">Где продавать урожай</span><select id="fmSellCity"></select></label>
+          <label class="field"><span class="label">Как продавать</span><select id="fmSellMode"><option value="order">Своим лотом</option><option value="instant">Сразу в заказ</option></select></label>
+          <label class="field"><span class="label">Множитель урожая</span><input type="number" id="fmMult" min="0.1" max="5" step="0.5"></label>
+          <div class="field"><span class="label">Фокус</span><label class="check"><input type="checkbox" id="fmFocus"> Поливаю / кормлю с фокусом</label></div>
+        </div>
+      </div>
+      <div id="fmProgress" class="progress" hidden><div class="progress-bar"></div><span class="progress-text"></span></div>
+      <div id="fmSummary" class="summary" style="margin-top:14px"></div>
+      <div id="fmResult" hidden>
+        <h3 style="margin:8px 0">🌱 Огород и травы</h3>
+        <div class="table-wrap"><table class="deals" id="fmPlants"><thead><tr><th>Культура</th><th class="num">Семя</th><th class="num">Урожай с семени</th><th class="num">Возврат семени</th><th class="num">С семени</th><th class="num">С участка (9)</th></tr></thead><tbody></tbody></table></div>
+        <h3 style="margin:18px 0 8px">🐄 Животные</h3>
+        <div class="table-wrap"><table class="deals" id="fmAnimals"><thead><tr><th>Животное</th><th class="num">Детёныш</th><th class="num">Корм на рост</th><th class="num">Взрослый</th><th class="num">Вырастить и продать</th><th class="num">Продукция в день</th></tr></thead><tbody></tbody></table></div>
       </div>
     </div>
   </section>
@@ -544,6 +617,7 @@
 <script src="my.js"></script>
 <script src="pvp.js"></script>
 <script src="journal.js"></script>
+<script src="earn.js"></script>
 <script src="route.js"></script>
 <script src="analytics.js"></script>
 </body>

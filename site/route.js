@@ -62,12 +62,14 @@ function routeFindDeals(prices, buyMode) {
       if (!b) continue;
       const buy = buyMode === "order" ? b.price + 1 : b.price;
       if (buy > rs.budget) continue;
-      for (const [dst, dp] of Object.entries(cities)) {
+      const dsts = new Set([...Object.keys(cities), "Black Market"]);
+      for (const dst of dsts) {
+        const dp = cities[dst] || {};
         if (dst === src) continue;
         const opts = [];
         if (rs.modes.includes("instant")) {
-          const bo = fresh(dp, "buy_price_max", "buy_price_max_date");
-          if (bo) opts.push({ mode: "instant", sell: bo.price, age: bo.age });
+          const bo = dst === "Black Market" ? bmBestOrder(book, item, +q, fresh) : fresh(dp, "buy_price_max", "buy_price_max_date");
+          if (bo) opts.push({ mode: "instant", sell: bo.price, age: bo.age, bmQ: bo.q && bo.q < +q ? bo.q : undefined });
         }
         if (rs.modes.includes("order") && dst !== "Black Market") {
           const so = fresh(dp, "sell_price_min", "sell_price_min_date");
@@ -76,7 +78,7 @@ function routeFindDeals(prices, buyMode) {
         for (const o of opts) {
           const profit = netSell(o.sell, o.mode, settings.premium) - buy, roi = profit / buy * 100;
           if (profit < 1 || roi < 3 || roi > settings.maxRoi) continue;
-          out.push({ item, quality: +q, from: src, to: dst, mode: o.mode, buy, sell: o.sell, buyMode,
+          out.push({ item, quality: +q, from: src, to: dst, mode: o.mode, buy, sell: o.sell, buyMode, bmQ: o.bmQ,
                      profit, roi, profitAlt: netSell(o.sell, o.mode, !settings.premium) - buy,
                      age: Math.max(b.age, o.age), risky: RISKY.has(src) || RISKY.has(dst), key: `${item}|${q}|${src}|${dst}|${o.mode}` });
         }
@@ -294,7 +296,7 @@ function drawRoute(recheckedAt) {
     <td><div class="item-cell"><img loading="lazy" src="${icon(p.item, p.quality)}" alt="">
       <div><div class="item-name">${esc(nameOf(p.item))}</div><div class="sub">${tierLabel(p.item)} · ${QUALITY_RU[p.quality]}${p.transit ? ` · уже везёшь ${p.transit}` : ""}</div></div></div></td>
     <td data-label="Купить" class="num"><b>${p.qty} шт.</b><div class="sub">по ${fmt(p.buy)}${p.buyMode === "order" ? " (заказом)" : ""}</div></td>
-    <td data-label="Продать" class="num">${fmt(p.sell)}<div class="sub">${p.mode === "instant" ? "сразу в заказ" : "своим лотом"}</div>${diffBadge(p)}</td>
+    <td data-label="Продать" class="num">${fmt(p.sell)}<div class="sub">${p.mode === "instant" ? "сразу в заказ" : "своим лотом"}${p.bmQ ? ` на «${QUALITY_RU[p.bmQ]}»` : ""}</div>${diffBadge(p)}</td>
     <td data-label="Вес" class="num">${kg(p.qty * p.weight)}</td>
     <td data-label="Продаж/день" class="num">${p.vol >= 10 ? Math.round(p.vol) : p.vol.toFixed(1).replace(".", ",")}</td>
     <td data-label="Прибыль" class="num"><span class="profit">+${fmt(p.qty * p.profit)}</span>${altProfitLine(p.qty * p.profitAlt)}<div class="sub">${Math.round(p.roi)}%</div></td>

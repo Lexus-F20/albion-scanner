@@ -280,6 +280,9 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
 #routeTable tr.bought .item-name { text-decoration: line-through; text-decoration-color: var(--text-2); }
 .travel-edit input { width: 52px; min-height: 26px; padding: 2px 4px; font-size: 13px; }
 .insights h4 { margin: 14px 0 0; }
+.subnav { margin: -4px 0 16px; }
+.ctab > .panel { margin-bottom: 14px; }
+.ctab h2 { font-size: 18px; margin: 0; }
 .help-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
 .help-grid p { margin: 0; color: var(--text-2); }
 .footer { padding: 28px 16px 36px; font-size: 13px; text-align: center; }

@@ -190,6 +190,18 @@ function altProfitLine(alt) {
   return `<div class="sub">${settings.premium ? "без према" : "с премом"}: ${alt >= 0 ? "+" : ""}${fmt(alt)}</div>`;
 }
 
+/* Чёрный рынок принимает вещь качеством не ниже заказанного: для вещи качества q
+   подходит лучший заказ ЧР на любое качество от 1 до q. */
+function bmBestOrder(book, item, q, fresh) {
+  let best = null;
+  for (let qq = 1; qq <= q; qq++) {
+    const row = (book.get(item + "|" + qq) || {})["Black Market"];
+    const bo = row && fresh(row, "buy_price_max", "buy_price_max_date");
+    if (bo && (!best || bo.price > best.price)) best = { ...bo, q: qq };
+  }
+  return best;
+}
+
 function findDeals(prices, s, now = new Date()) {
   const tax = s.premium ? 0.04 : 0.08;
   const book = new Map();
@@ -212,14 +224,17 @@ function findDeals(prices, s, now = new Date()) {
       if (src === "Black Market" || !from.has(src)) continue;
       const buy = fresh(sp, "sell_price_min", "sell_price_min_date");
       if (!buy || (s.maxBuy && buy.price > s.maxBuy)) continue;
-      for (const [dst, dp] of Object.entries(cities)) {
+      const dsts = new Set(Object.keys(cities));
+      if (to.has("Black Market")) dsts.add("Black Market");   // заказ ЧР может быть на качество ниже
+      for (const dst of dsts) {
+        const dp = cities[dst] || {};
         if (dst === src || !to.has(dst)) continue;
         const risky = RISKY.has(src) || RISKY.has(dst);
         if (risky && s.safeOnly) continue;
         const opts = [];
         if (s.modes.includes("instant")) {
-          const bo = fresh(dp, "buy_price_max", "buy_price_max_date");
-          if (bo) opts.push({ mode: "instant", sell: bo.price, net: bo.price * (1 - tax), age: bo.age });
+          const bo = dst === "Black Market" ? bmBestOrder(book, item, +q, fresh) : fresh(dp, "buy_price_max", "buy_price_max_date");
+          if (bo) opts.push({ mode: "instant", sell: bo.price, net: bo.price * (1 - tax), age: bo.age, bmQ: bo.q && bo.q < +q ? bo.q : undefined });
         }
         if (s.modes.includes("order") && dst !== "Black Market") {
           const so = fresh(dp, "sell_price_min", "sell_price_min_date");
@@ -229,7 +244,7 @@ function findDeals(prices, s, now = new Date()) {
           const profit = o.net - buy.price, roi = profit / buy.price * 100;
           if (profit < s.minProfit || roi < s.minRoi || roi > s.maxRoi) continue;
           out.push({ item, quality: +q, from: src, to: dst, mode: o.mode, buy: buy.price, sell: o.sell,
-                     profit, roi, profitAlt: netSell(o.sell, o.mode, !s.premium) - buy.price,
+                     profit, roi, profitAlt: netSell(o.sell, o.mode, !s.premium) - buy.price, bmQ: o.bmQ,
                      age: Math.max(buy.age, o.age), risky, key: `${item}|${q}|${src}|${dst}|${o.mode}` });
         }
       }
@@ -417,7 +432,7 @@ function renderDeals(scanTime) {
         <div><div class="item-name">${esc(nameOf(d.item))} ${newKeys.has(d.key) && lastScanTime ? '<span class="tag new">новая</span>' : ""}</div>
         <div class="sub">${tierLabel(d.item)} · ${QUALITY_RU[d.quality]}</div></div></div></td>
       <td data-label="Купить">${CITY_RU[d.from]}<div class="price">${fmt(d.buy)}</div></td>
-      <td data-label="Продать">${CITY_RU[d.to]}<div class="price">${fmt(d.sell)}</div><div class="sub">${mode}</div></td>
+      <td data-label="Продать">${CITY_RU[d.to]}<div class="price">${fmt(d.sell)}</div><div class="sub">${mode}${d.bmQ ? ` на «${QUALITY_RU[d.bmQ]}»` : ""}</div></td>
       <td data-label="Прибыль" class="num"><span class="profit">+${fmt(d.profit)}</span>${altProfitLine(d.profitAlt)}${d.risky ? '<div class="risk">⚠️ опасный путь</div>' : ""}${d.warn && d.warn.length ? `<div class="risk" title="${esc(d.warn.join("\n"))}">❗ ${esc(d.warn[0].split(" — ")[0])}</div>` : ""}</td>
       <td data-label="Доходность" class="num">${Math.round(d.roi)}%</td>
       <td data-label="Продаж в день" class="num">${d.vol == null ? '<span class="muted">—</span>' : d.vol >= 10 ? Math.round(d.vol) : d.vol.toFixed(1).replace(".", ",")}</td>

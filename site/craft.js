@@ -98,6 +98,34 @@ function sellPrice(id, pm, s, now = new Date()) {
   return best;
 }
 
+/* Цепочка «сырьё → рефайн»: если отрефайнить ресурс самому дешевле, чем купить, берём свою себестоимость.
+   Возвращает {price, city} — city === "own", если выгоднее рефайнить самому. */
+function chainCost(rid, pm, s, now = new Date(), depth = 0) {
+  const market = resourcePrice(rid, pm, s, now);
+  const rec = RECIPES[rid];
+  if (!s.chain || !rec || rec.g !== "crafting" || depth > 4) return market;
+  const rrr = returnRate(rec, s, s.focus);
+  let sum = 0;
+  for (const [cid, cnt, ret] of rec.r) {
+    const c = chainCost(cid, pm, s, now, depth + 1);
+    if (!c) return market;
+    sum += c.price * cnt * (ret ? 1 - rrr : 1);
+  }
+  const own = (sum + stationFee(rec, s)) / (rec.a || 1);
+  return !market || own < market.price ? { price: own, city: "own" } : market;
+}
+/* Все ресурсы, нужные для цепочки рефайна (сырьё и ресурсы тиром ниже) */
+function chainInputs(ids, depth = 0) {
+  const out = new Set(ids);
+  if (depth > 4) return out;
+  for (const id of ids) {
+    const rec = RECIPES[id];
+    if (rec && rec.g === "crafting") chainInputs(rec.r.map(x => x[0]), depth + 1).forEach(x => out.add(x));
+  }
+  return out;
+}
+const cityLabel = c => c === "own" ? "рефайн сам" : CITY_RU[c];
+
 /* Полный расчёт одного рецепта. prices: id -> цена за штуку (уже выбранная) */
 function craftCalc(rec, resPrices, sell, s) {
   const rrrNow = returnRate(rec, s, s.focus), rrr0 = returnRate(rec, s, false), rrrF = returnRate(rec, s, true);
@@ -143,7 +171,8 @@ async function craftScan() {
   try {
     await loadRecipes();
     const products = craftProducts();
-    const resources = [...new Set(products.flatMap(id => RECIPES[id].r.map(x => x[0])))];
+    let resources = [...new Set(products.flatMap(id => RECIPES[id].r.map(x => x[0])))];
+    if (cs.chain) resources = [...chainInputs(resources)];
     const all = [...new Set([...products, ...resources])];
     const prices = await fetchPrices(all, [1], (d, t) => setProg("Загружаю цены…", d, t));
     craftPrices = toPriceMap(prices);
@@ -170,7 +199,7 @@ function computeCraftRows(products) {
     const rp = {}, rc = {};
     let ok = true;
     for (const [rid] of rec.r) {
-      const p = resourcePrice(rid, craftPrices, cs, now);
+      const p = chainCost(rid, craftPrices, cs, now);
       if (!p) { ok = false; break; }
       rp[rid] = p.price; rc[rid] = p.city;
     }
@@ -212,7 +241,7 @@ function renderCraft() {
     : "<p>Выбери, что крафтишь, и нажми <b>«Посчитать»</b>.</p>";
   $("#craftTable tbody").innerHTML = list.slice(0, craftView.shown).map(r => {
     const c = r.calc, city = bestCity(r.rec);
-    const resCities = [...new Set(Object.values(r.rc))].map(x => CITY_RU[x]).join(", ");
+    const resCities = [...new Set(Object.values(r.rc))].map(cityLabel).join(", ");
     return `<tr data-id="${esc(r.id)}">
       <td><div class="item-cell"><img loading="lazy" src="${icon(r.id)}" alt="">
         <div><div class="item-name">${esc(nameOf(r.id))}${r.rec.a > 1 ? ` <span class="tag">×${r.rec.a}</span>` : ""}</div>
@@ -249,7 +278,7 @@ async function openCalc(id) {
   $("#calcTable").innerHTML = `<tbody><tr><td class="muted">Загружаю цены…</td></tr></tbody>`;
   $("#calcPanel").scrollIntoView({ behavior: "smooth", block: "start" });
   let pm = craftPrices;
-  const need = [id, ...rec.r.map(x => x[0])];
+  const need = [id, ...(cs.chain ? chainInputs(rec.r.map(x => x[0])) : rec.r.map(x => x[0]))];
   if (!pm || need.some(x => !pm[x])) {
     try { pm = { ...(pm || {}), ...toPriceMap(await fetchPrices(need, [1])) }; } catch { pm = pm || {}; }
   }
@@ -263,7 +292,7 @@ function calcPrices() {
   const { rec, id, pm } = calcState;
   calcState.resCity = {};
   for (const [rid] of rec.r) {
-    const p = resourcePrice(rid, pm, { ...cs, maxAge: 168 });
+    const p = chainCost(rid, pm, { ...cs, maxAge: 168 });
     calcState.res[rid] = p ? p.price : 0;
     calcState.resCity[rid] = p ? p.city : "";
   }
@@ -284,7 +313,7 @@ function drawCalc() {
     rec.r.map(([rid, cnt, ret]) => {
       const total = cnt * qty, back = ret ? Math.floor(total * rrr) : 0;
       return `<tr><td><div class="item-cell"><img loading="lazy" src="${icon(rid, 1, 48)}" alt="" style="width:32px;height:32px">
-        <div>${esc(nameOf(rid))} <span class="muted">${tierLabel(rid)}</span><div class="sub">${calcState.resCity && calcState.resCity[rid] ? CITY_RU[calcState.resCity[rid]] : "нет цены — впиши"}${ret ? "" : " · не возвращается"}</div></div></div></td>
+        <div>${esc(nameOf(rid))} <span class="muted">${tierLabel(rid)}</span><div class="sub">${calcState.resCity && calcState.resCity[rid] ? cityLabel(calcState.resCity[rid]) : "нет цены — впиши"}${ret ? "" : " · не возвращается"}</div></div></div></td>
         <td class="num">${fmt(total)}</td><td class="num">${back ? fmt(back) : "—"}</td>
         <td class="num"><input class="price-input" type="number" min="0" data-res="${esc(rid)}" value="${res[rid] || ""}" placeholder="нет цены"></td>
         <td class="num">${fmt((res[rid] || 0) * total)}</td></tr>`;
@@ -358,17 +387,18 @@ function initCraft() {
   $("#calcSellCity").innerHTML = $("#cSellCity").innerHTML;
   const binds = { cResCity: "resCity", cResBuy: "resBuy", cSellCity: "sellCity", cSellMode: "sellMode", cDaily: "daily", cCraftCity: "craftCity" };
   /* Селекты в подробном расчёте — те же настройки, что и в панели: меняешь в одном месте, меняется везде */
-  const calcBinds = { calcResCity: ["resCity", "cResCity"], calcCraftCity: ["craftCity", "cCraftCity"], calcSellCity: ["sellCity", "cSellCity"], calcSellMode: ["sellMode", "cSellMode"], calcFocus: ["focus", "cFocus"] };
+  const calcBinds = { calcResCity: ["resCity", "cResCity"], calcCraftCity: ["craftCity", "cCraftCity"], calcSellCity: ["sellCity", "cSellCity"], calcSellMode: ["sellMode", "cSellMode"], calcFocus: ["focus", "cFocus"], calcChain: ["chain", "cChain"] };
   const syncCalcSelects = () => {
-    for (const [elId, [k]] of Object.entries(calcBinds)) $("#" + elId).value = k === "focus" ? (cs.focus ? "1" : "0") : cs[k];
+    for (const [elId, [k]] of Object.entries(calcBinds)) $("#" + elId).value = (k === "focus" || k === "chain") ? (cs[k] ? "1" : "0") : cs[k];
   };
   for (const [elId, [k, panelId]] of Object.entries(calcBinds)) {
     $("#" + elId).addEventListener("change", e => {
-      cs[k] = k === "focus" ? e.target.value === "1" : e.target.value;
+      cs[k] = (k === "focus" || k === "chain") ? e.target.value === "1" : e.target.value;
       const pe = $("#" + panelId);
-      if (k === "focus") pe.checked = cs.focus; else pe.value = cs[k];
+      if (k === "focus" || k === "chain") pe.checked = cs[k]; else pe.value = cs[k];
       saveCs();
-      if (calcState && calcState.pm) { calcPrices(); drawCalc(); }
+      if (calcState && k === "chain") openCalc(calcState.id);   // для цепочки нужны цены сырья — подгрузим
+      else if (calcState && calcState.pm) { calcPrices(); drawCalc(); }
       recomputeCraft();
     });
   }
@@ -383,7 +413,7 @@ function initCraft() {
     const el = $("#" + elId); el.value = cs[k];
     el.addEventListener("change", () => { cs[k] = Math.max(0, +el.value || 0); saveCs(); recomputeCraft(); });
   }
-  for (const [elId, k] of Object.entries({ cFocus: "focus", cRealistic: "realistic" })) {
+  for (const [elId, k] of Object.entries({ cFocus: "focus", cRealistic: "realistic", cChain: "chain" })) {
     const el = $("#" + elId); el.checked = cs[k];
     el.addEventListener("change", () => { cs[k] = el.checked; saveCs(); recomputeCraft(); });
   }
@@ -410,6 +440,7 @@ function initCraft() {
     }
     calcResult();
   });
+  loadRecipes().catch(() => {});   // база рецептов нужна подсказкам калькулятора сразу
   attachCombo($("#calcSearch"), $("#calcList"), q => { if (!RECIPES) return []; return searchItems(q, 60).filter(id => RECIPES[id]).slice(0, 12); }, openCalc);
 }
 
