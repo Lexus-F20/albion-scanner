@@ -318,6 +318,11 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
 .gs-list li[aria-selected="true"], .gs-list li:hover { background: var(--surface-2); }
 .gs-kind { margin-left: auto; font-size: 11px; color: var(--text-2); text-transform: uppercase; letter-spacing: .04em; }
 .gs-hint { margin-top: 8px; }
+.sync-code { font-size: 15px; letter-spacing: .06em; padding: 6px 10px; }
+.fb-form { display: flex; flex-direction: column; gap: 10px; }
+.fb-form textarea { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px; resize: vertical; }
+.fb-form input { width: 100%; }
+.footer a { color: var(--text-2); margin: 0 8px; }
 .help-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
 .help-grid p { margin: 0; color: var(--text-2); }
 .footer { padding: 28px 16px 36px; font-size: 13px; text-align: center; }

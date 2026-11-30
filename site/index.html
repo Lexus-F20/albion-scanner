@@ -546,6 +546,10 @@
       <button id="myRefresh" class="btn primary">Обновить цены</button>
     </div>
     <div class="my-grid">
+      <div class="panel wide-panel" id="syncPanel">
+        <h3>☁️ Синхронизация между устройствами</h3>
+        <div id="syncBox"></div>
+      </div>
       <div class="panel">
         <h3>⭐ Избранное</h3>
         <p class="muted small-note">Добавляй предметы звёздочкой на вкладке «Цены».</p>
@@ -615,7 +619,7 @@
         <h1>PvP и гильдия</h1>
         <p class="muted">Игроки, гильдии, лента убийств, отчёты о битвах и расчёт регира со стоимостью снаряжения.</p>
       </div>
-      <div class="pvp-links"><a href="#pvp/top" class="btn ghost">🏆 Топ недели</a><a href="#pvp/watch" class="btn ghost">👁 Слежка</a><a href="#pvp/builds" class="btn ghost">🔥 Билды</a><a href="#pvp/build" class="btn ghost">🧰 Стоимость билда</a><a href="#pvp" class="btn ghost" id="myGuildLink" hidden></a></div>
+      <div class="pvp-links"><a href="#pvp/top" class="btn ghost">🏆 Топ недели</a><a href="#pvp/watch" class="btn ghost">👁 Слежка</a><a href="#pvp/builds" class="btn ghost">🔥 Билды</a><a href="#pvp/build" class="btn ghost">🧰 Стоимость билда</a><a href="#pvp/bank" class="btn ghost">🏦 Банк гильдии</a><a href="#pvp" class="btn ghost" id="myGuildLink" hidden></a></div>
     </div>
     <details class="panel" id="proxyPanel">
       <summary>Подключение к API игры</summary>
@@ -690,7 +694,19 @@
   </div>
 </div>
 
+<div class="gs-modal" id="fbModal" hidden>
+  <div class="gs-box" role="dialog" aria-label="Отзыв">
+    <h3 style="margin-top:0">💬 Отзыв или идея</h3>
+    <form id="fbForm" class="fb-form">
+      <textarea id="fbText" rows="5" required minlength="3" maxlength="3000" placeholder="Что понравилось, что сломалось, что добавить?"></textarea>
+      <input type="text" id="fbContact" maxlength="200" placeholder="Как с тобой связаться (необязательно): Discord, Telegram…">
+      <div class="watch-form"><button class="btn primary small" type="submit">Отправить</button><button class="btn ghost small" type="button" id="fbClose">Закрыть</button><span id="fbStatus" class="muted small"></span></div>
+    </form>
+  </div>
+</div>
+
 <footer class="wrap footer muted">
+  <a href="#" id="fbOpen">💬 Написать отзыв</a> <a href="#" id="donateLink" hidden target="_blank" rel="noopener">❤️ Поддержать проект</a><br>
   Фанатский проект. Не связан с Sandbox Interactive. Данные — Albion Online Data Project. Сайт ничего не делает в игре.
 </footer>
 
@@ -704,5 +720,6 @@
 <script src="analytics.js"></script>
 <script src="market.js"></script>
 <script src="ideas.js"></script>
+<script src="account.js"></script>
 </body>
 </html>

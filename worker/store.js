@@ -1,0 +1,132 @@
+/*
+ * Хранилище сайта на Cloudflare Durable Objects (бесплатный тариф, SQLite).
+ *  /api/sync/<код>           GET — получить, PUT — сохранить данные устройства (синхронизация по коду)
+ *  /api/guild                POST — создать банк гильдии → {id, key}
+ *  /api/guild/<id>           GET — посмотреть (участники), PUT + заголовок X-Officer-Key — изменить (офицеры)
+ *  /api/feedback             POST — оставить отзыв; GET + заголовок X-Admin-Key (= переменная ADMIN_KEY) — прочитать
+ */
+import { DurableObject } from "cloudflare:workers";
+
+const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store",
+  "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, X-Officer-Key, X-Admin-Key" };
+const MAX_BODY = 1024 * 1024;   // 1 МБ на запись — журнал и настройки помещаются с запасом
+
+const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
+const err = (message, status) => json({ error: message }, status);
+
+async function sha256(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+function randomToken(len = 24) {
+  const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // без похожих символов 0/O, 1/I
+  const bytes = crypto.getRandomValues(new Uint8Array(len));
+  return [...bytes].map(b => abc[b % abc.length]).join("");
+}
+async function readBody(request) {
+  const text = await request.text();
+  if (text.length > MAX_BODY) throw Object.assign(new Error("Слишком большие данные"), { status: 413 });
+  try { return JSON.parse(text); } catch { throw Object.assign(new Error("Неверный формат"), { status: 400 }); }
+}
+
+/* Один объект хранилища на одну запись (код синхронизации, банк гильдии, отзывы) */
+export class Store extends DurableObject {
+  async fetch(request) {
+    const url = new URL(request.url);
+    const op = url.searchParams.get("op");
+    if (op === "get") return json((await this.ctx.storage.get("doc")) || null);
+    if (op === "put") {
+      const body = await request.json();
+      const cur = await this.ctx.storage.get("doc");
+      // защита от перезаписи чужих изменений: клиент присылает версию, от которой он правил
+      if (cur && body.baseVersion != null && body.baseVersion !== cur.version) return err("Данные уже изменились — обнови страницу", 409);
+      const doc = { ...body.doc, version: (cur ? cur.version : 0) + 1, updated: Date.now() };
+      if (cur && cur.keyHash) doc.keyHash = cur.keyHash;
+      await this.ctx.storage.put("doc", doc);
+      return json({ version: doc.version, updated: doc.updated });
+    }
+    if (op === "init") {   // создание банка: сохраняем хэш ключа офицера
+      const body = await request.json();
+      if (await this.ctx.storage.get("doc")) return err("Уже существует", 409);
+      const doc = { ...body.doc, keyHash: body.keyHash, version: 1, updated: Date.now() };
+      await this.ctx.storage.put("doc", doc);
+      return json({ version: 1 });
+    }
+    if (op === "append") {   // отзывы: дописываем в конец, храним последние 1000
+      const item = await request.json();
+      const list = (await this.ctx.storage.get("list")) || [];
+      list.push({ ...item, at: Date.now() });
+      await this.ctx.storage.put("list", list.slice(-1000));
+      return json({ ok: true });
+    }
+    if (op === "list") return json((await this.ctx.storage.get("list")) || []);
+    return err("Неизвестная операция", 400);
+  }
+}
+
+const stub = (env, name) => env.STORE.get(env.STORE.idFromName(name));
+const call = (env, name, op, body) => stub(env, name).fetch(`https://store/?op=${op}`, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) });
+
+export async function handleApi(request, env, url) {
+  if (request.method === "OPTIONS") return new Response(null, { headers: JSON_HEADERS });
+  if (!env.STORE) return err("Хранилище не настроено", 503);
+  const parts = url.pathname.split("/").filter(Boolean);   // ["api", "sync", "<код>"]
+  try {
+    /* ---- синхронизация по коду */
+    if (parts[1] === "sync" && parts[2]) {
+      const code = parts[2].toUpperCase().replace(/[^A-Z0-9]/g, "");
+      if (code.length < 16) return err("Слишком короткий код", 400);
+      const name = "sync:" + await sha256(code);   // сам код на сервере не хранится
+      if (request.method === "GET") return call(env, name, "get");
+      if (request.method === "PUT") return call(env, name, "put", { doc: { data: (await readBody(request)).data }, baseVersion: null });
+    }
+    /* ---- банк гильдии */
+    if (parts[1] === "guild") {
+      if (!parts[2] && request.method === "POST") {
+        const body = await readBody(request);
+        const id = randomToken(16), key = randomToken(20);
+        const doc = { name: String(body.name || "Гильдия").slice(0, 60), regear: [], ledger: [] };
+        const r = await call(env, "guild:" + id, "init", { doc, keyHash: await sha256(key) });
+        if (!r.ok) return r;
+        return json({ id, key });
+      }
+      if (parts[2]) {
+        const name = "guild:" + parts[2].replace(/[^A-Z0-9]/gi, "");
+        if (request.method === "GET") {
+          const r = await call(env, name, "get"); const doc = await r.json();
+          if (!doc) return err("Банк не найден", 404);
+          const { keyHash, ...pub } = doc;
+          const key = request.headers.get("X-Officer-Key");
+          return json({ ...pub, officer: !!key && (await sha256(key)) === keyHash });
+        }
+        if (request.method === "PUT") {
+          const cur = await (await call(env, name, "get")).json();
+          if (!cur) return err("Банк не найден", 404);
+          const key = request.headers.get("X-Officer-Key") || "";
+          if ((await sha256(key)) !== cur.keyHash) return err("Нужен ключ офицера", 403);
+          const body = await readBody(request);
+          const doc = { name: String(body.doc.name || cur.name).slice(0, 60),
+                        regear: (body.doc.regear || []).slice(-2000), ledger: (body.doc.ledger || []).slice(-5000) };
+          return call(env, name, "put", { doc, baseVersion: body.baseVersion });
+        }
+      }
+    }
+    /* ---- отзывы */
+    if (parts[1] === "feedback") {
+      if (request.method === "POST") {
+        const body = await readBody(request);
+        const text = String(body.text || "").trim().slice(0, 3000);
+        if (text.length < 3) return err("Пустой отзыв", 400);
+        return call(env, "feedback", "append", { text, contact: String(body.contact || "").slice(0, 200), page: String(body.page || "").slice(0, 100) });
+      }
+      if (request.method === "GET") {
+        if (!env.ADMIN_KEY || request.headers.get("X-Admin-Key") !== env.ADMIN_KEY) return err("Нет доступа", 403);
+        return call(env, "feedback", "list");
+      }
+    }
+    return err("Не найдено", 404);
+  } catch (e) {
+    return err(e.message || "Ошибка", e.status || 500);
+  }
+}

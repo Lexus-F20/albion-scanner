@@ -539,7 +539,9 @@ function drawRegear(deaths, guildName, battleId) {
         <td>${gearIcons(e._items)}</td><td class="num"><b>${fmt(e._value)}</b>${e._unknown ? '<div class="sub">не всё оценено</div>' : ""}</td>
         <td class="num"><a href="${kbLink(e.EventId)}" target="_blank" rel="noopener">↗</a></td></tr>`).join("")}
     </tbody></table></div>
-    <div class="more-row"><button class="btn ghost small" id="rgCsv">⬇ Скачать таблицу (CSV для Excel)</button></div>` : `<p class="muted">У этой гильдии нет смертей в битве.</p>`;
+    <div class="more-row"><button class="btn ghost small" id="rgCsv">⬇ Скачать таблицу (CSV для Excel)</button> <button class="btn ghost small" id="rgBank">🏦 В очередь регира</button></div>` : `<p class="muted">У этой гильдии нет смертей в битве.</p>`;
+  const bankBtn = $("#rgBank");
+  if (bankBtn) bankBtn.addEventListener("click", () => regearToBank(deaths, battleId));
   const btn = $("#rgCsv");
   if (btn) btn.addEventListener("click", () => {
     const rows = [["Игрок", "IP", "Стоимость всего", "Слот", "Предмет", "ID", "Качество", "Кол-во", "Цена", "Убийца", "Ссылка"]];
@@ -564,7 +566,7 @@ function renderMyGuildBtn() {
 function pvpRoute() {
   const parts = location.hash.slice(1).split("/");
   if (parts[0] !== "pvp") return;
-  const ready = IS_NATIVE || !!pvp.proxy || !!pvp.autoProxy || parts[1] === "build";   // стоимость билда работает и без прокси
+  const ready = IS_NATIVE || !!pvp.proxy || !!pvp.autoProxy || parts[1] === "build" || parts[1] === "bank";   // билд и банк работают и без прокси
   $("#proxyPanel").hidden = IS_NATIVE || !!pvp.autoProxy;
   $("#proxyPanel").open = !ready;
   $("#pvpMain").hidden = !ready;
@@ -578,6 +580,7 @@ function pvpRoute() {
   else if (type === "watch") { $("#pvpResults").innerHTML = ""; showWatch(); }
   else if (type === "builds") { $("#pvpResults").innerHTML = ""; showPopularBuilds(); }
   else if (type === "build") { $("#pvpResults").innerHTML = ""; showBuild(); }
+  else if (type === "bank") { $("#pvpResults").innerHTML = ""; showBank(id ? decodeURIComponent(id) : "", parts[3] ? decodeURIComponent(parts[3]) : ""); }
   else if (type === "compare" && id && parts[3]) showCompare(decodeURIComponent(id), decodeURIComponent(parts[3]));
   else if (pvp.myGuild) location.replace(`#pvp/guild/${pvp.myGuild.id}`);
   else pvpBox().innerHTML = `<div class="panel"><p class="muted">Найди игрока или гильдию через поиск выше. Открой свою гильдию и нажми «☆ Сделать моей гильдией» — она будет открываться сразу.</p></div>`;

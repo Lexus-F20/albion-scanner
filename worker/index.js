@@ -2,6 +2,9 @@
  * Cloudflare Worker: раздаёт сайт из папки site/ и работает прокси к официальному API игры для вкладки PvP.
  * Прокси: /gi/europe/..., /gi/west/..., /gi/east/... → gameinfo API. Только GET, ответы кэшируются на минуту.
  */
+import { handleApi, Store } from "./store.js";
+export { Store };
+
 const HOSTS = {
   europe: "gameinfo-ams.albiononline.com",
   west: "gameinfo.albiononline.com",
@@ -48,6 +51,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/gi/")) return gameinfo(request, url, ctx);
+    if (url.pathname.startsWith("/api/")) return handleApi(request, env, url);
     return decorate(await env.ASSETS.fetch(request), url, env);
   },
 };
