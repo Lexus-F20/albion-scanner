@@ -41,6 +41,7 @@
       <a href="#analytics" class="tab" data-tab="analytics">Аналитика</a>
       <a href="#my" class="tab" data-tab="my">Мой рынок</a>
       <a href="#pvp" class="tab" data-tab="pvp">PvP</a>
+      <a href="#inventory" class="tab" data-tab="inventory">Инвентарь</a>
       <a href="#help" class="tab" data-tab="help">Помощь</a>
     </nav>
     <div class="topbar-right">
@@ -691,6 +692,41 @@
   </section>
 
   <!-- ===================== ПОМОЩЬ ===================== -->
+  <section id="tab-inventory" class="page" hidden>
+    <div class="page-head"><div><h1>Оценка инвентаря и добычи</h1>
+      <p class="muted">Сравни чистую выручку от продажи в заявки. Котировки берутся с выбранного сервера.</p>
+    </div></div>
+    <div class="panel">
+      <form id="inventory-form" class="watch-form">
+        <div class="field"><label for="inventory-search">Предмет</label>
+          <div class="combo"><input id="inventory-search" type="search" autocomplete="off" required
+            role="combobox" aria-controls="inventory-options" aria-expanded="false">
+            <ul id="inventory-options" class="combo-list" role="listbox" hidden></ul></div>
+        </div>
+        <label class="field">Качество <select id="inventory-quality"></select></label>
+        <label class="field">Количество <input id="inventory-quantity" type="number" min="1" max="1000000" value="1" required></label>
+        <button class="btn primary" type="submit">Добавить предмет</button>
+      </form>
+      <div class="table-wrap">
+        <table class="prices"><thead><tr><th>Предмет</th><th>Качество</th><th class="num">Количество</th><th></th></tr></thead>
+          <tbody id="inventory-lines"></tbody></table>
+      </div>
+    </div>
+    <div class="panel">
+      <form id="inventory-value-form" class="watch-form">
+        <label class="field">Не старше, часов <input id="inventory-age" type="number" min="1" max="168" value="24" required></label>
+        <label class="field">Время добычи, мин <input id="inventory-minutes" type="number" min="0" max="1000000" value="0" required></label>
+        <label class="field">Расходы, серебро <input id="inventory-cost" type="number" min="0" max="1000000000000" value="0" required></label>
+        <button class="btn primary" type="submit">Сравнить города</button>
+      </form>
+      <p class="muted">Частичные суммы помечены отдельно. Доступный объём заявок неизвестен.</p>
+      <p id="inventory-status" role="status"></p>
+      <div class="table-wrap" id="inventory-summary" hidden>
+        <table class="prices"><thead><tr><th>Город</th><th>Позиции с ценой</th><th>Старейшая цена</th><th class="num">Чистая выручка</th><th class="num">Прибыль в час</th></tr></thead>
+          <tbody id="inventory-results"></tbody></table>
+      </div>
+    </div>
+  </section>
   <section id="tab-help" class="page" hidden>
     <div class="page-head"><div><h1>Как пользоваться</h1></div></div>
     <div class="help-grid">
@@ -781,5 +817,6 @@
 <script defer src="ideas.js"></script>
 <script defer src="account.js"></script>
 <script defer src="dashboard.js"></script>
+<script defer src="inventory.js"></script>
 </body>
 </html>

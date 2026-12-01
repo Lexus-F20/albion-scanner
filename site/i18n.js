@@ -9,6 +9,16 @@ const LANG = (() => {
 const LOCALE = LANG === "en" ? "en-US" : "ru-RU";
 
 const I18N = {
+  "Инвентарь": "Inventory", "Оценка инвентаря и добычи": "Inventory and gathering valuation",
+  "Сравни чистую выручку от продажи в заявки. Котировки берутся с выбранного сервера.": "Compare net proceeds from selling to buy orders on the selected server.",
+  "Добавить предмет": "Add item", "Время добычи, мин": "Gathering time, min", "Расходы, серебро": "Expenses, silver",
+  "Сравнить города": "Compare cities", "Частичные суммы помечены отдельно. Доступный объём заявок неизвестен.": "Partial totals show their coverage. Buy order quantities are unavailable.",
+  "Позиции с ценой": "Items with quotes", "Старейшая цена": "Oldest quote", "Чистая выручка": "Net proceeds",
+  "Список пуст.": "Your list is empty.", "Выбери предмет из списка.": "Choose an item from the list.",
+  "Максимум 100 позиций и 1 000 000 единиц на позицию.": "Up to 100 lines and 1,000,000 units per line.",
+  "Добавь хотя бы один предмет.": "Add at least one item.", "Лучшая полная оценка:": "Best complete valuation:",
+  "Нет города с ценами для всех позиций.": "No city has quotes for every line.",
+  "Не удалось загрузить цены. Попробуй ещё раз.": "Could not load prices. Try again.",
   "Обзор": "Overview", "Торговый обзор": "Trading overview",
   "Рынок, производство и личный капитал в одном месте.": "Market, crafting and personal finances in one place.",
   "Настроить виджеты": "Customize widgets", "Показывать на главной": "Show on the home page",
