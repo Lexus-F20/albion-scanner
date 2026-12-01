@@ -130,7 +130,19 @@ document.addEventListener("itemsready", () => {
       });
       worker = await Tesseract.createWorker("rus+eng");
       const { data } = await worker.recognize(file);
-      review.value = data.text.trim();
+      const names = new Map();
+      for (const [id, labels] of Object.entries(ITEMS)) {
+        for (const label of new Set([id, ...labels].filter(Boolean))) {
+          const key = label.trim().toLowerCase();
+          if (!names.has(key)) names.set(key, id);
+          else if (names.get(key) !== id) names.set(key, null);
+        }
+      }
+      review.value = data.text.trim().split(/\r?\n/).filter(line => line.trim()).map(line => {
+        const match = line.trim().match(/^(.+?)\s+[x×х]?\s*(\d+)$/i);
+        const id = names.get((match ? match[1] : line).trim().toLowerCase());
+        return id ? [id, match ? match[2] : 1, 1].join(" | ") : line.trim();
+      }).join("\n");
       message.textContent = "Проверь названия, количество и качество.";
     } catch { message.textContent = "Распознавание недоступно. Строки можно ввести вручную."; }
     finally { button.disabled = false; if (worker) await worker.terminate(); }
