@@ -91,6 +91,8 @@ function checkWatches(notify = true) {
 }
 
 function renderWatches() {
+  const select = $("#background-watch");
+  select.replaceChildren(...watches.map((w, index) => new Option(nameOf(w.id) + " · " + fmt(w.price), index)));
   document.dispatchEvent(new Event("dashboardchange"));
   const t = $("#watchTable");
   if (!watches.length) { t.innerHTML = `<tbody><tr><td class="muted">Добавь предмет и цену — сайт сообщит, когда условие выполнится.</td></tr></tbody>`; return; }
@@ -244,3 +246,31 @@ document.addEventListener("tabshown", e => {
 });
 let goldResize;
 window.addEventListener("resize", () => { clearTimeout(goldResize); goldResize = setTimeout(drawGold, 150); });
+
+document.addEventListener("itemsready", async () => {
+  if (!navigator.serviceWorker || !("Notification" in window) || window.Capacitor) return;
+  const registration = await navigator.serviceWorker.ready;
+  if (!registration.periodicSync) return;
+  $("#background-panel").hidden = false;
+  const status = $("#background-status");
+  $("#background-on").onclick = async () => {
+    const watch = watches[Number($("#background-watch").value)];
+    if (!watch || !$("#quiet-start").checkValidity() || !$("#quiet-end").checkValidity()) return;
+    try {
+      if (await Notification.requestPermission() !== "granted") { status.textContent = "Нет разрешения на уведомления."; return; }
+      const cache = await caches.open("albion-background-alert");
+      const config = {...watch, q: watch.q || 1, label: nameOf(watch.id), server: settings.server,
+        start: Number($("#quiet-start").value), end: Number($("#quiet-end").value), hit:false, revision:crypto.randomUUID()};
+      await registration.periodicSync.register("albion-price-alert", {minInterval: 3600000});
+      await cache.put("background-settings", new Response(JSON.stringify(config)));
+      status.textContent = "Фоновая проверка включена.";
+    } catch { status.textContent = "Браузер не разрешил фоновую проверку."; }
+  };
+  $("#background-off").onclick = async () => {
+    try {
+      await registration.periodicSync.unregister("albion-price-alert");
+      await caches.delete("albion-background-alert");
+      status.textContent = "Фоновая проверка отключена.";
+    } catch { status.textContent = "Не удалось изменить настройку."; }
+  };
+});

@@ -25,6 +25,20 @@ function renderDashboard() {
 }
 
 document.addEventListener("itemsready", () => {
+  const city = $("#advisor-city");
+  city.replaceChildren(...CITIES.filter(c => c !== "Black Market").map(c => new Option(CITY_RU[c], c)));
+  $("#advisor-form").addEventListener("submit", event => {
+    event.preventDefault();
+    const available = routeData?.key === dataKey() && Date.now() - routeData.at < 600000;
+    const candidates = available ? bestRoutes(city.value).filter(row =>
+      row.cost <= Number($("#advisor-budget").value) && row.min <= Number($("#advisor-minutes").value) &&
+      (!$("#advisor-safe").checked || !row.risky)) : [];
+    candidates.sort((a,b) => b.hour - a.hour);
+    const top = candidates[0];
+    $("#advisor-output").textContent = top
+      ? `${CITY_RU[top.from]} → ${CITY_RU[top.to]} · +${fmt(top.profit)} · ${top.min} min · ${fmt(top.hour)}/h`
+      : available ? "Нет подходящего рейса." : "Рассчитай свежие маршруты в планировщике.";
+  });
   const saved = store.get("dashboardWidgets", []);
   const hidden = new Set(Array.isArray(saved) ? saved : []);
   for (const card of $$(".dashboard-card")) {

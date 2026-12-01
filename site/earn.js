@@ -211,6 +211,25 @@ async function farmScan() {
       <td data-label="Взрослый" class="num">${a.grownPrice ? fmt(a.grownPrice) : "—"}<div class="sub">потомство ${Math.round(a.offspring * 100)}%</div></td>
       <td data-label="Вырастить и продать" class="num">${a.raise != null ? `<span class="${a.raise > 0 ? "profit" : "risk"}">${a.raise > 0 ? "+" : ""}${fmt(a.raise)}</span>` : "—"}</td>
       <td data-label="Продукция в день" class="num">${a.daily != null ? `<span class="${a.daily > 0 ? "profit" : "risk"}">${a.daily > 0 ? "+" : ""}${fmt(a.daily)}</span><div class="sub">${a.product.map(y => `${(y[1] * mult).toFixed(0)} ${esc(nameOf(y[0]))}`).join(", ")}</div>` : "—"}</td></tr>`).join("");
+    const plans = [
+      ...plants.filter(p => p.seedPrice > 0 && p.crop > 0).map(p => ({id:p.seed, profit:p.profit, hours:p.grow / 3600})),
+      ...animals.filter(a => a.raise != null).map(a => ({id:a.baby, profit:a.raise, hours:a.grow / 3600})),
+    ];
+    const select = $("#island-product"), planForm = $("#island-plan");
+    select.replaceChildren(...plans.map((p, index) => new Option(nameOf(p.id), index)));
+    function updatePlan() {
+      const plan = plans[Number(select.value)], seats = Number($("#island-count").value);
+      const capital = Number($("#island-capital").value), output = $("#island-output");
+      if (!plan || !planForm.checkValidity()) { output.textContent = "—"; return; }
+      const profit = plan.profit * seats;
+      const days = profit > 0 ? Math.ceil(capital / profit) * plan.hours / 24 : null;
+      output.textContent = LANG === "en"
+        ? `Profit per cycle: ${fmt(profit)} · Payback (days): ${days == null ? "—" : days.toFixed(1)}`
+        : `Прибыль за цикл: ${fmt(profit)} · Окупаемость, дн.: ${days == null ? "—" : days.toFixed(1)}`;
+    }
+    planForm.oninput = updatePlan;
+    planForm.onsubmit = event => event.preventDefault();
+    updatePlan();
     $("#fmResult").hidden = false;
     $("#fmSummary").textContent = `Цены продажи — после налога рынка. Возврат семени и потомство ${en.fFocus ? "с фокусом" : "без фокуса"}.`;
   } catch (e) {

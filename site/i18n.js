@@ -9,6 +9,19 @@ const LANG = (() => {
 const LOCALE = LANG === "en" ? "en-US" : "ru-RU";
 
 const I18N = {
+  "Импорт скриншота": "Import a screenshot", "Распознать текст": "Recognize text", "Подтвердить импорт": "Confirm import",
+  "Проверь строки: название или ID | количество | качество (1–5)": "Review rows: name or ID | quantity | quality (1–5)",
+  "Выбери изображение до 12 МБ.": "Select an image up to 12 MB.", "Загружаю модуль распознавания…": "Loading text recognition…",
+  "Проверь названия, количество и качество.": "Review names, quantities and quality.",
+  "Распознавание недоступно. Строки можно ввести вручную.": "Recognition unavailable. Enter the rows manually.",
+  "Вложения в остров": "Island investment", "Количество мест": "Number of slots",
+  "Подобрать торговый рейс": "Find a trade trip", "Доступное время, мин": "Available minutes", "Город отправления": "Departure city",
+  "Нет подходящего рейса.": "No matching trip.", "Рассчитай свежие маршруты в планировщике.": "Calculate fresh routes in the trip planner.",
+  "Фоновая проверка цены": "Background price alert", "Тихие часы с": "Quiet hours from", "Целевая цена": "Target price",
+  "Фоновая проверка включена.": "Background alert enabled.", "Фоновая проверка отключена.": "Background alert disabled.",
+  "Браузер не разрешил фоновую проверку.": "Browser denied background alerts.", "Нет разрешения на уведомления.": "Notifications permission required.",
+  "Объединить инвентарь и дневник": "Merge inventory and gathering history",
+
   "Дневник добычи": "Gathering journal", "Сохранить оценку сессии": "Save session valuation",
   "Инвентарь": "Inventory", "Оценка инвентаря и добычи": "Inventory and gathering valuation",
   "Сравни чистую выручку от продажи в заявки. Котировки берутся с выбранного сервера.": "Compare net proceeds from selling to buy orders on the selected server.",

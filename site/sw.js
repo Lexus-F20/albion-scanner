@@ -1,5 +1,5 @@
 /* Сервис-воркер: приложение открывается мгновенно и без интернета (цены, конечно, нужны свежие из сети). */
-const VERSION = "v24-fishing";
+const VERSION = "v25-toolkit";
 const SHELL = [
   "./", "index.html", "style.css", "i18n.js", "app.js", "craft.js", "my.js", "pvp.js", "route.js", "analytics.js", "market.js", "ideas.js", "account.js", "journal.js", "earn.js", "dashboard.js", "inventory.js", "fishing.json",
   "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png",
@@ -11,7 +11,7 @@ self.addEventListener("install", e => {
 
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k))))
+    .then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== "albion-background-alert").map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
@@ -45,3 +45,39 @@ self.addEventListener("fetch", e => {
   // Navigation must prefer current HTML; immutable/offline assets may use cached copies.
   e.respondWith(e.request.mode === "navigate" ? fresh : cachedPromise.then(cached => cached || fresh));
 });
+
+// Browsers decide when a registered periodic task may run.
+self.addEventListener("periodicsync", event => {
+  if (event.tag === "albion-price-alert") event.waitUntil(checkBackgroundPrice());
+});
+
+async function checkBackgroundPrice() {
+  const cache = await caches.open("albion-background-alert");
+  const entry = await cache.match("background-settings");
+  if (!entry || Notification.permission !== "granted") return;
+  const config = await entry.json();
+  const hour = new Date().getHours();
+  const {start, end} = config;
+  if (start < end ? hour >= start && hour < end : start > end && (hour >= start || hour < end)) return;
+  if (!["west", "east", "europe"].includes(config.server) || !/^[A-Z0-9_@]+$/.test(config.id)) return;
+  const url = new URL("/api/v2/stats/prices/" + config.id + ".json", "https://" + config.server + ".albion-online-data.com");
+  url.searchParams.set("qualities", String(config.q));
+  if (config.city !== "any") url.searchParams.set("locations", config.city);
+  const response = await fetch(url, {signal: AbortSignal.timeout(15000)});
+  if (!response.ok) return;
+  const field = config.cond === "below" ? "sell_price_min" : "buy_price_max";
+  const rows = (await response.json()).filter(row => {
+    const date = row[field + "_date"];
+    const age = Date.now() - Date.parse(date && (date.endsWith("Z") ? date : date + "Z"));
+    return row.quality === config.q && (config.city === "any" || row.city === config.city) &&
+      (config.cond !== "below" || row.city !== "Black Market") && age >= 0 && age <= 6 * 3600000 &&
+      row[field] > 0 && (config.cond === "below" ? row[field] <= config.price : row[field] >= config.price);
+  });
+  const latest = await cache.match("background-settings");
+  if (!latest || (await latest.json()).revision !== config.revision) return;
+  if (rows.length && !config.hit) await self.registration.showNotification(config.label, {
+    body: rows[0].city + " · " + rows[0][field], tag: "albion-background-price"
+  });
+  config.hit = Boolean(rows.length);
+  await cache.put("background-settings", new Response(JSON.stringify(config)));
+}
