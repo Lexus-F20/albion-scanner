@@ -32,3 +32,33 @@ jobs:
             sleep 1
           done
           node tests/mobile-browser.cjs
+
+  published-assets:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify published site files
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          set -eu
+          host=albion-scanner.alexromanov432.workers.dev
+          if [ "$BRANCH" != main ]; then
+            slug=$(printf '%s' "$BRANCH" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9-]+/-/g')
+            host="$slug-$host"
+          fi
+          for attempt in {1..20}; do
+            if curl -fsS --max-time 10 "https://$host/inventory.js" -o "$RUNNER_TEMP/inventory.js" &&
+               cmp -s site/inventory.js "$RUNNER_TEMP/inventory.js" &&
+               curl -fsS --max-time 10 "https://$host/" -o "$RUNNER_TEMP/home.html" &&
+               grep -q 'id="gather-history"' "$RUNNER_TEMP/home.html"; then
+              echo "Verified gathering journal on $host"
+              exit 0
+            fi
+            sleep 12
+          done
+          exit 1
