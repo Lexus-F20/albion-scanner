@@ -1,7 +1,7 @@
 /* Сервис-воркер: приложение открывается мгновенно и без интернета (цены, конечно, нужны свежие из сети). */
-const VERSION = "v22-dashboard";
+const VERSION = "v23-inventory";
 const SHELL = [
-  "./", "index.html", "style.css", "i18n.js", "app.js", "craft.js", "my.js", "pvp.js", "route.js", "analytics.js", "market.js", "ideas.js", "account.js", "journal.js", "earn.js", "dashboard.js",
+  "./", "index.html", "style.css", "i18n.js", "app.js", "craft.js", "my.js", "pvp.js", "route.js", "analytics.js", "market.js", "ideas.js", "account.js", "journal.js", "earn.js", "dashboard.js", "inventory.js",
   "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png",
 ];
 

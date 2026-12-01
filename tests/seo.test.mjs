@@ -37,12 +37,12 @@ test('all landing pages linked from main HTML, scripts defer in original order',
   const html=await read('site/index.html');
   for(const [slug] of pages) assert.ok(html.includes('href="/'+slug+'/"'));
   const scripts=[...html.matchAll(/<script defer src="([^"]+)"><\/script>/g)].map(m=>m[1]);
-  assert.deepEqual(scripts,['i18n.js','app.js','craft.js','my.js','pvp.js','journal.js','earn.js','route.js','analytics.js','market.js','ideas.js','account.js','dashboard.js']);
+  assert.deepEqual(scripts,['i18n.js','app.js','craft.js','my.js','pvp.js','journal.js','earn.js','route.js','analytics.js','market.js','ideas.js','account.js','dashboard.js','inventory.js']);
   assert.ok(html.includes('id="main-content"'));
 });
 test('mobile navigation retains every existing tab and safe-area space',async()=>{
   const html=await read('site/index.html'),css=await read('site/style.css');
-  for(const tab of ['dashboard','deals','prices','route','craft','analytics','my','pvp','help']) assert.ok(html.includes('data-tab="'+tab+'"'));
+  for(const tab of ['dashboard','deals','prices','route','craft','analytics','my','pvp','inventory','help']) assert.ok(html.includes('data-tab="'+tab+'"'));
   assert.ok(css.includes('safe-area-inset-bottom'));
   assert.ok(css.includes('min-height: 44px'));
 });

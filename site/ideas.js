@@ -184,7 +184,7 @@ function activityHeatmap(times) {
 }
 
 /* ================================================================ 🔎 Общий поиск (Ctrl+K) */
-const QUICK = [["Обзор", "#dashboard"], ["Сделки", "#deals"], ["Цены", "#prices"], ["Рейс", "#route"], ["Крафт", "#craft"], ["Аналитика", "#analytics"],
+const QUICK = [["Инвентарь", "#inventory"], ["Обзор", "#dashboard"], ["Сделки", "#deals"], ["Цены", "#prices"], ["Рейс", "#route"], ["Крафт", "#craft"], ["Аналитика", "#analytics"],
   ["Мой рынок", "#my"], ["PvP", "#pvp"], ["Топ недели", "#pvp/top"], ["Популярные билды", "#pvp/builds"], ["Стоимость билда", "#pvp/build"], ["Слежка", "#pvp/watch"]];
 let gsTimer = null;
 
