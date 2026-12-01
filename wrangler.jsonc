@@ -13,5 +13,10 @@
   "durable_objects": {
     "bindings": [{ "name": "STORE", "class_name": "Store" }]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Store"] }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Store"] }],
+  "previews": {
+    "durable_objects": {
+      "bindings": [{ "name": "STORE", "class_name": "Store" }]
+    }
+  }
 }

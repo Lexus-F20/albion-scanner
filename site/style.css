@@ -359,3 +359,25 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
   .item-cell { min-width: 0; }
   .chart { height: 240px; }
 }
+
+/* Accessible navigation and lightweight search landing pages. */
+.skip-link { position: fixed; top: 8px; left: 8px; z-index: 100; padding: 12px; background: var(--surface); transform: translateY(-200%); }
+.skip-link:focus { transform: none; }
+.seo-header { padding-top: 20px; padding-bottom: 20px; font-weight: 700; }
+.seo-landing { max-width: 860px; padding-bottom: 20px; }
+.seo-landing .panel { margin-bottom: 16px; }
+.seo-cta { display: inline-block; text-decoration: none; margin: 8px 0; }
+.seo-links { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 0; list-style: none; }
+.footer .seo-links { justify-content: center; }
+@media (max-width: 720px) {
+  .topbar-inner { gap: 8px; }
+  .topbar-right { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+  .topbar-right .icon-btn { width: 44px; height: 44px; }
+  .topbar-right select, .prem-btn, #installBtn { min-height: 44px; }
+  .tabs { position: fixed; bottom: 0; left: 0; right: 0; z-index: 25; background: var(--surface); border-top: 1px solid var(--border); padding: 4px 8px calc(4px + env(safe-area-inset-bottom, 0px)); overscroll-behavior-x: contain; }
+  .tabs .tab { flex: 0 0 auto; display: flex; align-items: center; min-height: 44px; padding: 8px 12px; }
+  body:has(.tabs) { padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px)); }
+  .deals tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .deals td { min-width: 0; overflow-wrap: anywhere; }
+  .seo-links a { display: inline-block; padding: 6px 0; }
+}

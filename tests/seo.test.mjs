@@ -1,0 +1,40 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const read = p => readFile(new URL('../'+p,import.meta.url),'utf8');
+const origin = 'https://albion-scanner.alexromanov432.workers.dev';
+const pages = [["market","prices"],["craft","craft"],["routes","route"],["black-market","deals"],["farming","craft"],["enchanting","craft"],["pvp","pvp"],["guides","help"]];
+test('sitemap lists canonical landing pages and robots permits indexing', async () => {
+  const sitemap = await read('site/sitemap.xml'), robots = await read('site/robots.txt');
+  assert.ok(robots.includes('Sitemap: '+origin+'/sitemap.xml'));
+  assert.ok(robots.includes('Disallow: /api/'));
+  const urls = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]);
+  assert.deepEqual(urls,[origin+'/',...pages.map(([slug])=>origin+'/'+slug+'/')]);
+  for (const [slug,tab] of pages) {
+    const html=await read('site/'+slug+'/index.html');
+    assert.ok(html.includes('href="'+origin+'/'+slug+'/"'));
+    assert.ok(html.includes('href="/#'+tab+'"'));
+    assert.match(html,/<h1>[^<]+<\/h1>/);
+    assert.match(html,/<meta name="description" content="[^"]+"/);
+  }
+});
+test('all landing pages linked from main HTML, scripts defer in original order', async () => {
+  const html=await read('site/index.html');
+  for(const [slug] of pages) assert.ok(html.includes('href="/'+slug+'/"'));
+  const scripts=[...html.matchAll(/<script defer src="([^"]+)"><\/script>/g)].map(m=>m[1]);
+  assert.deepEqual(scripts,['i18n.js','app.js','craft.js','my.js','pvp.js','journal.js','earn.js','route.js','analytics.js','market.js','ideas.js','account.js']);
+  assert.ok(html.includes('id="main-content"'));
+});
+test('mobile navigation retains every existing tab and safe-area space',async()=>{
+  const html=await read('site/index.html'),css=await read('site/style.css');
+  for(const tab of ['deals','prices','route','craft','analytics','my','pvp','help']) assert.ok(html.includes('data-tab="'+tab+'"'));
+  assert.ok(css.includes('safe-area-inset-bottom'));
+  assert.ok(css.includes('min-height: 44px'));
+});
+test('service worker avoids mandatory precache of large item database',async()=>{
+  const sw=await read('site/sw.js');
+  const shell=sw.match(/const SHELL = \[([\s\S]*?)\];/)[1];
+  assert.ok(!shell.includes('items.json'));
+  assert.ok(sw.includes('v20-seo-mobile'));
+  assert.ok(sw.includes('e.request.mode === "navigate" ? fresh'));
+});
