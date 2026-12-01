@@ -720,7 +720,7 @@
         <button class="btn primary" type="submit">Сравнить города</button>
       </form>
       <p class="muted">Частичные суммы помечены отдельно. Доступный объём заявок неизвестен.</p>
-      <p id="inventory-status" role="status"></p>
+      <details class="panel"><summary>Дневник добычи</summary><button type="button" class="btn ghost" id="gather-save" disabled>Сохранить оценку сессии</button><ol id="gather-history"></ol></details><p id="inventory-status" role="status"></p>
       <div class="table-wrap" id="inventory-summary" hidden>
         <table class="prices"><thead><tr><th>Город</th><th>Позиции с ценой</th><th>Старейшая цена</th><th class="num">Чистая выручка</th><th class="num">Прибыль в час</th></tr></thead>
           <tbody id="inventory-results"></tbody></table>

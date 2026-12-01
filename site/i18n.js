@@ -9,6 +9,7 @@ const LANG = (() => {
 const LOCALE = LANG === "en" ? "en-US" : "ru-RU";
 
 const I18N = {
+  "Дневник добычи": "Gathering journal", "Сохранить оценку сессии": "Save session valuation",
   "Инвентарь": "Inventory", "Оценка инвентаря и добычи": "Inventory and gathering valuation",
   "Сравни чистую выручку от продажи в заявки. Котировки берутся с выбранного сервера.": "Compare net proceeds from selling to buy orders on the selected server.",
   "Добавить предмет": "Add item", "Время добычи, мин": "Gathering time, min", "Расходы, серебро": "Expenses, silver",
