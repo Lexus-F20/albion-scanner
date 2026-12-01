@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Торговый сканер Albion</title>
+<title>Albion Scanner — цены, торговля и калькуляторы Albion Online</title>
+<link rel="canonical" href="https://albion-scanner.alexromanov432.workers.dev/">
 <meta name="description" content="Выгодные сделки, рейсы, крафт, зачарование, ферма и PvP-топы для Albion Online — бесплатно, прямо в браузере.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Торговый сканер Albion">
@@ -31,7 +32,7 @@
       <span class="brand-coin" aria-hidden="true">$</span>
       <span><span class="brand-long">Торговый сканер </span><b>Albion</b></span>
     </a>
-    <nav class="tabs" role="tablist">
+    <nav class="tabs" aria-label="Разделы сканера">
       <a href="#deals" class="tab" data-tab="deals">Сделки</a>
       <a href="#prices" class="tab" data-tab="prices">Цены</a>
       <a href="#route" class="tab" data-tab="route">Рейс</a>
@@ -57,7 +58,8 @@
   </div>
 </header>
 
-<main class="wrap">
+<a class="skip-link" href="#main-content">К содержимому</a>
+<main class="wrap" id="main-content" tabindex="-1">
   <!-- ===================== СДЕЛКИ ===================== -->
   <section id="tab-deals" class="page">
     <div class="page-head">
@@ -707,21 +709,29 @@
 </div>
 
 <footer class="wrap footer muted">
+  <nav aria-label="Инструменты и руководства"><ul class="seo-links"><li><a href="/market/">Цены и рынок Albion Online</a></li>
+<li><a href="/craft/">Калькулятор крафта Albion Online</a></li>
+<li><a href="/routes/">Торговые маршруты Albion Online</a></li>
+<li><a href="/black-market/">Чёрный рынок Albion Online</a></li>
+<li><a href="/farming/">Калькулятор фермы Albion Online</a></li>
+<li><a href="/enchanting/">Калькулятор зачарования Albion Online</a></li>
+<li><a href="/pvp/">PvP и статистика гильдий Albion Online</a></li>
+<li><a href="/guides/">Как заработать серебро в Albion Online</a></li></ul></nav>
   <a href="#" id="fbOpen">💬 Написать отзыв</a> <a href="#" id="donateLink" hidden target="_blank" rel="noopener">❤️ Поддержать проект</a><br>
   Фанатский проект. Не связан с Sandbox Interactive. Данные — Albion Online Data Project. Сайт ничего не делает в игре.
 </footer>
 
-<script src="i18n.js"></script>
-<script src="app.js"></script>
-<script src="craft.js"></script>
-<script src="my.js"></script>
-<script src="pvp.js"></script>
-<script src="journal.js"></script>
-<script src="earn.js"></script>
-<script src="route.js"></script>
-<script src="analytics.js"></script>
-<script src="market.js"></script>
-<script src="ideas.js"></script>
-<script src="account.js"></script>
+<script defer src="i18n.js"></script>
+<script defer src="app.js"></script>
+<script defer src="craft.js"></script>
+<script defer src="my.js"></script>
+<script defer src="pvp.js"></script>
+<script defer src="journal.js"></script>
+<script defer src="earn.js"></script>
+<script defer src="route.js"></script>
+<script defer src="analytics.js"></script>
+<script defer src="market.js"></script>
+<script defer src="ideas.js"></script>
+<script defer src="account.js"></script>
 </body>
 </html>

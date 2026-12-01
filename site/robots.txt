@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /gi/
+Sitemap: https://albion-scanner.alexromanov432.workers.dev/sitemap.xml

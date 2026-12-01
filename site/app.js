@@ -725,9 +725,14 @@ window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTi
 
 function route() {
   const tab = (location.hash || "#deals").slice(1).split("/")[0];
-  const valid = $("#tab-" + tab) ? tab : "deals";
+  if (tab === "main-content") { document.getElementById("main-content")?.focus(); return; }
+  const valid = document.getElementById("tab-" + tab) ? tab : "deals";
   $$(".page").forEach(p => p.hidden = p.id !== "tab-" + valid);
-  $$(".tab").forEach(a => a.classList.toggle("active", a.dataset.tab === valid));
+  $(".tab").forEach(a => {
+    const active = a.dataset.tab === valid;
+    a.classList.toggle("active", active);
+    if (active) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
   if (valid === "prices" && historyData.length) requestAnimationFrame(drawChart);
   document.dispatchEvent(new CustomEvent("tabshown", { detail: valid }));
 }

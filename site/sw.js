@@ -1,8 +1,8 @@
 /* Сервис-воркер: приложение открывается мгновенно и без интернета (цены, конечно, нужны свежие из сети). */
-const VERSION = "v19-security";
+const VERSION = "v20-seo-mobile";
 const SHELL = [
   "./", "index.html", "style.css", "i18n.js", "app.js", "craft.js", "my.js", "pvp.js", "route.js", "analytics.js", "market.js", "ideas.js", "account.js", "journal.js", "earn.js",
-  "items.json", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png",
+  "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png",
 ];
 
 self.addEventListener("install", e => {
@@ -42,5 +42,6 @@ self.addEventListener("fetch", e => {
     }
   });
   e.waitUntil(fresh.then(() => {}, () => {}));
-  e.respondWith(cachedPromise.then(cached => cached || fresh));
+  // Navigation must prefer current HTML; immutable/offline assets may use cached copies.
+  e.respondWith(e.request.mode === "navigate" ? fresh : cachedPromise.then(cached => cached || fresh));
 });
