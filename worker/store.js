@@ -9,7 +9,7 @@ import { DurableObject } from "cloudflare:workers";
 
 const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store",
   "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, X-Officer-Key, X-Admin-Key" };
+  "Access-Control-Allow-Headers": "Content-Type, X-Officer-Key, X-Admin-Key, X-Sync-Code" };
 const MAX_BODY = 1024 * 1024;   // 1 МБ на запись — журнал и настройки помещаются с запасом
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
@@ -58,12 +58,22 @@ export class Store extends DurableObject {
   async fetch(request) {
     const url = new URL(request.url);
     const op = url.searchParams.get("op");
+    if (op === "rate") {
+      const { limit, windowMs } = await request.json();
+      const now = Date.now();
+      const prior = await this.ctx.storage.get("rate");
+      const bucket = prior && now < prior.until ? prior : { count: 0, until: now + windowMs };
+      if (bucket.count >= limit) return json({ allowed: false, retry: Math.max(1, Math.ceil((bucket.until - now) / 1000)) });
+      bucket.count++;
+      await this.ctx.storage.put("rate", bucket);
+      return json({ allowed: true });
+    }
     if (op === "get") return json((await this.ctx.storage.get("doc")) || null);
     if (op === "put") {
       const body = await request.json();
       const cur = await this.ctx.storage.get("doc");
       // защита от перезаписи чужих изменений: клиент присылает версию, от которой он правил
-      if (cur && body.baseVersion != null && body.baseVersion !== cur.version) return err("Данные уже изменились — обнови страницу", 409);
+      if (body.baseVersion != null && body.baseVersion !== (cur?.version || 0)) return err("Данные уже изменились — обнови страницу", 409);
       const doc = { ...body.doc, version: (cur ? cur.version : 0) + 1, updated: Date.now() };
       if (cur && cur.keyHash) doc.keyHash = cur.keyHash;
       await this.ctx.storage.put("doc", doc);
@@ -91,21 +101,50 @@ export class Store extends DurableObject {
 const stub = (env, name) => env.STORE.get(env.STORE.idFromName(name));
 const call = (env, name, op, body) => stub(env, name).fetch(`https://store/?op=${op}`, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) });
 
+// Per-IP limits use the Cloudflare-provided address, never X-Forwarded-For.
+export async function rateLimit(request, env, scope, limit, windowMs = 60000) {
+  const ip = request.headers.get("CF-Connecting-IP");
+  if (!ip || !env.STORE) return null;
+  try {
+    const key = await sha256(scope + ":" + ip);
+    const response = await call(env, "rate:" + key, "rate", { limit, windowMs });
+    if (!response.ok) throw new Error("rate storage");
+    const result = await response.json();
+    if (result.allowed === true) return null;
+    if (result.allowed !== false) throw new Error("rate response");
+    return new Response(JSON.stringify({ error: "Слишком много запросов" }), {
+      status: 429, headers: { ...JSON_HEADERS, "Retry-After": String(result.retry), "Access-Control-Expose-Headers": "Retry-After" },
+    });
+  } catch {
+    return err("Хранилище временно недоступно", 503);
+  }
+}
+
 export async function handleApi(request, env, url) {
   if (request.method === "OPTIONS") return new Response(null, { headers: JSON_HEADERS });
   if (!env.STORE) return err("Хранилище не настроено", 503);
   const parts = url.pathname.split("/").filter(Boolean);   // ["api", "sync", "<код>"]
   try {
-    /* ---- синхронизация по коду */
-    if (parts[1] === "sync" && parts[2]) {
-      const code = parts[2].toUpperCase().replace(/[^A-Z0-9]/g, "");
-      if (code.length < 16) return err("Слишком короткий код", 400);
+    const scope = parts[1];
+    if (["sync", "guild", "feedback"].includes(scope)) {
+      const write = request.method !== "GET";
+      const limit = scope === "feedback" && write ? 5 : scope === "guild" && request.method === "POST" ? 5 : write ? 60 : 120;
+      const limited = await rateLimit(request, env, scope + ":" + request.method, limit);
+      if (limited) return limited;
+    }
+    /* ---- синхронизация по коду; старые Android-клиенты используют путь */
+    if (parts[1] === "sync" && parts.length <= 3) {
+      const modern = !parts[2];
+      const rawCode = modern ? request.headers.get("X-Sync-Code") || "" : parts[2];
+      const code = rawCode.toUpperCase().replace(/[^A-Z0-9]/g, "");
+      if (code.length < 16 || code.length > 128) return err("Неверный код синхронизации", 400);
       const name = "sync:" + await sha256(code);   // сам код на сервере не хранится
       if (request.method === "GET") return call(env, name, "get");
       if (request.method === "PUT") {
         const body = await readBody(request);
         if (!isObject(body.data) || Object.values(body.data).some(v => typeof v !== "string")) return err("Неверный формат синхронизации", 400);
-        return call(env, name, "put", { doc: { data: body.data }, baseVersion: null });
+        if (modern && (!Number.isSafeInteger(body.baseVersion) || body.baseVersion < 0)) return err("Требуется версия синхронизации", 400);
+        return call(env, name, "put", { doc: { data: body.data }, baseVersion: modern ? body.baseVersion : null });
       }
     }
     /* ---- банк гильдии */

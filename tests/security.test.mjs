@@ -108,3 +108,20 @@ test('feedback requires admin authorization for reads', async () => {
   assert.equal(r.headers.get('Cache-Control'),'no-store');
   assert.equal((await r.json())[0].text,'hello');
 });
+
+test('header-based sync shares legacy records and rejects stale versions', async () => {
+  const env = memoryEnv(), code = 'ABCDEFGHIJKLMNOPQRST', headers = {'X-Sync-Code':code};
+  assert.equal((await api(env,'sync','PUT',{data:{journal:'[]'}},headers)).status,400);
+  assert.equal((await api(env,'sync','PUT',{data:{journal:'[]'},baseVersion:0},headers)).status,200);
+  assert.equal((await api(env,'sync','PUT',{data:{journal:'[1]'},baseVersion:0},headers)).status,409);
+  assert.deepEqual((await (await api(env,'sync/'+code)).json()).data,{journal:'[]'});
+  assert.equal((await api(env,'sync','PUT',{data:{journal:'[1]'},baseVersion:1},headers)).status,200);
+  assert.equal((await api(env,'sync')).status,400);
+});
+test('feedback rate limit blocks repeated writes per Cloudflare address', async () => {
+  const env=memoryEnv(), headers={'CF-Connecting-IP':'192.0.2.1'};
+  for(let i=0;i<5;i++) assert.equal((await api(env,'feedback','POST',{text:'hello'},headers)).status,200);
+  const blocked=await api(env,'feedback','POST',{text:'hello'},headers);
+  assert.equal(blocked.status,429); assert.ok(Number(blocked.headers.get('Retry-After'))>0);
+  assert.equal((await api(env,'feedback','POST',{text:'hello'},{'CF-Connecting-IP':'192.0.2.2'})).status,200);
+});

@@ -64,7 +64,13 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/gi/")) return gameinfo(request, url, ctx);
-    if (url.pathname.startsWith("/api/")) return handleApi(request, env, url);
+    if (url.pathname.startsWith("/api/")) {
+      const response = await handleApi(request, env, url);
+      const safe = new Response(response.body, response);
+      safe.headers.set("X-Content-Type-Options", "nosniff");
+      safe.headers.set("Referrer-Policy", "no-referrer");
+      return safe;
+    }
     return decorate(await env.ASSETS.fetch(request), url, env);
   },
 };
