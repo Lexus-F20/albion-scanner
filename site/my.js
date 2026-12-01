@@ -12,6 +12,7 @@ const isFav = (id, q) => favorites.some(f => f.id === id && f.q === q);
 /* ---------------------------------------------------------------- избранное */
 
 function updateFavBtn() {
+  document.dispatchEvent(new Event("dashboardchange"));
   const b = $("#favBtn");
   if (!currentItem) return;
   const q = +$("#priceQuality").value || 1, on = isFav(currentItem, q);
@@ -45,6 +46,7 @@ function bestOf(rows, maxAge = 24) {
 }
 
 function renderFavs() {
+  document.dispatchEvent(new Event("dashboardchange"));
   const t = $("#favTable");
   if (!favorites.length) { t.innerHTML = `<tbody><tr><td class="muted">Пока пусто. Открой предмет на вкладке «Цены» и нажми «☆ В избранное».</td></tr></tbody>`; return; }
   t.innerHTML = `<thead><tr><th>Предмет</th><th class="num">Дешевле всего</th><th class="num">Дороже всего скупают</th><th></th></tr></thead><tbody>` +
@@ -89,6 +91,7 @@ function checkWatches(notify = true) {
 }
 
 function renderWatches() {
+  document.dispatchEvent(new Event("dashboardchange"));
   const t = $("#watchTable");
   if (!watches.length) { t.innerHTML = `<tbody><tr><td class="muted">Добавь предмет и цену — сайт сообщит, когда условие выполнится.</td></tr></tbody>`; return; }
   t.innerHTML = `<thead><tr><th>Предмет</th><th>Условие</th><th class="num">Сейчас</th><th></th></tr></thead><tbody>` +
@@ -113,11 +116,22 @@ async function refreshMy(notify = true) {
 
 /* ---------------------------------------------------------------- золото */
 
+let goldRequest = 0;
 async function loadGold() {
+  const request = ++goldRequest;
+  goldData = [];
+  $("#goldBadge").hidden = true;
+  $("#goldNow").textContent = "";
+  drawGold();
+  document.dispatchEvent(new Event("dashboardchange"));
   try {
     const data = await getJSON(`${API[settings.server]}/api/v2/stats/gold.json?count=336`, 2);
-    goldData = data.map(g => ({ t: parseDate(g.timestamp).getTime(), v: g.price })).sort((a, b) => a.t - b.t);
-  } catch { goldData = []; }
+    if (request !== goldRequest) return;
+    goldData = data.map(g => ({ t: parseDate(g.timestamp)?.getTime(), v: g.price }))
+      .filter(g => Number.isFinite(g.t) && Number.isFinite(g.v) && g.v > 0).sort((a, b) => a.t - b.t);
+  } catch {
+    if (request !== goldRequest) return;
+  }
   const badge = $("#goldBadge");
   if (goldData.length) {
     const last = goldData[goldData.length - 1], dayAgo = goldData.find(g => g.t >= last.t - 864e5) || goldData[0];
@@ -127,6 +141,7 @@ async function loadGold() {
     $("#goldNow").textContent = `Сейчас: ${fmt(last.v)} серебра за 1 золото · за сутки ${ch >= 0 ? "+" : ""}${ch.toFixed(1).replace(".", ",")}%`;
   } else badge.hidden = true;
   drawGold();
+  document.dispatchEvent(new Event("dashboardchange"));
 }
 
 function drawGold() {
