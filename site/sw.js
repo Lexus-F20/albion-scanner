@@ -1,5 +1,5 @@
 /* Сервис-воркер: приложение открывается мгновенно и без интернета (цены, конечно, нужны свежие из сети). */
-const VERSION = "v18";
+const VERSION = "v19-security";
 const SHELL = [
   "./", "index.html", "style.css", "i18n.js", "app.js", "craft.js", "my.js", "pvp.js", "route.js", "analytics.js", "market.js", "ideas.js", "account.js", "journal.js", "earn.js",
   "items.json", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png",
@@ -20,13 +20,27 @@ self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
   // прокси к API игры (/gi/...) и любые запросы с параметрами — только из сети, иначе вернётся чужой ответ
-  if (url.pathname.startsWith("/gi/") || (url.search && e.request.mode !== "navigate")) return;
-  e.respondWith(caches.open(VERSION).then(async cache => {
-    const cached = await cache.match(e.request, { ignoreSearch: e.request.mode === "navigate" });
-    const fresh = fetch(e.request).then(res => {
-      if (res.ok) cache.put(e.request, res.clone());
+  if (/^\/(?:gi|api)(?:\/|$)/.test(url.pathname) || (url.search && e.request.mode !== "navigate")) return;
+  const cachePromise = caches.open(VERSION).catch(() => null);
+  const cachedPromise = cachePromise.then(cache => cache ? cache.match(e.request, { ignoreSearch: e.request.mode === "navigate" }).catch(() => null) : null);
+  const fresh = cachedPromise.then(async cached => {
+    try {
+      const res = await fetch(e.request);
+      const cache = await cachePromise;
+      if (cache && res.ok) {
+        const control = res.headers.get("Cache-Control") || "";
+        if (/(?:^|,)\s*(?:no-store|private)(?:\s*[=,]|\s*$)/i.test(control)) {
+          await cache.delete(e.request, { ignoreSearch: e.request.mode === "navigate" }).catch(() => {});
+        } else {
+          await cache.put(e.request, res.clone()).catch(() => {});
+        }
+      }
       return res;
-    }).catch(() => cached || (e.request.mode === "navigate" ? cache.match("index.html") : Response.error()));
-    return cached || fresh;
-  }));
+    } catch {
+      const cache = await cachePromise;
+      return cached || (cache && e.request.mode === "navigate" && await cache.match("index.html")) || Response.error();
+    }
+  });
+  e.waitUntil(fresh.then(() => {}, () => {}));
+  e.respondWith(cachedPromise.then(cached => cached || fresh));
 });

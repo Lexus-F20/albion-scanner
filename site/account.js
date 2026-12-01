@@ -7,7 +7,7 @@ const API_BASE = (window.Capacitor || !/^https?:$/.test(location.protocol)) ? SI
 const DONATE_URL = "";   // ссылка на донат (Boosty и т.п.) — пусто, кнопка скрыта
 
 async function api(path, opts = {}) {
-  const r = await fetch(API_BASE + "/api/" + path, { ...opts, headers: { "Content-Type": "application/json", ...(opts.headers || {}) } });
+  const r = await fetch(API_BASE + "/api/" + path, { ...opts, cache: "no-store", headers: { "Content-Type": "application/json", ...(opts.headers || {}) } });
   let data = null;
   try { data = await r.json(); } catch { /* нет тела */ }
   if (!r.ok) throw Object.assign(new Error((data && data.error) || `Ошибка ${r.status}`), { status: r.status });
@@ -54,7 +54,10 @@ async function syncPull(first = false) {
     if (!remote) { if (first) await syncPush(); return; }
     if (remote.updated > local) {
       syncApplying = true;
-      for (const [k, v] of Object.entries(remote.data || {})) { try { localStorage.setItem(k, v); } catch { /* нет места */ } }
+      for (const [k, v] of Object.entries(remote.data || {})) {
+        if (!SYNC_KEYS.includes(k) || typeof v !== "string") continue;
+        try { JSON.parse(v); localStorage.setItem(k, v); } catch { /* неверные данные или нет места */ }
+      }
       syncApplying = false;
       store.set("syncUpdated", remote.updated);
       // перезагружаем один раз, чтобы все вкладки подхватили данные

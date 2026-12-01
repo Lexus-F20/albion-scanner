@@ -24,10 +24,33 @@ function randomToken(len = 24) {
   const bytes = crypto.getRandomValues(new Uint8Array(len));
   return [...bytes].map(b => abc[b % abc.length]).join("");
 }
+const bad = (message, status = 400) => Object.assign(new Error(message), { status });
+const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
 async function readBody(request) {
-  const text = await request.text();
-  if (text.length > MAX_BODY) throw Object.assign(new Error("Слишком большие данные"), { status: 413 });
-  try { return JSON.parse(text); } catch { throw Object.assign(new Error("Неверный формат"), { status: 400 }); }
+  if (Number(request.headers.get("Content-Length")) > MAX_BODY) throw bad("Слишком большие данные", 413);
+  const reader = request.body?.getReader();
+  if (!reader) throw bad("Неверный формат");
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let size = 0, text = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_BODY) {
+        await reader.cancel().catch(() => {});
+        throw bad("Слишком большие данные", 413);
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+    const data = JSON.parse(text);
+    if (!isObject(data)) throw bad("Неверный формат");
+    return data;
+  } catch (e) {
+    if (e.status === 413) throw e;
+    throw bad("Неверный формат");
+  } finally { reader.releaseLock(); }
 }
 
 /* Один объект хранилища на одну запись (код синхронизации, банк гильдии, отзывы) */
@@ -79,7 +102,11 @@ export async function handleApi(request, env, url) {
       if (code.length < 16) return err("Слишком короткий код", 400);
       const name = "sync:" + await sha256(code);   // сам код на сервере не хранится
       if (request.method === "GET") return call(env, name, "get");
-      if (request.method === "PUT") return call(env, name, "put", { doc: { data: (await readBody(request)).data }, baseVersion: null });
+      if (request.method === "PUT") {
+        const body = await readBody(request);
+        if (!isObject(body.data) || Object.values(body.data).some(v => typeof v !== "string")) return err("Неверный формат синхронизации", 400);
+        return call(env, name, "put", { doc: { data: body.data }, baseVersion: null });
+      }
     }
     /* ---- банк гильдии */
     if (parts[1] === "guild") {
@@ -106,6 +133,9 @@ export async function handleApi(request, env, url) {
           const key = request.headers.get("X-Officer-Key") || "";
           if ((await sha256(key)) !== cur.keyHash) return err("Нужен ключ офицера", 403);
           const body = await readBody(request);
+          if (!Number.isSafeInteger(body.baseVersion) || body.baseVersion < 1) return err("Требуется версия банка", 400);
+          if (!isObject(body.doc) || !Array.isArray(body.doc.regear) || !Array.isArray(body.doc.ledger) ||
+              !body.doc.regear.every(isObject) || !body.doc.ledger.every(isObject)) return err("Неверный формат банка", 400);
           const doc = { name: String(body.doc.name || cur.name).slice(0, 60),
                         regear: (body.doc.regear || []).slice(-2000), ledger: (body.doc.ledger || []).slice(-5000) };
           return call(env, name, "put", { doc, baseVersion: body.baseVersion });
@@ -127,6 +157,8 @@ export async function handleApi(request, env, url) {
     }
     return err("Не найдено", 404);
   } catch (e) {
-    return err(e.message || "Ошибка", e.status || 500);
+    if (e.status === 400 || e.status === 413) return err(e.message, e.status);
+    console.error("API storage failure", e?.name || "Error");
+    return err("Внутренняя ошибка сервера", 500);
   }
 }

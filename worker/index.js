@@ -19,13 +19,26 @@ async function gameinfo(request, url, ctx) {
   if (request.method !== "GET" || !m || !ALLOWED.test(m[2])) return new Response("Not found", { status: 404, headers: CORS });
   const target = `https://${HOSTS[m[1]]}/api/gameinfo/${m[2]}${url.search}`;
   const cache = caches.default;
-  let res = await cache.match(target);
+  let res;
+  try { res = await cache.match(target); } catch { /* Cache failure must not block API. */ }
   if (!res) {
-    const upstream = await fetch(target, { headers: { "User-Agent": "albion-site-proxy", "Accept": "application/json" } });
+    let upstream;
+    try {
+      upstream = await fetch(target, {
+        headers: { "User-Agent": "albion-site-proxy", "Accept": "application/json" },
+        signal: AbortSignal.timeout(15000),
+      });
+    } catch (error) {
+      const timeout = error?.name === "TimeoutError" || error?.name === "AbortError";
+      return new Response(JSON.stringify({ error: timeout ? "Upstream timeout" : "Upstream unavailable" }), {
+        status: timeout ? 504 : 502,
+        headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" },
+      });
+    }
     res = new Response(upstream.body, upstream);
     res.headers.delete("Set-Cookie");
-    res.headers.set("Cache-Control", "public, max-age=60");
-    if (upstream.ok) ctx.waitUntil(cache.put(target, res.clone()));
+    res.headers.set("Cache-Control", upstream.ok ? "public, max-age=60" : "no-store");
+    if (upstream.ok) ctx.waitUntil(Promise.resolve().then(() => cache.put(target, res.clone())).catch(() => {}));
   }
   res = new Response(res.body, res);
   for (const [k, v] of Object.entries(CORS)) res.headers.set(k, v);
