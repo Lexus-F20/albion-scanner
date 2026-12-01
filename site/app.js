@@ -100,8 +100,13 @@ function batches(ids, maxLen = 3000) {
 async function getJSON(url, tries = 4) {
   for (let i = 0; i < tries; i++) {
     try {
-      const r = await fetch(url);
-      if (r.status === 429) { await sleep(30000); continue; }
+      const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
+      if (r.status === 429 && i < tries - 1) {
+        const retryAfter = r.headers.get("Retry-After");
+        const delay = retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) * 1000 : 30000;
+        await sleep(Math.min(30000, Math.max(1000, delay)));
+        continue;
+      }
       if (!r.ok) throw new Error("HTTP " + r.status);
       return await r.json();
     } catch (e) {
@@ -426,14 +431,24 @@ function visibleDeals() {
 }
 
 let lastScanTime = null;
+function dealConfidence(deal) {
+  const age = Math.max(0, deal.age);
+  const freshness = Math.max(0, 60 - Math.round(age * 5));
+  const liquidity = deal.vol == null ? 0 : Math.min(40, Math.round(Math.max(0, deal.vol) * 4));
+  const warnings = Math.min(30, (deal.warn?.length || 0) * 10);
+  return { score: Math.max(0, freshness + liquidity - warnings), freshness, liquidity, warnings };
+}
+
 function renderDeals(scanTime) {
   if (scanTime) lastScanTime = scanTime;
   const list = visibleDeals();
+  document.dispatchEvent(new Event("dashboardchange"));
   const tb = $("#dealsTable tbody");
   $("#emptyState").hidden = deals.length > 0 && list.length > 0;
   if (deals.length && !list.length) $("#emptyState").innerHTML = "<p>По этому фильтру сделок нет.</p>";
   if (!deals.length && lastScanTime) $("#emptyState").innerHTML = "<p>Подходящих сделок не нашлось. Попробуй снизить мин. прибыль или увеличить «Не старше, часов».</p>";
   tb.innerHTML = list.slice(0, view.shown).map(d => {
+    const confidence = dealConfidence(d);
     const share = [d.item, d.quality, settings.server, d.from, d.to, d.mode, d.buy, d.sell, Math.round(d.profit)].map(encodeURIComponent).join("/");
     const mode = d.mode === "instant" ? "сразу в заказ" : "своим лотом";
     return `<tr data-item="${esc(d.item)}" data-q="${d.quality}">
@@ -445,7 +460,11 @@ function renderDeals(scanTime) {
       <td data-label="Прибыль" class="num"><span class="profit">+${fmt(d.profit)}</span>${altProfitLine(d.profitAlt)}${d.risky ? '<div class="risk">⚠️ опасный путь</div>' : ""}${d.warn && d.warn.length ? `<div class="risk" title="${esc(d.warn.join("\n"))}">❗ ${esc(d.warn[0].split(" — ")[0])}</div>` : ""}</td>
       <td data-label="Доходность" class="num">${Math.round(d.roi)}%</td>
       <td data-label="Продаж в день" class="num">${d.vol == null ? '<span class="muted">—</span>' : d.vol >= 10 ? Math.round(d.vol) : d.vol.toFixed(1).replace(".", ",")}</td>
-      <td data-label="Данные" class="num ${d.age > 2 ? "old" : ""}">${ago(d.age)}</td>
+      <td data-label="Данные" class="num ${d.age > 2 ? "old" : ""}">${ago(d.age)}
+        <details class="deal-confidence"><summary>${confidence.score}/100</summary>
+          <div class="sub">Свежесть: ${confidence.freshness}/60 · Спрос: ${confidence.liquidity}/40 · Штраф: −${confidence.warnings}</div>
+          <div class="sub">${d.vol == null ? "Объём продаж не проверен" : "Оценка по данным рынка"}</div>
+        </details></td>
     </tr>`;
   }).join("");
   $("#moreBtn").hidden = list.length <= view.shown;
@@ -753,7 +772,7 @@ window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTi
 /* ---------------------------------------------------------------- навигация, тема */
 
 function route() {
-  const tab = (location.hash || "#deals").slice(1).split("/")[0];
+  const tab = (location.hash || "#dashboard").slice(1).split("/")[0];
   if (tab === "main-content") { document.getElementById("main-content")?.focus(); return; }
   const valid = tab === "deal" ? "prices" : document.getElementById("tab-" + tab) ? tab : "deals";
   $$(".page").forEach(p => p.hidden = p.id !== "tab-" + valid);
@@ -809,7 +828,8 @@ function initDealsUI() {
       copyLink(sharedUrl("deal", share.dataset.shareDeal), share);
       return;
     }
-    const tr = e.target.closest("tr"); if (tr) openItem(tr.dataset.item, +tr.dataset.q);
+    if (e.target.closest(".deal-confidence")) return;
+    const tr = e.target.closest("tr[data-item]"); if (tr) openItem(tr.dataset.item, +tr.dataset.q);
   });
 }
 

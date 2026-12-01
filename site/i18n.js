@@ -9,6 +9,16 @@ const LANG = (() => {
 const LOCALE = LANG === "en" ? "en-US" : "ru-RU";
 
 const I18N = {
+  "Обзор": "Overview", "Торговый обзор": "Trading overview",
+  "Рынок, производство и личный капитал в одном месте.": "Market, crafting and personal finances in one place.",
+  "Настроить виджеты": "Customize widgets", "Показывать на главной": "Show on the home page",
+  "Лучшие сделки": "Top deals", "Прибыльный крафт": "Profitable crafting", "Рассчитать крафт": "Calculate crafting",
+  "Открыть график": "Open chart", "Торговый маршрут": "Trade route", "Открыть планировщик": "Open planner",
+  "Открыть избранное": "Open favorites", "Настроить цель": "Set a goal", "Целевые цены": "Price alerts",
+  "Открыть отслеживание": "Open price alerts", "Нет расчёта": "No calculation yet",
+  "Нет данных о золоте": "No gold data",
+  "Свежесть:": "Freshness:", "Спрос:": "Demand:", "Штраф:": "Penalty:",
+  "Объём продаж не проверен": "Sales volume unchecked", "Оценка по данным рынка": "Market data score",
   // ---- шапка, вкладки, общее
   "Торговый сканер Albion": "Albion Trade Scanner", "Торговый сканер": "Trade Scanner",
   "Сделки": "Deals", "Цены": "Prices", "Рейс": "Trip", "Крафт": "Craft", "Аналитика": "Analytics", "Мой рынок": "My market",

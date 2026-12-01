@@ -28,11 +28,12 @@
 <body>
 <header class="topbar">
   <div class="wrap topbar-inner">
-    <a class="brand" href="#deals">
+    <a class="brand" href="#dashboard">
       <span class="brand-coin" aria-hidden="true">$</span>
       <span><span class="brand-long">Торговый сканер </span><b>Albion</b></span>
     </a>
     <nav class="tabs" aria-label="Разделы сканера">
+      <a href="#dashboard" class="tab" data-tab="dashboard">Обзор</a>
       <a href="#deals" class="tab" data-tab="deals">Сделки</a>
       <a href="#prices" class="tab" data-tab="prices">Цены</a>
       <a href="#route" class="tab" data-tab="route">Рейс</a>
@@ -60,8 +61,50 @@
 
 <a class="skip-link" href="#main-content">К содержимому</a>
 <main class="wrap" id="main-content" tabindex="-1">
+  <section id="tab-dashboard" class="page">
+    <div class="dashboard-head panel">
+      <div>
+        <h1>Торговый обзор</h1>
+        <p>Рынок, производство и личный капитал в одном месте.</p>
+      </div>
+      <details class="dashboard-settings">
+        <summary>Настроить виджеты</summary>
+        <fieldset><legend>Показывать на главной</legend><div id="dashboard-controls"></div></fieldset>
+      </details>
+    </div>
+    <div class="dashboard-grid">
+      <article class="panel dashboard-card" data-widget="deals">
+        <h2>Лучшие сделки</h2><p id="dashboard-deals" class="dashboard-value">—</p>
+        <a href="#deals">Сканировать рынок</a>
+      </article>
+      <article class="panel dashboard-card" data-widget="craft">
+        <h2>Прибыльный крафт</h2><p id="dashboard-craft" class="dashboard-value">—</p>
+        <a href="#craft">Рассчитать крафт</a>
+      </article>
+      <article class="panel dashboard-card" data-widget="gold">
+        <h2>Курс золота</h2><p id="dashboard-gold" class="dashboard-value">—</p>
+        <a href="#my">Открыть график</a>
+      </article>
+      <article class="panel dashboard-card" data-widget="route">
+        <h2>Торговый маршрут</h2><p id="dashboard-route" class="dashboard-value">—</p>
+        <a href="#route">Открыть планировщик</a>
+      </article>
+      <article class="panel dashboard-card" data-widget="favorites">
+        <h2>Избранное</h2><p id="dashboard-favorites" class="dashboard-value">—</p>
+        <a href="#my">Открыть избранное</a>
+      </article>
+      <article class="panel dashboard-card" data-widget="goal">
+        <h2>Финансовая цель</h2><p id="dashboard-goal" class="dashboard-value">—</p>
+        <a href="#my">Настроить цель</a>
+      </article>
+      <article class="panel dashboard-card" data-widget="watches">
+        <h2>Целевые цены</h2><p id="dashboard-watches" class="dashboard-value">—</p>
+        <a href="#my">Открыть отслеживание</a>
+      </article>
+    </div>
+  </section>
   <!-- ===================== СДЕЛКИ ===================== -->
-  <section id="tab-deals" class="page">
+  <section id="tab-deals" class="page" hidden>
     <div class="page-head">
       <div>
         <h1>Выгодные сделки</h1>
@@ -737,5 +780,6 @@
 <script defer src="market.js"></script>
 <script defer src="ideas.js"></script>
 <script defer src="account.js"></script>
+<script defer src="dashboard.js"></script>
 </body>
 </html>

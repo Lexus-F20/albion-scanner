@@ -138,7 +138,8 @@ function dataKey() {
 }
 
 async function ensureRouteData(force = false) {
-  if (!force && routeData && routeData.key === dataKey() && Date.now() - routeData.at < 10 * 60000) return routeData;
+  const key = dataKey();
+  if (!force && routeData && routeData.key === key && Date.now() - routeData.at < 10 * 60000) return routeData;
   const prog = $("#routeProgress");
   prog.hidden = false;
   const setProg = (t, d, n) => { $(".progress-bar", prog).style.width = (d / n * 100) + "%"; $(".progress-text", prog).textContent = `${t} ${d} из ${n}`; };
@@ -147,11 +148,13 @@ async function ensureRouteData(force = false) {
     const ids = selectItems({ ...settings, categories: rs.categories, tiers: rs.tiers, enchants: rs.enchants });
     if (!ids.length) throw new Error("не выбрано ни одного предмета — проверь категории, тиры и зачарования");
     const prices = await fetchPrices(ids, settings.qualities, (d, n) => setProg("Загружаю цены всех городов…", d, n), CITIES);
+    if (key !== dataKey()) throw new Error("Настройки изменились. Запусти расчёт снова.");
     let deals = routeFindDeals(prices, rs.buyMode);
     $(".progress-bar", prog).style.width = "0%";
     await enrichDeals(deals, (d, n) => setProg("Проверяю спрос…", d, n), 2000);
     deals = deals.filter(d => d.vol != null && d.vol >= rs.minVol && !(d.warn || []).some(w => w.startsWith("Цена продажи")));
-    routeData = { prices, deals, at: Date.now(), key: dataKey() };
+    if (key !== dataKey()) throw new Error("Настройки изменились. Запусти расчёт снова.");
+    routeData = { prices, deals, at: Date.now(), key };
     return routeData;
   } finally {
     prog.hidden = true;

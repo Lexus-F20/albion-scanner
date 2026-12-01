@@ -381,3 +381,33 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
   .deals td { min-width: 0; overflow-wrap: anywhere; }
   .seo-links a { display: inline-block; padding: 6px 0; }
 }
+
+.dashboard-head {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding: clamp(20px, 5vw, 48px);
+  border-top: 3px solid var(--accent);
+  background: linear-gradient(125deg, var(--accent-soft), var(--surface) 72%);
+}
+.dashboard-head h1 { font-size: clamp(28px, 5vw, 48px); }
+.dashboard-head p { margin: 8px 0 0; color: var(--text-2); }
+.dashboard-settings summary { cursor: pointer; min-height: 44px; align-content: center; }
+.dashboard-settings fieldset { border: 1px solid var(--border); border-radius: 8px; }
+.dashboard-settings label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.dashboard-settings input { accent-color: var(--accent); }
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 12px;
+}
+.dashboard-card { display: flex; flex-direction: column; min-width: 0; }
+.dashboard-card h2 { font-size: 15px; color: var(--text-2); }
+.dashboard-value { font-size: 19px; font-weight: 650; overflow-wrap: anywhere; }
+.dashboard-card a { margin-top: auto; min-height: 44px; align-content: center; }
+
+.deal-confidence summary { cursor: pointer; color: var(--text); }
+.deal-confidence .sub { white-space: normal; }

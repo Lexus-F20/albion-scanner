@@ -32,6 +32,7 @@ const CRAFT_DEFAULTS = {
 };
 let cs = { ...CRAFT_DEFAULTS, ...store.get("craftSettings", {}) };
 let craftStats = new Map(), craftChecked = new Set();
+let craftMarket = null;
 let craftRows = [], craftPrices = null, craftLastProducts = [], craftView = { sort: "profit", search: "", shown: 100 };
 
 const saveCs = () => { store.set("craftSettings", cs); updateRrrNote(); document.dispatchEvent(new Event("craftsettings")); };
@@ -164,6 +165,7 @@ function toPriceMap(list) {
 }
 
 async function craftScan() {
+  const server = settings.server;
   const btn = $("#craftScanBtn"), prog = $("#craftProgress");
   if (!cs.groups.length || !cs.tiers.length || !cs.enchants.length) { alert("Выбери, что крафтим, тир и зачарование."); return; }
   btn.disabled = true; btn.textContent = "Считаю…"; prog.hidden = false;
@@ -175,6 +177,8 @@ async function craftScan() {
     if (cs.chain) resources = [...chainInputs(resources)];
     const all = [...new Set([...products, ...resources])];
     const prices = await fetchPrices(all, [1], (d, t) => setProg("Загружаю цены…", d, t));
+    if (server !== settings.server) return;
+    craftMarket = { server, at: Date.now() };
     craftPrices = toPriceMap(prices);
     craftLastProducts = products;
     craftRows = computeCraftRows(products);
