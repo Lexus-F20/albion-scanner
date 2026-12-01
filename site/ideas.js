@@ -226,8 +226,15 @@ async function copyLink(url, btn) {
   setTimeout(() => { btn.textContent = btn.dataset.label; }, 2500);
 }
 
+function sharedUrl(kind, details) {
+  const base = window.Capacitor ? "https://albion-scanner.alexromanov432.workers.dev/" : location.origin + location.pathname;
+  return `${base}#${kind}/${details}`;
+}
+
 function handleSharedHash() {
-  const parts = location.hash.slice(1).split("/").map(decodeURIComponent);
+  let parts;
+  try { parts = location.hash.slice(1).split("/").map(decodeURIComponent); }
+  catch { return; }
   if (parts[0] === "route" && parts.length >= 3 && CITY_RU[parts[1]] && CITY_RU[parts[2]]) {
     rs.from = parts[1]; rs.to = parts[2];
     if (+parts[3]) rs.budget = +parts[3];
@@ -237,9 +244,21 @@ function handleSharedHash() {
     history.replaceState(null, "", "#route");
     $("#routeBtn").click();
   }
-  if (parts[0] === "prices" && parts[1] && ITEMS[parts[1]]) {
-    history.replaceState(null, "", "#prices");
-    openItem(parts[1], +parts[2] || 1);
+  if (parts[0] !== "prices" && parts[0] !== "deal") return;
+  const [kind, id, quality, server, from, to, mode, buy, sell, profit] = parts;
+  if (!Object.hasOwn(ITEMS, id)) return;
+  const q = /^[1-5]$/.test(quality) ? Number(quality) : 1;
+  if (Object.hasOwn(API, server) && server !== settings.server) {
+    const select = $("#server");
+    select.value = server;
+    select.dispatchEvent(new CustomEvent("change", { detail: { sharedItem: true } }));
+  }
+  openItem(id, q, false);
+  if (kind === "deal" && Object.hasOwn(CITY_RU, from) && Object.hasOwn(CITY_RU, to) &&
+      ["instant", "order"].includes(mode) && [buy, sell, profit].every(value => /^-?\d+$/.test(value) && Number.isSafeInteger(Number(value)))) {
+    const deal = $("#sharedDeal");
+    deal.textContent = `${CITY_RU[from]} → ${CITY_RU[to]} · ${mode === "instant" ? "продажа в заказ" : "продажа своим лотом"} · покупка ${fmt(Number(buy))} · продажа ${fmt(Number(sell))} · расчётная прибыль ${fmt(Number(profit))}. Цены из ссылки на момент сканирования.`;
+    deal.hidden = false;
   }
 }
 
@@ -279,7 +298,7 @@ function initIdeas() {
   $("#routeShare").dataset.label = $("#routeShare").textContent;
   $("#routeShare").addEventListener("click", e => copyLink(`${location.origin}${location.pathname}#route/${encodeURIComponent(rs.from)}/${encodeURIComponent(rs.to)}/${rs.budget}/${rs.capacity}`, e.currentTarget));
   $("#itemShare").dataset.label = $("#itemShare").textContent;
-  $("#itemShare").addEventListener("click", e => copyLink(`${location.origin}${location.pathname}#prices/${encodeURIComponent(currentItem)}/${+$("#priceQuality").value || 1}`, e.currentTarget));
+  $("#itemShare").addEventListener("click", e => copyLink(sharedUrl("prices", `${encodeURIComponent(currentItem)}/${+$("#priceQuality").value || 1}/${settings.server}`), e.currentTarget));
   handleSharedHash();
   window.addEventListener("hashchange", handleSharedHash);   // ссылку вставили в уже открытую вкладку
 }

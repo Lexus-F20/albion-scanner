@@ -9,7 +9,22 @@ test('sitemap lists canonical landing pages and robots permits indexing', async 
   assert.ok(robots.includes('Sitemap: '+origin+'/sitemap.xml'));
   assert.ok(robots.includes('Disallow: /api/'));
   const urls = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]);
-  assert.deepEqual(urls,[origin+'/',...pages.map(([slug])=>origin+'/'+slug+'/')]);
+  assert.deepEqual(urls.slice(0, 1 + pages.length), [origin+'/',...pages.map(([slug])=>origin+'/'+slug+'/')]);
+  const guides = urls.slice(1 + pages.length);
+  assert.equal(new Set(guides).size, 10);
+  const items = JSON.parse(await read('site/items.json'));
+  const market = await read('site/market/index.html');
+  for (const url of guides) {
+    const path = new URL(url).pathname;
+    const id = path.split('/')[2].toUpperCase();
+    assert.ok(Object.hasOwn(items, id));
+    assert.ok(market.includes(`href="${path}"`));
+    const guide = await read('site' + path + 'index.html');
+    assert.ok(guide.includes(`rel="canonical" href="${url}"`));
+    for (const server of ['europe', 'west', 'east']) {
+      assert.ok(guide.includes(`href="/#prices/${id}/1/${server}"`));
+    }
+  }
   for (const [slug,tab] of pages) {
     const html=await read('site/'+slug+'/index.html');
     assert.ok(html.includes('href="'+origin+'/'+slug+'/"'));
@@ -35,6 +50,6 @@ test('service worker avoids mandatory precache of large item database',async()=>
   const sw=await read('site/sw.js');
   const shell=sw.match(/const SHELL = \[([\s\S]*?)\];/)[1];
   assert.ok(!shell.includes('items.json'));
-  assert.ok(sw.includes('v20-seo-mobile'));
+  assert.match(sw, /const VERSION = "v\d+-[^"]+";/);
   assert.ok(sw.includes('e.request.mode === "navigate" ? fresh'));
 });

@@ -165,7 +165,7 @@ tr:last-child td { border-bottom: 0; }
 .combo-list li img { width: 32px; height: 32px; }
 .combo-list li[aria-selected="true"], .combo-list li:hover { background: var(--surface-2); }
 #priceQuality { min-height: 46px; }
-.item-card { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.item-card { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 14px; }
 .prices td.best { color: var(--good); font-weight: 700; }
 .chart-panel { margin-top: 18px; position: relative; }
 .chart-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
