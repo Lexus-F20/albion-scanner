@@ -38,6 +38,24 @@ document.addEventListener("itemsready", () => {
   const summary = $("#inventory-summary");
   const form = $("#inventory-value-form");
   const submit = form.querySelector("button");
+  let session = null;
+  const saveButton = $("#gather-save");
+  function showHistory() {
+    const history = store.get("gatherHistory", []);
+    $("#gather-history").replaceChildren(...history.slice().reverse().map(entry => {
+      const row = document.createElement("li");
+      row.textContent = [new Date(entry.at).toLocaleString(LOCALE), entry.server, CITY_RU[entry.city], fmt(entry.net) + " − " + fmt(entry.cost) + " = " + fmt(entry.net - entry.cost), entry.minutes + " min", entry.lines.map(line => nameOf(line.id) + " × " + line.quantity).join(", ")].join(" · ");
+      return row;
+    }));
+  }
+  saveButton.addEventListener("click", () => {
+    if (!session) return;
+    store.set("gatherHistory", [...store.get("gatherHistory", []), session]);
+    session = null;
+    saveButton.disabled = true;
+    showHistory();
+  });
+  showHistory();
   let generation = 0;
   quality.innerHTML = Object.entries(QUALITY_RU).map(([q, name]) =>
     `<option value="${q}">${name}</option>`).join("");
@@ -47,6 +65,8 @@ document.addEventListener("itemsready", () => {
   });
   const invalidate = () => {
     generation++;
+    session = null;
+    saveButton.disabled = true;
     summary.hidden = true;
     status.textContent = "";
     submit.disabled = false;
@@ -95,7 +115,8 @@ document.addEventListener("itemsready", () => {
   form.addEventListener("submit", async event => {
     event.preventDefault();
     if (!lines.length) { status.textContent = "Добавь хотя бы один предмет."; return; }
-    const request = ++generation;
+    invalidate();
+    const request = generation;
     const snapshot = lines.map(line => ({ ...line }));
     const ids = [...new Set(snapshot.map(line => line.id))];
     const qualities = [...new Set(snapshot.map(line => line.quality))];
@@ -110,6 +131,10 @@ document.addEventListener("itemsready", () => {
       if (request !== generation) return;
       const cities = valueInventory(snapshot, quotes, Date.now(), maxAge, settings.premium);
       const complete = cities.find(city => city.count === snapshot.length);
+      if (complete) {
+        session = { at: Date.now(), server: settings.server, city: complete.city, net: complete.net, minutes, cost, lines: snapshot };
+        saveButton.disabled = false;
+      }
       status.textContent = complete ? `Лучшая полная оценка: ${CITY_RU[complete.city]}` : "Нет города с ценами для всех позиций.";
       $("#inventory-results").innerHTML = cities.map(city => `<tr>
         <td>${CITY_RU[city.city]}</td><td>${city.count}/${snapshot.length}</td>
