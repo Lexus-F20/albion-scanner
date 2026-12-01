@@ -20,7 +20,7 @@ function newCode(groups = 5) {
 
 /* ================================================================ ☁️ Синхронизация */
 const SYNC_KEYS = ["journal", "favorites", "watches", "settings", "craftSettings", "routeSettings", "earnSettings", "marketSettings",
-  "analyticsSettings", "myGuild", "pvpWatch", "buildState", "premCfg", "goalCfg", "regearSlots", "hiddenCities", "pvpProxy", "theme", "myBanks"];
+  "analyticsSettings", "myGuild", "pvpWatch", "buildState", "premCfg", "goalCfg", "regearSlots", "hiddenCities", "pvpProxy", "theme", "myBanks", "inventoryLines", "gatherHistory", "dashboardWidgets"];
 let syncCode = store.get("syncCode", "");
 let syncTimer = null, syncApplying = false, syncState = "";
 let syncBusy = false, syncDirty = false, syncConflict = false;
@@ -92,6 +92,14 @@ async function syncPull(first = false, force = false) {
     }
     const local = store.get("syncUpdated", 0);
     if (force || remote.updated > local) {
+      if (!force && ["inventoryLines", "gatherHistory", "dashboardWidgets"].some(key => {
+        const value = localStorage.getItem(key);
+        return (first || syncVersion === null) && value && value !== "[]" && remote.data?.[key] != null && remote.data[key] !== value;
+      })) {
+        syncConflict = true;
+        syncState = "На устройствах разные записи. Локальная версия сохранена.";
+        return;
+      }
       syncApplying = true;
       for (const [k, v] of Object.entries(remote.data || {})) {
         if (!SYNC_KEYS.includes(k) || typeof v !== "string") continue;

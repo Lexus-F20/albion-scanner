@@ -38,7 +38,7 @@ const { chromium } = require("playwright");
     const bestCity = page.locator("#inventory-results tr").first();
     await bestCity.getByText("Мартлок").waitFor();
     assert.equal((await bestCity.locator("td").last().innerText()).replace(/\D/g, ""), "38000");
-    await page.locator("#tab-inventory details summary").tap();
+    await page.getByText("Дневник добычи", {exact:true}).tap();
     await page.locator("#gather-save").tap();
     const entry = page.locator("#gather-history li");
     assert.equal(await entry.count(), 1);

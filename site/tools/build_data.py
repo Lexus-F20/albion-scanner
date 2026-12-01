@@ -134,6 +134,20 @@ def build_extra(defs, names, loot_src):
     return {"enchant": enchant, "transmute": transmute, "plants": plants, "animals": animals, "journals": journals}
 
 
+def fishing_recipes(defs):
+    chops = {}
+    for recipe in as_list(defs["T1_FISHCHOPS"]["craftingrequirements"]):
+        resources = as_list(recipe["craftresource"])
+        if len(resources) == 1 and int(resources[0]["@count"]) == 1:
+            chops[resources[0]["@uniquename"]] = int(recipe["@amountcrafted"])
+    sauces = {}
+    for level in range(1, 4):
+        item = f"T1_FISHSAUCE_LEVEL{level}"
+        recipe = defs[item]["craftingrequirements"]
+        sauces[item] = {r["@uniquename"]: int(r["@count"]) for r in as_list(recipe["craftresource"])}
+    return {"chops": chops, "sauces": sauces}
+
+
 def main(formatted_src=FORMATTED, raw_src=RAW, loot_src=LOOT):
     names = {}
     for it in load(formatted_src):
@@ -217,6 +231,7 @@ def main(formatted_src=FORMATTED, raw_src=RAW, loot_src=LOOT):
     (OUT / "items.json").write_text(json.dumps(names, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     (OUT / "recipes.json").write_text(json.dumps({"recipes": recipes, "weights": weights}, separators=(",", ":")), encoding="utf-8")
     print(f"items.json: {len(names)} предметов, recipes.json: {len(recipes)} рецептов, вес: {len(weights)}")
+    (OUT / "fishing.json").write_text(json.dumps(fishing_recipes(defs), separators=(",", ":")), encoding="utf-8")
     extra = build_extra(defs, names, loot_src)
     (OUT / "extra.json").write_text(json.dumps(extra, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"extra.json: зачарование {len(extra['enchant'])}, трансмутация {len(extra['transmute'])}, "

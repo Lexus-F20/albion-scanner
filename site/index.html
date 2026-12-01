@@ -720,6 +720,10 @@
         <button class="btn primary" type="submit">Сравнить города</button>
       </form>
       <p class="muted">Частичные суммы помечены отдельно. Доступный объём заявок неизвестен.</p>
+      <details class="panel" id="fish-panel"><summary>Переработка улова</summary>
+        <p>Добавь рыбу в инвентарь. Сравнение учитывает покупку водорослей, остаток нарезки и налог при продаже в заявки.</p>
+        <label>Сборы за переработку всей партии <input id="fish-fee" type="number" min="0" step="1" value="0"></label>
+        <div id="fish-results" aria-live="polite"></div></details>
       <details class="panel"><summary>Дневник добычи</summary><button type="button" class="btn ghost" id="gather-save" disabled>Сохранить оценку сессии</button><ol id="gather-history"></ol></details><p id="inventory-status" role="status"></p>
       <div class="table-wrap" id="inventory-summary" hidden>
         <table class="prices"><thead><tr><th>Город</th><th>Позиции с ценой</th><th>Старейшая цена</th><th class="num">Чистая выручка</th><th class="num">Прибыль в час</th></tr></thead>

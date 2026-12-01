@@ -125,3 +125,11 @@ test('feedback rate limit blocks repeated writes per Cloudflare address', async 
   assert.equal(blocked.status,429); assert.ok(Number(blocked.headers.get('Retry-After'))>0);
   assert.equal((await api(env,'feedback','POST',{text:'hello'},{'CF-Connecting-IP':'192.0.2.2'})).status,200);
 });
+
+test('older clients retain newer inventory, gathering history and widget keys', async () => {
+  const env = memoryEnv(), headers = { 'X-Sync-Code': 'ABCDEFGHIJKLMNOPQRST' };
+  const tracked = { inventoryLines: '[1]', gatherHistory: '[2]', dashboardWidgets: '[]' };
+  assert.equal((await api(env, 'sync', 'PUT', {data:tracked, baseVersion:0}, headers)).status, 200);
+  assert.equal((await api(env, 'sync', 'PUT', {data:{favorites:'[]'}, baseVersion:1}, headers)).status, 200);
+  assert.deepEqual((await (await api(env, 'sync', 'GET', undefined, headers)).json()).data, {...tracked, favorites:'[]'});
+});

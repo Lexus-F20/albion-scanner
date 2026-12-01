@@ -75,6 +75,11 @@ export class Store extends DurableObject {
       // защита от перезаписи чужих изменений: клиент присылает версию, от которой он правил
       if (body.baseVersion != null && body.baseVersion !== (cur?.version || 0)) return err("Данные уже изменились — обнови страницу", 409);
       const doc = { ...body.doc, version: (cur ? cur.version : 0) + 1, updated: Date.now() };
+      if (body.doc.data && cur?.data) {
+        for (const key of ["inventoryLines", "gatherHistory", "dashboardWidgets"]) {
+          if (!(key in doc.data) && key in cur.data) doc.data[key] = cur.data[key];
+        }
+      }
       if (cur && cur.keyHash) doc.keyHash = cur.keyHash;
       await this.ctx.storage.put("doc", doc);
       return json({ version: doc.version, updated: doc.updated });
