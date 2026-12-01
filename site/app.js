@@ -728,7 +728,7 @@ function route() {
   if (tab === "main-content") { document.getElementById("main-content")?.focus(); return; }
   const valid = document.getElementById("tab-" + tab) ? tab : "deals";
   $$(".page").forEach(p => p.hidden = p.id !== "tab-" + valid);
-  $(".tab").forEach(a => {
+  document.querySelectorAll(".tab").forEach(a => {
     const active = a.dataset.tab === valid;
     a.classList.toggle("active", active);
     if (active) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
