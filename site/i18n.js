@@ -319,6 +319,9 @@ const I18N = {
   "без свежих цен:": "no fresh prices:", "График курса золота": "Gold price chart", "Гильдия для сравнения": "Guild to compare",
   "Открыть на килборде игры": "Open on the game killboard", "нет цены": "no price", "Активность по дням недели и часам": "Activity by weekday and hour",
   "Столбчатая диаграмма продаж": "Sales bar chart", "Убрать": "Remove", "Перестать следить": "Stop watching", "Сколько купил": "How many bought",
+  "О предмете": "About this item", "Задать целевую цену": "Set a price alert", "Поделиться": "Share",
+  "Качество предмета": "Item quality", "продажа в заказ": "instant sell", "продажа своим лотом": "sell order",
+  "расчётная прибыль": "estimated profit", "Цены из ссылки на момент сканирования.": "Prices in this link are from the time of the scan.",
 };
 
 let I18N_RE = null;

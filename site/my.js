@@ -20,7 +20,7 @@ function updateFavBtn() {
 }
 
 async function loadMyPrices() {
-  const need = [...favorites.map(f => [f.id, f.q]), ...watches.map(w => [w.id, 1])];
+  const need = [...favorites.map(f => [f.id, f.q]), ...watches.map(w => [w.id, w.q || 1])];
   if (!need.length) return;
   const byQ = {};
   need.forEach(([id, q]) => (byQ[q] = byQ[q] || new Set()).add(id));
@@ -64,7 +64,7 @@ function renderFavs() {
 function checkWatches(notify = true) {
   const now = new Date();
   for (const w of watches) {
-    const rows = (myPrices[favKey(w.id, 1)] || []).filter(p => w.city === "any" ? p.city !== "Black Market" || w.cond === "above" : p.city === w.city);
+    const rows = (myPrices[favKey(w.id, w.q || 1)] || []).filter(p => w.city === "any" ? p.city !== "Black Market" || w.cond === "above" : p.city === w.city);
     let hit = null;
     for (const p of rows) {
       if (w.cond === "below") {
@@ -80,10 +80,10 @@ function checkWatches(notify = true) {
     if (hit && notify && w.notified !== sig && "Notification" in window && Notification.permission === "granted") {
       new Notification(`🔔 ${nameOf(w.id)} ${tierLabel(w.id)}`, {
         body: `${w.cond === "below" ? "Продают за" : "Скупают за"} ${fmt(hit.price)} в городе ${CITY_RU[hit.city]}`,
-        icon: icon(w.id, 1, 128), tag: "watch-" + w.id,
+        icon: icon(w.id, w.q || 1, 128), tag: "watch-" + w.id,
       });
     }
-    if (hit) w.notified = sig;
+    if (notify) w.notified = sig;
   }
   store.set("watches", watches);
 }
@@ -93,8 +93,8 @@ function renderWatches() {
   if (!watches.length) { t.innerHTML = `<tbody><tr><td class="muted">Добавь предмет и цену — сайт сообщит, когда условие выполнится.</td></tr></tbody>`; return; }
   t.innerHTML = `<thead><tr><th>Предмет</th><th>Условие</th><th class="num">Сейчас</th><th></th></tr></thead><tbody>` +
     watches.map((w, i) => `<tr>
-      <td><div class="item-cell" style="min-width:0"><img loading="lazy" src="${icon(w.id, 1, 48)}" alt="" style="width:36px;height:36px">
-        <div>${esc(nameOf(w.id))}<div class="sub">${tierLabel(w.id)}</div></div></div></td>
+      <td><div class="item-cell" style="min-width:0"><img loading="lazy" src="${icon(w.id, w.q || 1, 48)}" alt="" style="width:36px;height:36px">
+        <div>${esc(nameOf(w.id))}<div class="sub">${tierLabel(w.id)} · ${QUALITY_RU[w.q || 1]}</div></div></div></td>
       <td>${w.cond === "below" ? "продают ≤" : "скупают ≥"} ${fmt(w.price)}<div class="sub">${w.city === "any" ? "в любом городе" : CITY_RU[w.city]}</div></td>
       <td class="num">${w.hit ? `<span class="hit">✅ ${fmt(w.hit.price)}</span><div class="sub">${CITY_RU[w.hit.city]}</div>` : '<span class="muted">ждём</span>'}</td>
       <td class="num"><button class="icon-del" data-del-watch="${i}" title="Удалить" aria-label="Удалить">✕</button></td></tr>`).join("") + "</tbody>";
@@ -193,13 +193,21 @@ function initMy() {
   });
 
   $("#watchCity").innerHTML = `<option value="any">в любом городе</option>` + CITIES.map(c => `<option value="${esc(c)}">${CITY_RU[c]}</option>`).join("");
-  const ws = $("#watchSearch");
+  const ws = $("#watchSearch"), quality = $("#watchQuality");
+  quality.innerHTML = Object.entries(QUALITY_RU).map(([q, name]) => `<option value="${q}">${name}</option>`).join("");
+  $("#watchItem").addEventListener("click", () => {
+    ws.dataset.id = currentItem;
+    ws.value = `${nameOf(currentItem)} ${tierLabel(currentItem)}`;
+    quality.value = $("#priceQuality").value;
+    location.hash = "#my";
+    requestAnimationFrame(() => $("#watchPrice").focus());
+  });
   attachCombo(ws, $("#watchList"), q => searchItems(q, 12), () => $("#watchPrice").focus());
   $("#watchForm").addEventListener("submit", async e => {
     e.preventDefault();
     const id = ws.dataset.id || searchItems(ws.value, 1)[0];
     if (!id) { ws.setCustomValidity("Выбери предмет из списка"); ws.reportValidity(); ws.setCustomValidity(""); return; }
-    watches.push({ id, city: $("#watchCity").value, cond: $("#watchCond").value, price: +$("#watchPrice").value });
+    watches.push({ id, q: +quality.value, city: $("#watchCity").value, cond: $("#watchCond").value, price: +$("#watchPrice").value });
     store.set("watches", watches);
     ws.value = ""; ws.dataset.id = ""; $("#watchPrice").value = "";
     if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();

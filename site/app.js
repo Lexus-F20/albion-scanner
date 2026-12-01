@@ -262,6 +262,7 @@ async function scan() {
   const ids = selectItems(settings);
   if (!ids.length) { alert("По настройкам не выбран ни один предмет."); return; }
   if (!settings.qualities.length || !settings.modes.length) { alert("Выбери хотя бы одно качество и способ продажи."); return; }
+  const server = settings.server;
   scanning = true;
   const btn = $("#scanBtn"), prog = $("#progress");
   btn.disabled = true; btn.textContent = "Сканирую…";
@@ -273,13 +274,16 @@ async function scan() {
   setProg(0, 1);
   try {
     const prices = await fetchPrices(ids, settings.qualities, setProg);
+    if (server !== settings.server) return;
     renderFreshness(prices);
-    deals = findDeals(prices, settings);
+    const found = findDeals(prices, settings);
     $(".progress-bar", prog).style.width = "0%";
-    await enrichDeals(deals, (d, t) => {
+    await enrichDeals(found, (d, t) => {
       $(".progress-bar", prog).style.width = (d / t * 100) + "%";
       $(".progress-text", prog).textContent = `Проверяю объёмы продаж… ${d} из ${t}`;
     });
+    if (server !== settings.server) return;
+    deals = found;
     const firstRun = seenKeys.size === 0;
     newKeys = firstRun ? new Set() : new Set(deals.filter(d => !seenKeys.has(d.key)).map(d => d.key));
     deals.forEach(d => seenKeys.add(d.key));
@@ -315,11 +319,13 @@ let liveTimer = null, liveNext = 0, liveBusy = false;
 
 async function liveTick() {
   if (liveBusy || scanning || !deals.length) return;
+  const server = settings.server;
   liveBusy = true;
   $("#liveStatus").textContent = "· обновляю…";
   try {
     const items = [...new Set([...deals].sort((a, b) => b.profit - a.profit).slice(0, 400).map(d => d.item))];
     const prices = await fetchPrices(items, settings.qualities);
+    if (server !== settings.server) return;
     const old = new Map(deals.map(d => [d.key, d]));
     const fresh = findDeals(prices, settings);
     for (const d of fresh) {  // объём продаж и предупреждения берём из прошлого скана
@@ -428,12 +434,13 @@ function renderDeals(scanTime) {
   if (deals.length && !list.length) $("#emptyState").innerHTML = "<p>По этому фильтру сделок нет.</p>";
   if (!deals.length && lastScanTime) $("#emptyState").innerHTML = "<p>Подходящих сделок не нашлось. Попробуй снизить мин. прибыль или увеличить «Не старше, часов».</p>";
   tb.innerHTML = list.slice(0, view.shown).map(d => {
+    const share = [d.item, d.quality, settings.server, d.from, d.to, d.mode, d.buy, d.sell, Math.round(d.profit)].map(encodeURIComponent).join("/");
     const mode = d.mode === "instant" ? "сразу в заказ" : "своим лотом";
     return `<tr data-item="${esc(d.item)}" data-q="${d.quality}">
       <td><div class="item-cell"><img loading="lazy" src="${icon(d.item, d.quality)}" alt="">
         <div><div class="item-name">${esc(nameOf(d.item))} ${newKeys.has(d.key) && lastScanTime ? '<span class="tag new">новая</span>' : ""}</div>
         <div class="sub">${tierLabel(d.item)} · ${QUALITY_RU[d.quality]}</div></div></div></td>
-      <td data-label="Купить">${CITY_RU[d.from]}<div class="price">${fmt(d.buy)}</div></td>
+      <td data-label="Купить">${CITY_RU[d.from]}<div class="price">${fmt(d.buy)}</div><button type="button" class="btn ghost small" data-share-deal="${esc(share)}">Поделиться</button></td>
       <td data-label="Продать">${CITY_RU[d.to]}<div class="price">${fmt(d.sell)}</div><div class="sub">${mode}${d.bmQ ? ` на «${QUALITY_RU[d.bmQ]}»` : ""}</div></td>
       <td data-label="Прибыль" class="num"><span class="profit">+${fmt(d.profit)}</span>${altProfitLine(d.profitAlt)}${d.risky ? '<div class="risk">⚠️ опасный путь</div>' : ""}${d.warn && d.warn.length ? `<div class="risk" title="${esc(d.warn.join("\n"))}">❗ ${esc(d.warn[0].split(" — ")[0])}</div>` : ""}</td>
       <td data-label="Доходность" class="num">${Math.round(d.roi)}%</td>
@@ -503,7 +510,14 @@ function initSettings() {
   document.addEventListener("premiumchange", syncPrem);
   syncPrem();
   const srv = $("#server"); srv.value = settings.server;
-  srv.addEventListener("change", () => { settings.server = srv.value; saveSettings(); seenKeys.clear(); deals = []; renderDeals(); });
+  srv.addEventListener("change", event => {
+    settings.server = srv.value;
+    saveSettings();
+    seenKeys.clear();
+    deals = [];
+    renderDeals();
+    if (currentItem && !event.detail?.sharedItem) openItem(currentItem, undefined, false);
+  });
   const am = $("#autoMinutes"); am.value = settings.autoMinutes;
   am.addEventListener("change", () => { settings.autoMinutes = +am.value; saveSettings(); setAuto(); });
   if (window.innerWidth < 720) $("#settingsPanel").open = false;
@@ -528,6 +542,11 @@ function searchItems(query, limit = 12) {
   return out;
 }
 
+const marketGuides = new Set([
+  "T4_BAG", "T4_CAPE", "T4_MOUNT_HORSE", "T4_MOUNT_OX", "T4_ORE",
+  "T4_WOOD", "T4_HIDE", "T4_FIBER", "T4_ROCK", "T4_METALBAR",
+]);
+let priceRequest = 0, historyRequest = 0;
 let currentItem = null, historyRange = 7, hiddenCities = new Set(store.get("hiddenCities", []));
 
 function initPriceSearch() {
@@ -561,15 +580,20 @@ function initPriceSearch() {
   }));
 }
 
-async function openItem(id, quality) {
-  const q = quality || +$("#priceQuality").value || 1;
+async function openItem(id, quality, navigate = true) {
+  const request = ++priceRequest;
+  const q = [1, 2, 3, 4, 5].includes(quality) ? quality : +$("#priceQuality").value || 1;
+  $("#sharedDeal").hidden = true;
   $("#priceQuality").value = q;
   currentItem = id;
-  if (location.hash !== "#prices") location.hash = "#prices";
+  if (navigate && location.hash !== "#prices") location.hash = "#prices";
   $("#itemSearch").value = `${nameOf(id)} ${tierLabel(id)}`;
   $("#priceResult").hidden = false;
   $("#itemIcon").src = icon(id, q, 128);
   $("#itemName").textContent = `${nameOf(id)} ${tierLabel(id)}`;
+  const guide = $("#marketGuide");
+  guide.hidden = !!window.Capacitor || !marketGuides.has(id);
+  if (!guide.hidden) guide.href = `/market/${id.toLowerCase()}/`;
   $("#itemId").textContent = `${id} · ${QUALITY_RU[q]}`;
   document.dispatchEvent(new CustomEvent("itemopened", { detail: { id, q } }));
   const tb = $("#pricesTable tbody");
@@ -577,6 +601,7 @@ async function openItem(id, quality) {
   loadHistory(id, q);
   try {
     const prices = await fetchPrices([id], [q]);
+    if (request !== priceRequest) return;
     const now = new Date();
     const rows = CITIES.map(c => prices.find(p => p.city === c)).filter(Boolean);
     const sells = rows.map(p => p.sell_price_min).filter(Boolean), buys = rows.map(p => p.buy_price_max).filter(Boolean);
@@ -592,6 +617,7 @@ async function openItem(id, quality) {
       ${cell(p.buy_price_max, p.buy_price_max_date, p.buy_price_max === maxBuy)}</tr>`).join("")
       : `<tr><td colspan="3" class="muted">Нет данных о ценах на этот предмет.</td></tr>`;
   } catch (e) {
+    if (request !== priceRequest) return;
     tb.innerHTML = `<tr><td colspan="3" class="muted">Не удалось загрузить цены: ${esc(e.message)}</td></tr>`;
   }
 }
@@ -601,6 +627,7 @@ async function openItem(id, quality) {
 let historyData = [];
 
 async function loadHistory(id, q) {
+  const request = ++historyRequest;
   const chart = $("#chart");
   chart.innerHTML = `<div class="chart-empty">Загружаю историю…</div>`;
   const scale = historyRange <= 7 ? 6 : 24;
@@ -608,6 +635,7 @@ async function loadHistory(id, q) {
   const url = `${API[settings.server]}/api/v2/stats/charts/${encodeURIComponent(id)}.json?locations=${encodeURIComponent(CITIES.join(","))}&qualities=${q}&time-scale=${scale}&date=${from}`;
   try {
     const raw = await getJSON(url);
+    if (request !== historyRequest) return;
     const since = Date.now() - historyRange * 864e5;
     historyData = raw.filter(s => CITY_RU[s.location]).map(s => ({
       city: s.location,
@@ -616,6 +644,7 @@ async function loadHistory(id, q) {
     })).filter(s => s.points.length);
     historyData.sort((a, b) => CITIES.indexOf(a.city) - CITIES.indexOf(b.city));
   } catch {
+    if (request !== historyRequest) return;
     historyData = [];
   }
   drawLegend(); drawChart(); drawHistoryTable();
@@ -726,7 +755,7 @@ window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTi
 function route() {
   const tab = (location.hash || "#deals").slice(1).split("/")[0];
   if (tab === "main-content") { document.getElementById("main-content")?.focus(); return; }
-  const valid = document.getElementById("tab-" + tab) ? tab : "deals";
+  const valid = tab === "deal" ? "prices" : document.getElementById("tab-" + tab) ? tab : "deals";
   $$(".page").forEach(p => p.hidden = p.id !== "tab-" + valid);
   document.querySelectorAll(".tab").forEach(a => {
     const active = a.dataset.tab === valid;
@@ -774,6 +803,12 @@ function initDealsUI() {
   }));
   $("#moreBtn").addEventListener("click", () => { view.shown += 100; renderDeals(); });
   $("#dealsTable tbody").addEventListener("click", e => {
+    const share = e.target.closest("[data-share-deal]");
+    if (share) {
+      share.dataset.label ||= share.textContent;
+      copyLink(sharedUrl("deal", share.dataset.shareDeal), share);
+      return;
+    }
     const tr = e.target.closest("tr"); if (tr) openItem(tr.dataset.item, +tr.dataset.q);
   });
 }
