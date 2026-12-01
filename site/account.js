@@ -7,7 +7,7 @@ const API_BASE = (window.Capacitor || !/^https?:$/.test(location.protocol)) ? SI
 const DONATE_URL = "";   // ссылка на донат (Boosty и т.п.) — пусто, кнопка скрыта
 
 async function api(path, opts = {}) {
-  const r = await fetch(API_BASE + "/api/" + path, { ...opts, headers: { "Content-Type": "application/json", ...(opts.headers || {}) } });
+  const r = await fetch(API_BASE + "/api/" + path, { ...opts, cache: "no-store", headers: { "Content-Type": "application/json", ...(opts.headers || {}) } });
   let data = null;
   try { data = await r.json(); } catch { /* нет тела */ }
   if (!r.ok) throw Object.assign(new Error((data && data.error) || `Ошибка ${r.status}`), { status: r.status });
@@ -23,11 +23,14 @@ const SYNC_KEYS = ["journal", "favorites", "watches", "settings", "craftSettings
   "analyticsSettings", "myGuild", "pvpWatch", "buildState", "premCfg", "goalCfg", "regearSlots", "hiddenCities", "pvpProxy", "theme", "myBanks"];
 let syncCode = store.get("syncCode", "");
 let syncTimer = null, syncApplying = false, syncState = "";
+let syncBusy = false, syncDirty = false, syncConflict = false;
+let syncVersion = store.get("syncVersion", null);
+const syncApi = (code, opts = {}) => api("sync", { ...opts, headers: { "X-Sync-Code": code, ...(opts.headers || {}) } });
 
 const _storeSet = store.set.bind(store);
 store.set = (k, v) => {
   _storeSet(k, v);
-  if (syncCode && !syncApplying && SYNC_KEYS.includes(k)) { clearTimeout(syncTimer); syncTimer = setTimeout(syncPush, 3000); }
+  if (syncCode && !syncApplying && SYNC_KEYS.includes(k)) { syncDirty = true; clearTimeout(syncTimer); syncTimer = setTimeout(syncPush, 3000); }
 };
 
 function syncSnapshot() {
@@ -37,32 +40,73 @@ function syncSnapshot() {
 }
 
 async function syncPush() {
-  if (!syncCode) return;
+  if (!syncCode || syncBusy || syncConflict) return;
+  const code = syncCode;
+  syncBusy = true;
   try {
-    const r = await api("sync/" + syncCode, { method: "PUT", body: JSON.stringify({ data: syncSnapshot() }) });
+    if (syncVersion === null) {
+      const remote = await syncApi(code);
+      if (syncCode !== code) return;
+      if (remote && remote.updated !== store.get("syncUpdated", 0)) {
+        syncConflict = true;
+        syncState = "⚠️ На сервере другая версия. Локальные данные сохранены. Выбери загрузку с сервера или отключи синхронизацию.";
+        return;
+      }
+      syncVersion = remote?.version || 0;
+    }
+    syncDirty = false;
+    const r = await syncApi(code, { method: "PUT", body: JSON.stringify({ data: syncSnapshot(), baseVersion: syncVersion }) });
+    if (syncCode !== code) return;
+    syncVersion = r.version;
+    store.set("syncVersion", syncVersion);
     store.set("syncUpdated", r.updated);
-    syncState = `✅ Сохранено в ${new Date(r.updated).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}`;
-  } catch (e) { syncState = "⚠️ Не удалось сохранить: " + e.message; }
-  drawSync();
+    syncState = "✅ Данные сохранены";
+  } catch (e) {
+    if (syncCode !== code) return;
+    syncDirty = true;
+    if (e.status === 409) {
+      syncConflict = true;
+      syncState = "⚠️ Данные изменены на другом устройстве. Локальные изменения сохранены.";
+    } else syncState = "⚠️ Не удалось сохранить: " + e.message;
+  } finally {
+    syncBusy = false;
+    if (syncDirty && !syncConflict && syncCode === code && syncState.startsWith("✅")) {
+      clearTimeout(syncTimer); syncTimer = setTimeout(syncPush, 3000);
+    }
+    drawSync();
+  }
 }
 
-async function syncPull(first = false) {
-  if (!syncCode) return;
+async function syncPull(first = false, force = false) {
+  if (!syncCode || syncBusy || (!force && (syncDirty || syncConflict))) return;
+  const code = syncCode;
+  syncBusy = true;
+  let create = false;
   try {
-    const remote = await api("sync/" + syncCode);
-    const local = store.get("syncUpdated", 0);
-    if (!remote) { if (first) await syncPush(); return; }
-    if (remote.updated > local) {
-      syncApplying = true;
-      for (const [k, v] of Object.entries(remote.data || {})) { try { localStorage.setItem(k, v); } catch { /* нет места */ } }
-      syncApplying = false;
-      store.set("syncUpdated", remote.updated);
-      // перезагружаем один раз, чтобы все вкладки подхватили данные
-      try { if (!sessionStorage.getItem("syncReloaded")) { sessionStorage.setItem("syncReloaded", "1"); location.reload(); return; } } catch { /* без sessionStorage */ }
+    const remote = await syncApi(code);
+    if (syncCode !== code) return;
+    if (!force && syncDirty) return;
+    if (!remote) {
+      syncVersion = 0; store.set("syncVersion", 0);
+      create = first; return;
     }
-    syncState = `✅ Синхронизировано в ${new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}`;
-  } catch (e) { syncState = "⚠️ Нет связи с хранилищем: " + e.message; }
-  drawSync();
+    const local = store.get("syncUpdated", 0);
+    if (force || remote.updated > local) {
+      syncApplying = true;
+      for (const [k, v] of Object.entries(remote.data || {})) {
+        if (!SYNC_KEYS.includes(k) || typeof v !== "string") continue;
+        try { JSON.parse(v); localStorage.setItem(k, v); } catch { /* неверные данные или нет места */ }
+      }
+      syncApplying = false;
+      syncDirty = false; syncConflict = false;
+      store.set("syncUpdated", remote.updated);
+      syncVersion = remote.version; store.set("syncVersion", syncVersion);
+      location.reload(); return;
+    }
+    syncVersion = remote.version; store.set("syncVersion", syncVersion);
+    syncState = "✅ Синхронизировано";
+  } catch (e) { if (syncCode === code) syncState = "⚠️ Нет связи с хранилищем: " + e.message; }
+  finally { syncBusy = false; drawSync(); if (create && syncCode === code) await syncPush(); }
 }
 
 function drawSync() {
@@ -78,24 +122,27 @@ function drawSync() {
     <div class="watch-form"><code class="sync-code" id="syncCodeShow">${esc(syncCode.replace(/.(?=.{5})/g, "•"))}</code>
       <button class="btn ghost small" id="syncReveal">Показать</button><button class="btn ghost small" id="syncCopy">Скопировать</button>
       <button class="btn ghost small" id="syncNow">Синхронизировать сейчас</button><button class="btn ghost small" id="syncOff">Отключить на этом устройстве</button></div>
-    <p class="muted small">${esc(syncState || "…")}</p>`;
+    <p class="muted small">${esc(syncState || "…")}</p>
+    ${syncConflict ? '<button class="btn ghost small" id="syncResolve">Загрузить версию с сервера</button>' : ''}`;
 }
 
 function initSync() {
   $("#syncBox").addEventListener("click", async e => {
     const id = e.target.id;
-    if (id === "syncNew") { syncCode = newCode(); store.set("syncCode", syncCode); store.set("syncUpdated", 0); await syncPush(); }
+    if (syncBusy && ["syncNew", "syncJoin", "syncOff", "syncNow", "syncResolve"].includes(id)) return;
+    if (id === "syncResolve" && confirm("Заменить локальные данные версией с сервера?")) await syncPull(false, true);
+    if (id === "syncNew") { syncCode = newCode(); syncVersion = 0; syncDirty = false; syncConflict = false; store.set("syncVersion", 0); store.set("syncCode", syncCode); store.set("syncUpdated", 0); await syncPush(); }
     if (id === "syncJoin") {
       const c = $("#syncCodeInput").value.trim().toUpperCase();
       if (c.replace(/[^A-Z0-9]/g, "").length < 16) { syncState = "Код слишком короткий"; drawSync(); return; }
-      syncCode = c; store.set("syncCode", c); store.set("syncUpdated", 0);
+      syncCode = c; syncVersion = null; syncDirty = false; syncConflict = false; store.set("syncVersion", null); store.set("syncCode", c); store.set("syncUpdated", 0);
       try { sessionStorage.removeItem("syncReloaded"); } catch { /* ок */ }
       await syncPull(true);
     }
     if (id === "syncReveal") $("#syncCodeShow").textContent = syncCode;
     if (id === "syncCopy") { try { await navigator.clipboard.writeText(syncCode); e.target.textContent = "✓ Скопировано"; } catch { prompt("Твой код:", syncCode); } }
     if (id === "syncNow") { await syncPush(); }
-    if (id === "syncOff") { syncCode = ""; store.set("syncCode", ""); syncState = ""; drawSync(); }
+    if (id === "syncOff") { clearTimeout(syncTimer); syncCode = ""; syncVersion = null; syncDirty = false; syncConflict = false; store.set("syncVersion", null); store.set("syncCode", ""); syncState = ""; drawSync(); }
   });
   drawSync();
   if (syncCode) syncPull();

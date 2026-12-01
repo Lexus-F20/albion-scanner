@@ -9,7 +9,7 @@ import { DurableObject } from "cloudflare:workers";
 
 const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store",
   "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, X-Officer-Key, X-Admin-Key" };
+  "Access-Control-Allow-Headers": "Content-Type, X-Officer-Key, X-Admin-Key, X-Sync-Code" };
 const MAX_BODY = 1024 * 1024;   // 1 МБ на запись — журнал и настройки помещаются с запасом
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
@@ -24,10 +24,33 @@ function randomToken(len = 24) {
   const bytes = crypto.getRandomValues(new Uint8Array(len));
   return [...bytes].map(b => abc[b % abc.length]).join("");
 }
+const bad = (message, status = 400) => Object.assign(new Error(message), { status });
+const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
 async function readBody(request) {
-  const text = await request.text();
-  if (text.length > MAX_BODY) throw Object.assign(new Error("Слишком большие данные"), { status: 413 });
-  try { return JSON.parse(text); } catch { throw Object.assign(new Error("Неверный формат"), { status: 400 }); }
+  if (Number(request.headers.get("Content-Length")) > MAX_BODY) throw bad("Слишком большие данные", 413);
+  const reader = request.body?.getReader();
+  if (!reader) throw bad("Неверный формат");
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let size = 0, text = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_BODY) {
+        await reader.cancel().catch(() => {});
+        throw bad("Слишком большие данные", 413);
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+    const data = JSON.parse(text);
+    if (!isObject(data)) throw bad("Неверный формат");
+    return data;
+  } catch (e) {
+    if (e.status === 413) throw e;
+    throw bad("Неверный формат");
+  } finally { reader.releaseLock(); }
 }
 
 /* Один объект хранилища на одну запись (код синхронизации, банк гильдии, отзывы) */
@@ -35,12 +58,22 @@ export class Store extends DurableObject {
   async fetch(request) {
     const url = new URL(request.url);
     const op = url.searchParams.get("op");
+    if (op === "rate") {
+      const { limit, windowMs } = await request.json();
+      const now = Date.now();
+      const prior = await this.ctx.storage.get("rate");
+      const bucket = prior && now < prior.until ? prior : { count: 0, until: now + windowMs };
+      if (bucket.count >= limit) return json({ allowed: false, retry: Math.max(1, Math.ceil((bucket.until - now) / 1000)) });
+      bucket.count++;
+      await this.ctx.storage.put("rate", bucket);
+      return json({ allowed: true });
+    }
     if (op === "get") return json((await this.ctx.storage.get("doc")) || null);
     if (op === "put") {
       const body = await request.json();
       const cur = await this.ctx.storage.get("doc");
       // защита от перезаписи чужих изменений: клиент присылает версию, от которой он правил
-      if (cur && body.baseVersion != null && body.baseVersion !== cur.version) return err("Данные уже изменились — обнови страницу", 409);
+      if (body.baseVersion != null && body.baseVersion !== (cur?.version || 0)) return err("Данные уже изменились — обнови страницу", 409);
       const doc = { ...body.doc, version: (cur ? cur.version : 0) + 1, updated: Date.now() };
       if (cur && cur.keyHash) doc.keyHash = cur.keyHash;
       await this.ctx.storage.put("doc", doc);
@@ -68,18 +101,51 @@ export class Store extends DurableObject {
 const stub = (env, name) => env.STORE.get(env.STORE.idFromName(name));
 const call = (env, name, op, body) => stub(env, name).fetch(`https://store/?op=${op}`, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) });
 
+// Per-IP limits use the Cloudflare-provided address, never X-Forwarded-For.
+export async function rateLimit(request, env, scope, limit, windowMs = 60000) {
+  const ip = request.headers.get("CF-Connecting-IP");
+  if (!ip || !env.STORE) return null;
+  try {
+    const key = await sha256(scope + ":" + ip);
+    const response = await call(env, "rate:" + key, "rate", { limit, windowMs });
+    if (!response.ok) throw new Error("rate storage");
+    const result = await response.json();
+    if (result.allowed === true) return null;
+    if (result.allowed !== false) throw new Error("rate response");
+    return new Response(JSON.stringify({ error: "Слишком много запросов" }), {
+      status: 429, headers: { ...JSON_HEADERS, "Retry-After": String(result.retry), "Access-Control-Expose-Headers": "Retry-After" },
+    });
+  } catch {
+    return err("Хранилище временно недоступно", 503);
+  }
+}
+
 export async function handleApi(request, env, url) {
   if (request.method === "OPTIONS") return new Response(null, { headers: JSON_HEADERS });
   if (!env.STORE) return err("Хранилище не настроено", 503);
   const parts = url.pathname.split("/").filter(Boolean);   // ["api", "sync", "<код>"]
   try {
-    /* ---- синхронизация по коду */
-    if (parts[1] === "sync" && parts[2]) {
-      const code = parts[2].toUpperCase().replace(/[^A-Z0-9]/g, "");
-      if (code.length < 16) return err("Слишком короткий код", 400);
+    const scope = parts[1];
+    if (["sync", "guild", "feedback"].includes(scope)) {
+      const write = request.method !== "GET";
+      const limit = scope === "feedback" && write ? 5 : scope === "guild" && request.method === "POST" ? 5 : write ? 60 : 120;
+      const limited = await rateLimit(request, env, scope + ":" + request.method, limit);
+      if (limited) return limited;
+    }
+    /* ---- синхронизация по коду; старые Android-клиенты используют путь */
+    if (parts[1] === "sync" && parts.length <= 3) {
+      const modern = !parts[2];
+      const rawCode = modern ? request.headers.get("X-Sync-Code") || "" : parts[2];
+      const code = rawCode.toUpperCase().replace(/[^A-Z0-9]/g, "");
+      if (code.length < 16 || code.length > 128) return err("Неверный код синхронизации", 400);
       const name = "sync:" + await sha256(code);   // сам код на сервере не хранится
       if (request.method === "GET") return call(env, name, "get");
-      if (request.method === "PUT") return call(env, name, "put", { doc: { data: (await readBody(request)).data }, baseVersion: null });
+      if (request.method === "PUT") {
+        const body = await readBody(request);
+        if (!isObject(body.data) || Object.values(body.data).some(v => typeof v !== "string")) return err("Неверный формат синхронизации", 400);
+        if (modern && (!Number.isSafeInteger(body.baseVersion) || body.baseVersion < 0)) return err("Требуется версия синхронизации", 400);
+        return call(env, name, "put", { doc: { data: body.data }, baseVersion: modern ? body.baseVersion : null });
+      }
     }
     /* ---- банк гильдии */
     if (parts[1] === "guild") {
@@ -106,6 +172,9 @@ export async function handleApi(request, env, url) {
           const key = request.headers.get("X-Officer-Key") || "";
           if ((await sha256(key)) !== cur.keyHash) return err("Нужен ключ офицера", 403);
           const body = await readBody(request);
+          if (!Number.isSafeInteger(body.baseVersion) || body.baseVersion < 1) return err("Требуется версия банка", 400);
+          if (!isObject(body.doc) || !Array.isArray(body.doc.regear) || !Array.isArray(body.doc.ledger) ||
+              !body.doc.regear.every(isObject) || !body.doc.ledger.every(isObject)) return err("Неверный формат банка", 400);
           const doc = { name: String(body.doc.name || cur.name).slice(0, 60),
                         regear: (body.doc.regear || []).slice(-2000), ledger: (body.doc.ledger || []).slice(-5000) };
           return call(env, name, "put", { doc, baseVersion: body.baseVersion });
@@ -127,6 +196,8 @@ export async function handleApi(request, env, url) {
     }
     return err("Не найдено", 404);
   } catch (e) {
-    return err(e.message || "Ошибка", e.status || 500);
+    if (e.status === 400 || e.status === 413) return err(e.message, e.status);
+    console.error("API storage failure", e?.name || "Error");
+    return err("Внутренняя ошибка сервера", 500);
   }
 }
