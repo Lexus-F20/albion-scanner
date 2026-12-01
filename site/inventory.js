@@ -26,6 +26,33 @@ function valueInventory(lines, quotes, now, maxAgeHours, premium) {
   }).sort((a, b) => b.count - a.count || b.net - a.net);
 }
 
+function fishComparison(lines, quotes, recipes, maxAgeHours, fee) {
+  const fish = lines.filter(line => Object.hasOwn(recipes.chops, line.id));
+  const pieces = fish.reduce((total, line) => total + line.quantity * recipes.chops[line.id], 0);
+  if (!pieces) return "";
+  const now = Date.now();
+  const raw = valueInventory(fish, quotes, now, maxAgeHours, settings.premium);
+  const title = LANG === "en" ? ["City", "Whole catch", "Chopped fish", "Sauce"] : ["Город", "Целая рыба", "Нарезка", "Соус"];
+  const rows = raw.map(({city, count, net}) => {
+    function price(id, field) {
+      const row = quotes.find(row => row.item_id === id && row.quality === 1 && row.city === city);
+      const time = parseDate(row?.[field + "_date"])?.getTime();
+      return row?.[field] > 0 && time <= now && now - time <= maxAgeHours * 3600000 ? row[field] : NaN;
+    }
+    const chop = price("T1_FISHCHOPS", "buy_price_max");
+    const weed = price("T1_SEAWEED", "sell_price_min");
+    const values = [count === fish.length ? net : NaN, netSell(chop * pieces, "instant", settings.premium) - fee];
+    for (const [id, recipe] of Object.entries(recipes.sauces)) {
+      const batches = Math.floor(pieces / recipe.T1_FISHCHOPS);
+      const rest = pieces % recipe.T1_FISHCHOPS;
+      const gross = batches * price(id, "buy_price_max") + (rest ? rest * chop : 0);
+      values.push(batches ? netSell(gross, "instant", settings.premium) - batches * recipe.T1_SEAWEED * weed - fee : NaN);
+    }
+    return `<tr><td>${CITY_RU[city]}</td>${values.map(v => `<td class="num">${Number.isFinite(v) ? fmt(v) : "—"}</td>`).join("")}</tr>`;
+  });
+  return `<div class="table-wrap"><table class="prices"><thead><tr>${[...title.slice(0, 3), ...[1, 2, 3].map(n => title[3] + " " + n)].map(v => `<th>${v}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+}
+
 document.addEventListener("itemsready", () => {
   const saved = store.get("inventoryLines", []);
   let lines = Array.isArray(saved) ? saved.filter(line =>
@@ -65,6 +92,7 @@ document.addEventListener("itemsready", () => {
   });
   const invalidate = () => {
     generation++;
+    $("#fish-results").textContent = "";
     session = null;
     saveButton.disabled = true;
     summary.hidden = true;
@@ -112,6 +140,8 @@ document.addEventListener("itemsready", () => {
   $("#server").addEventListener("change", invalidate);
   document.addEventListener("premiumchange", invalidate);
   form.addEventListener("input", invalidate);
+  $("#fish-fee").addEventListener("input", invalidate);
+  $("#fish-panel").addEventListener("toggle", invalidate);
   form.addEventListener("submit", async event => {
     event.preventDefault();
     if (!lines.length) { status.textContent = "Добавь хотя бы один предмет."; return; }
@@ -127,8 +157,16 @@ document.addEventListener("itemsready", () => {
     summary.hidden = true;
     status.textContent = "Загружаю цены…";
     try {
-      const quotes = await fetchPrices(ids, qualities);
+      const compare = $("#fish-panel").open && snapshot.some(line => line.id.includes("_FISH_"));
+      let recipes;
+      if (compare) {
+        recipes = await getJSON("fishing.json");
+        ids.push("T1_FISHCHOPS", "T1_SEAWEED", ...Object.keys(recipes.sauces));
+        if (!qualities.includes(1)) qualities.push(1);
+      }
+      const quotes = await fetchPrices([...new Set(ids)], qualities);
       if (request !== generation) return;
+      if (recipes) $("#fish-results").innerHTML = fishComparison(snapshot, quotes, recipes, maxAge, Math.max(0, Number($("#fish-fee").value)));
       const cities = valueInventory(snapshot, quotes, Date.now(), maxAge, settings.premium);
       const complete = cities.find(city => city.count === snapshot.length);
       if (complete) {
