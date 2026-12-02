@@ -268,6 +268,66 @@ function findDeals(prices, s, now = new Date(), report = null) {
 /* ---------------------------------------------------------------- сканирование */
 
 let incompleteScan = null;
+async function recommendPurchases() {
+  const panel = $("#buyIdeas"), button = $("#buyIdeasBtn"), en = LANG === "en";
+  const config = {...settings, to:[...new Set([...settings.to, "Black Market"])], modes:[...new Set([...settings.modes, "instant"])]};
+  const signature = JSON.stringify(settings);
+  const items = selectItems(config);
+  panel.hidden = false;
+  panel.textContent = en ? "Checking market prices…" : "Проверяю рыночные цены…";
+  button.disabled = true;
+  try {
+    if (!items.length || !config.qualities.length || !config.from.length) {
+      panel.textContent = en ? "Select items, qualities and a purchase city." : "Выбери предметы, качество и город покупки.";
+      return;
+    }
+    const failed = [];
+    // Lower-quality Black Market orders can accept higher-quality gear.
+    const qualities = Array.from({length: Math.max(...config.qualities)}, (_, i) => i + 1);
+    const prices = await fetchPrices(items, qualities, null, CITIES, failed);
+    const offers = findDeals(prices, config).filter(d => config.qualities.includes(d.quality) &&
+      d.profit > 0 && (config.modes.includes(d.mode)) && (d.to === "Black Market" || settings.modes.includes(d.mode)));
+    if (config.minVolume > 0) await enrichDeals(offers);
+    if (signature !== JSON.stringify(settings)) {
+      panel.textContent = en ? "Settings changed. Calculate again." : "Настройки изменились. Запусти расчёт ещё раз.";
+      return;
+    }
+    const ranked = offers.filter(d => !config.minVolume || d.vol >= config.minVolume)
+      .sort((a,b) => b.roi - a.roi || b.profit - a.profit);
+    const heading = document.createElement("h2");
+    heading.textContent = en ? "What to buy" : "Что выгодно купить";
+    panel.replaceChildren(heading);
+    for (const black of [false, true]) {
+      const best = ranked.filter(d => (d.to === "Black Market") === black).slice(0, 3);
+      const group = document.createElement("h3");
+      group.textContent = black ? (en ? "Caerleon Black Market" : "Чёрный рынок Карлеона") : (en ? "City markets" : "Городские рынки");
+      panel.append(group);
+      if (!best.length) {
+        const empty = document.createElement("p");
+        empty.textContent = black && config.safeOnly ? (en ? "Excluded by safe routes filter." : "Исключён фильтром безопасных маршрутов.") :
+          (en ? "No qualifying offers in the received quotes." : "Среди полученных цен подходящих сделок нет.");
+        panel.append(empty);
+      }
+      for (const d of best) {
+        const card = document.createElement("article");
+        card.className = "buy-idea";
+        const title = document.createElement("strong"), action = document.createElement("p"), result = document.createElement("p");
+        title.textContent = [nameOf(d.item), tierLabel(d.item), QUALITY_RU[d.quality]].join(" · ");
+        const method = d.mode === "instant" ? (en ? "sell to buy order" : "продать в заявку") : (en ? "list for sale" : "выставить лот");
+        action.textContent = (en ? "Buy" : "Купить") + ": " + CITY_RU[d.from] + " · " + fmt(d.buy) + " → " + method + ": " + CITY_RU[d.to] + " · " + fmt(d.sell);
+        result.textContent = (en ? "Net per item" : "Чистая прибыль за штуку") + ": +" + fmt(d.profit) + " · ROI " + d.roi.toFixed(1) + "% · " + (en ? "Quote age: " : "Возраст цен: ") + ago(d.age);
+        card.append(title, action, result); panel.append(card);
+      }
+    }
+    const note = document.createElement("small");
+    note.textContent = (en ? "Calculated at " : "Расчёт в ") + new Date().toLocaleTimeString(LOCALE) +
+      (failed.length ? (en ? " · Incomplete data: " : " · Не загрузилось предметов: ") + failed.length : "");
+    panel.append(note);
+  } catch {
+    panel.textContent = en ? "Could not load market data. Try again." : "Не удалось получить цены. Повтори расчёт.";
+  } finally { button.disabled = false; }
+}
+
 async function scan(retry = false) {
   if (scanning) return;
   const ids = selectItems(settings);
@@ -551,6 +611,7 @@ function initSettings() {
   syncPrem();
   const srv = $("#server"); srv.value = settings.server;
   srv.addEventListener("change", event => {
+    $("#buyIdeas").hidden = true;
     settings.server = srv.value;
     saveSettings();
     seenKeys.clear();
@@ -837,6 +898,7 @@ function initDealsUI() {
   const lm = $("#liveMode");
   lm.addEventListener("change", () => setLive(lm.checked));
   initHelpBanner();
+  $("#buyIdeasBtn").addEventListener("click", recommendPurchases);
   $("#scanBtn").addEventListener("click", scan);
   $("#autoScan").addEventListener("change", () => { setAuto(); if ($("#autoScan").checked && !deals.length) scan(); });
   const nb = $("#notifyBtn");
