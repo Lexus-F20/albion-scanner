@@ -107,6 +107,25 @@ const { chromium } = require("playwright");
     assert.equal(await ideas.count(), 2);
     assert.match(await ideas.last().innerText(), /Чёрный рынок/i);
     assert.match(await ideas.last().innerText(), /ROI/);
+    const pagePrices = /albion-online-data\.com.*stats\/prices/;
+    await page.route(pagePrices, route => {
+      const now = new Date().toISOString();
+      const ids = decodeURIComponent(new URL(route.request().url()).pathname).split("/").pop().replace(/\.json$/, "").split(",");
+      return route.fulfill({json: ids.flatMap((id, i) => [
+        {item_id:id, quality:1, city:"Bridgewatch", sell_price_min:700, sell_price_min_date:now},
+        {item_id:id, quality:1, city:"Martlock", buy_price_max:10000+i, buy_price_max_date:now}
+      ])});
+    });
+    await page.locator("#buyIdeasBtn").tap();
+    const next = page.getByRole("button", {name:"Следующие товары"});
+    await next.waitFor();
+    const titles = page.locator("#buyIdeas article strong");
+    const firstPage = await titles.allTextContents();
+    await next.tap();
+    assert.ok((await titles.allTextContents()).every(t => !firstPage.includes(t)));
+    await page.getByRole("button",{name:"Предыдущие товары"}).tap();
+    assert.deepEqual(await titles.allTextContents(), firstPage);
+    await page.unroute(pagePrices);
     await page.locator("#scanBtn").tap();
     await page.locator(".deal-confidence summary").first().tap();
     await page.getByText("Свежесть: 60/60", {exact:false}).first().waitFor();

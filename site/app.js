@@ -82,7 +82,7 @@ async function loadItems() {
 }
 
 function selectItems(s) {
-  const rx = s.categories.map(c => CATEGORIES[c][1]);
+  const rx = s.categories.filter(c => Object.hasOwn(CATEGORIES, c)).map(c => CATEGORIES[c][1]);
   const tiers = new Set(s.tiers), ench = new Set(s.enchants);
   return Object.keys(ITEMS).filter(id => tiers.has(tierOf(id)) && ench.has(enchOf(id)) && rx.some(r => r.test(id)));
 }
@@ -272,11 +272,13 @@ async function recommendPurchases() {
   const panel = $("#buyIdeas"), button = $("#buyIdeasBtn"), en = LANG === "en";
   const config = {...settings, to:[...new Set([...settings.to, "Black Market"])], modes:[...new Set([...settings.modes, "instant"])]};
   const signature = JSON.stringify(settings);
-  const items = selectItems(config);
+
   panel.hidden = false;
   panel.textContent = en ? "Checking market prices…" : "Проверяю рыночные цены…";
   button.disabled = true;
   try {
+    if (!Object.keys(ITEMS).length) await loadItems();
+    const items = selectItems(config);
     if (!items.length || !config.qualities.length || !config.from.length) {
       panel.textContent = en ? "Select items, qualities and a purchase city." : "Выбери предметы, качество и город покупки.";
       return;
@@ -284,7 +286,9 @@ async function recommendPurchases() {
     const failed = [];
     // Lower-quality Black Market orders can accept higher-quality gear.
     const qualities = Array.from({length: Math.max(...config.qualities)}, (_, i) => i + 1);
-    const prices = await fetchPrices(items, qualities, null, CITIES, failed);
+    const prices = await fetchPrices(items, qualities, (done, total) => {
+      panel.textContent = (en ? "Checking market prices" : "Проверяю рыночные цены") + ": " + done + " / " + total;
+    }, CITIES, failed);
     const offers = findDeals(prices, config).filter(d => config.qualities.includes(d.quality) &&
       d.profit > 0 && (config.modes.includes(d.mode)) && (d.to === "Black Market" || settings.modes.includes(d.mode)));
     if (config.minVolume > 0) await enrichDeals(offers);
@@ -296,33 +300,56 @@ async function recommendPurchases() {
       .sort((a,b) => b.roi - a.roi || b.profit - a.profit);
     const heading = document.createElement("h2");
     heading.textContent = en ? "What to buy" : "Что выгодно купить";
-    panel.replaceChildren(heading);
-    for (const black of [false, true]) {
-      const best = ranked.filter(d => (d.to === "Black Market") === black).slice(0, 3);
-      const group = document.createElement("h3");
-      group.textContent = black ? (en ? "Caerleon Black Market" : "Чёрный рынок Карлеона") : (en ? "City markets" : "Городские рынки");
-      panel.append(group);
-      if (!best.length) {
-        const empty = document.createElement("p");
-        empty.textContent = black && config.safeOnly ? (en ? "Excluded by safe routes filter." : "Исключён фильтром безопасных маршрутов.") :
-          (en ? "No qualifying offers in the received quotes." : "Среди полученных цен подходящих сделок нет.");
-        panel.append(empty);
+    const calculatedAt = new Date().toLocaleTimeString(LOCALE);
+    let page = 0;
+    function showPage() {
+      panel.replaceChildren(heading);
+      let more = false;
+      for (const black of [false, true]) {
+        const unique = new Map();
+        for (const deal of ranked) {
+          if ((deal.to === "Black Market") === black && !unique.has(deal.item)) unique.set(deal.item, deal);
+        }
+        const all = [...unique.values()];
+        const best = all.slice(page * 3, (page + 1) * 3);
+        more ||= (page + 1) * 3 < all.length;
+        if (page && !best.length) continue;
+        const group = document.createElement("h3");
+        group.textContent = black ? (en ? "Caerleon Black Market" : "Чёрный рынок Карлеона") : (en ? "City markets" : "Городские рынки");
+        panel.append(group);
+        if (!best.length) {
+          const empty = document.createElement("p");
+          empty.textContent = black && config.safeOnly ? (en ? "Excluded by safe routes filter." : "Исключён фильтром безопасных маршрутов.") :
+            (en ? "No qualifying offers in the received quotes." : "Среди полученных цен подходящих сделок нет.");
+          panel.append(empty);
+        }
+        for (const d of best) {
+          const card = document.createElement("article");
+          card.className = "buy-idea";
+          const title = document.createElement("strong"), action = document.createElement("p"), result = document.createElement("p");
+          title.textContent = [nameOf(d.item), tierLabel(d.item), QUALITY_RU[d.quality]].join(" · ");
+          const method = d.mode === "instant" ? (en ? "sell to buy order" : "продать в заявку") : (en ? "list for sale" : "выставить лот");
+          action.textContent = (en ? "Buy" : "Купить") + ": " + CITY_RU[d.from] + " · " + fmt(d.buy) + " → " + method + ": " + CITY_RU[d.to] + " · " + fmt(d.sell);
+          result.textContent = (en ? "Net per item" : "Чистая прибыль за штуку") + ": +" + fmt(d.profit) + " · ROI " + d.roi.toFixed(1) + "% · " + (en ? "Quote age: " : "Возраст цен: ") + ago(d.age);
+          card.append(title, action, result); panel.append(card);
+        }
       }
-      for (const d of best) {
-        const card = document.createElement("article");
-        card.className = "buy-idea";
-        const title = document.createElement("strong"), action = document.createElement("p"), result = document.createElement("p");
-        title.textContent = [nameOf(d.item), tierLabel(d.item), QUALITY_RU[d.quality]].join(" · ");
-        const method = d.mode === "instant" ? (en ? "sell to buy order" : "продать в заявку") : (en ? "list for sale" : "выставить лот");
-        action.textContent = (en ? "Buy" : "Купить") + ": " + CITY_RU[d.from] + " · " + fmt(d.buy) + " → " + method + ": " + CITY_RU[d.to] + " · " + fmt(d.sell);
-        result.textContent = (en ? "Net per item" : "Чистая прибыль за штуку") + ": +" + fmt(d.profit) + " · ROI " + d.roi.toFixed(1) + "% · " + (en ? "Quote age: " : "Возраст цен: ") + ago(d.age);
-        card.append(title, action, result); panel.append(card);
+      const note = document.createElement("small");
+      note.textContent = (en ? "Calculated at " : "Расчёт в ") + calculatedAt +
+        (failed.length ? (en ? " · Incomplete data: " : " · Не загрузилось предметов: ") + failed.length : "");
+      panel.append(note);
+      for (const [label, enabled, step] of [
+        [en ? "Previous items" : "Предыдущие товары", page > 0, -1],
+        [en ? "Next items" : "Следующие товары", more, 1]
+      ]) {
+        if (!enabled) continue;
+        const nav = document.createElement("button");
+        nav.type = "button"; nav.className = "btn ghost small"; nav.textContent = label;
+        nav.addEventListener("click", () => { page += step; showPage(); });
+        panel.append(nav);
       }
     }
-    const note = document.createElement("small");
-    note.textContent = (en ? "Calculated at " : "Расчёт в ") + new Date().toLocaleTimeString(LOCALE) +
-      (failed.length ? (en ? " · Incomplete data: " : " · Не загрузилось предметов: ") + failed.length : "");
-    panel.append(note);
+    showPage();
   } catch {
     panel.textContent = en ? "Could not load market data. Try again." : "Не удалось получить цены. Повтори расчёт.";
   } finally { button.disabled = false; }

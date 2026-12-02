@@ -8,7 +8,7 @@ test('sitemap lists canonical landing pages and robots permits indexing', async 
   const sitemap = await read('site/sitemap.xml'), robots = await read('site/robots.txt');
   assert.ok(robots.includes('Sitemap: '+origin+'/sitemap.xml'));
   assert.ok(robots.includes('Disallow: /api/'));
-  const urls = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]);
+  const urls = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1].split("?")[0]);
   assert.deepEqual(urls.slice(0, 1 + pages.length), [origin+'/',...pages.map(([slug])=>origin+'/'+slug+'/')]);
   const guides = urls.slice(1 + pages.length);
   assert.equal(new Set(guides).size, 10);
@@ -36,7 +36,7 @@ test('sitemap lists canonical landing pages and robots permits indexing', async 
 test('all landing pages linked from main HTML, scripts defer in original order', async () => {
   const html=await read('site/index.html');
   for(const [slug] of pages) assert.ok(html.includes('href="/'+slug+'/"'));
-  const scripts=[...html.matchAll(/<script defer src="([^"]+)"><\/script>/g)].map(m=>m[1]);
+  const scripts=[...html.matchAll(/<script defer src="([^"]+)"><\/script>/g)].map(m=>m[1].split("?")[0]);
   assert.deepEqual(scripts,['i18n.js','app.js','craft.js','my.js','pvp.js','journal.js','earn.js','route.js','analytics.js','market.js','ideas.js','account.js','dashboard.js','inventory.js']);
   assert.ok(html.includes('id="main-content"'));
 });
