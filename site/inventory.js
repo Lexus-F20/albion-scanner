@@ -140,7 +140,9 @@ document.addEventListener("itemsready", () => {
       }
       review.value = data.text.trim().split(/\r?\n/).filter(line => line.trim()).map(line => {
         const match = line.trim().match(/^(.+?)\s+[x×х]?\s*(\d+)$/i);
-        const id = names.get((match ? match[1] : line).trim().toLowerCase());
+        const recognized = (match ? match[1] : line).trim();
+        const candidate = recognized.toUpperCase().replace(/\s+/g, "_");
+        const id = Object.hasOwn(ITEMS, candidate) ? candidate : names.get(recognized.toLowerCase());
         return id ? [id, match ? match[2] : 1, 1].join(" | ") : line.trim();
       }).join("\n");
       message.textContent = "Проверь названия, количество и качество.";
