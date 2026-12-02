@@ -96,10 +96,10 @@ function renderJournal() {
     ${list.map(({ e, s }) => `<tr data-id="${e.id}">
       <td><div class="item-cell" style="min-width:0"><img loading="lazy" src="${icon(e.item, e.quality, 48)}" alt="" style="width:36px;height:36px">
         <div>${esc(nameOf(e.item))}<div class="sub">${tierLabel(e.item)} · ${QUALITY_RU[e.quality] || ""} · ${new Date(e.date).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" })}</div></div></div></td>
-      <td class="num"><b>${e.qty} шт.</b> по ${fmt(e.buy)}<div class="sub">${CITY_RU[e.from] || ""} · всего ${fmt(e.qty * e.buy)}</div></td>
-      <td class="num">${e.planSell ? fmt(e.planSell) : "—"}<div class="sub">${CITY_RU[e.to] || ""}${e.planSell ? ` · ожидалось +${fmt((netSell(e.planSell, e.mode, settings.premium) - e.buy) * e.qty)}` : ""}</div></td>
-      <td class="num">${s.sold ? `${s.sold} из ${e.qty}` : "—"}${s.sold ? `<div class="sub">${e.sales.map(x => `${x.qty}×${fmt(x.price)}`).join(", ")}</div>` : ""}</td>
-      <td class="num">${s.sold ? `<b class="${s.profit >= 0 ? "profit" : "risk"}">${s.profit >= 0 ? "+" : ""}${fmt(s.profit)}</b>` : '<span class="muted">в пути</span>'}${s.left && s.sold ? `<div class="sub">осталось ${s.left} шт.</div>` : ""}</td>
+      <td class="num" data-label="Куплено"><b>${e.qty} шт.</b> по ${fmt(e.buy)}<div class="sub">${CITY_RU[e.from] || ""} · всего ${fmt(e.qty * e.buy)}</div></td>
+      <td class="num" data-label="План продажи">${e.planSell ? fmt(e.planSell) : "—"}<div class="sub">${CITY_RU[e.to] || ""}${e.planSell ? ` · ожидалось +${fmt((netSell(e.planSell, e.mode, settings.premium) - e.buy) * e.qty)}` : ""}</div></td>
+      <td class="num" data-label="Продано">${s.sold ? `${s.sold} из ${e.qty}` : "—"}${s.sold ? `<div class="sub">${e.sales.map(x => `${x.qty}×${fmt(x.price)}`).join(", ")}</div>` : ""}</td>
+      <td class="num" data-label="Прибыль">${s.sold ? `<b class="${s.profit >= 0 ? "profit" : "risk"}">${s.profit >= 0 ? "+" : ""}${fmt(s.profit)}</b>` : '<span class="muted">в пути</span>'}${s.left && s.sold ? `<div class="sub">осталось ${s.left} шт.</div>` : ""}</td>
       <td class="num nowrap">${s.left ? `<button class="btn primary small" data-sell="${e.id}">Продал</button>` : "✅"}
         <button class="icon-del" data-del="${e.id}" title="Удалить запись" aria-label="Удалить запись">✕</button></td>
     </tr>
