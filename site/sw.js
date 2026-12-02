@@ -1,5 +1,5 @@
 /* Сервис-воркер: приложение открывается мгновенно и без интернета (цены, конечно, нужны свежие из сети). */
-const VERSION = "v25-toolkit";
+const VERSION = "v26-trade";
 const SHELL = [
   "./", "index.html", "style.css", "i18n.js", "app.js", "craft.js", "my.js", "pvp.js", "route.js", "analytics.js", "market.js", "ideas.js", "account.js", "journal.js", "earn.js", "dashboard.js", "inventory.js", "fishing.json",
   "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png",
@@ -53,7 +53,14 @@ self.addEventListener("periodicsync", event => {
 
 async function checkBackgroundPrice() {
   const cache = await caches.open("albion-background-alert");
-  const entry = await cache.match("background-settings");
+  for (const key of await cache.keys()) {
+    if (!/background-(settings$|rule\/)/.test(new URL(key.url).pathname)) continue;
+    try { await checkRule(cache, key); } catch { /* Retry this rule at the next browser wake-up. */ }
+  }
+}
+
+async function checkRule(cache, key) {
+  const entry = await cache.match(key);
   if (!entry || Notification.permission !== "granted") return;
   const config = await entry.json();
   const hour = new Date().getHours();
@@ -73,11 +80,16 @@ async function checkBackgroundPrice() {
       (config.cond !== "below" || row.city !== "Black Market") && age >= 0 && age <= 6 * 3600000 &&
       row[field] > 0 && (config.cond === "below" ? row[field] <= config.price : row[field] >= config.price);
   });
-  const latest = await cache.match("background-settings");
+  const latest = await cache.match(key);
   if (!latest || (await latest.json()).revision !== config.revision) return;
-  if (rows.length && !config.hit) await self.registration.showNotification(config.label, {
+  const day = new Date().toLocaleDateString("en-CA");
+  if (config.day !== day) { config.day = day; config.sent = 0; }
+  if (rows.length && !config.hit && (config.sent || 0) < (config.limit || 3)) {
+    await self.registration.showNotification(config.label, {
     body: rows[0].city + " · " + rows[0][field], tag: "albion-background-price"
   });
+    config.sent = (config.sent || 0) + 1;
+  }
   config.hit = Boolean(rows.length);
-  await cache.put("background-settings", new Response(JSON.stringify(config)));
+  await cache.put(key, new Response(JSON.stringify(config)));
 }

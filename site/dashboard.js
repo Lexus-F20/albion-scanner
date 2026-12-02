@@ -50,6 +50,15 @@ document.addEventListener("itemsready", () => {
         nameOf(craft.id) + " · +" + fmt(craft.calc.profit);
       $("#advisor-output").append(document.createElement("br"), row.textContent);
     }
+    if (islandEstimate && islandEstimate.minutes > 0 && islandEstimate.profit > 0 &&
+        islandEstimate.server === settings.server && islandEstimate.city === city.value &&
+        Date.now() - islandEstimate.at < 600000 && islandEstimate.capital <= budget &&
+        islandEstimate.minutes <= Number($("#advisor-minutes").value)) {
+      $("#advisor-output").append(document.createElement("br"),
+        (LANG === "en" ? "Island, per cycle: " : "Остров, за цикл: ") + nameOf(islandEstimate.id) + " · +" +
+        fmt(islandEstimate.profit) + " · " + islandEstimate.hours.toFixed(1) + " h · " +
+        fmt(islandEstimate.profit / islandEstimate.minutes) + (LANG === "en" ? "/active min" : "/активную мин"));
+    }
     if (history.length) {
       const hours = history.reduce((sum, entry) => sum + entry.minutes / 60, 0);
       const silver = history.reduce((sum, entry) => sum + entry.net - entry.cost, 0);

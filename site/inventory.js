@@ -111,6 +111,14 @@ document.addEventListener("itemsready", () => {
     renderLines();
   }
   const review = $("#ocr-review"), message = $("#ocr-status");
+  const preview = $("#ocr-preview");
+  $("#ocr-file").addEventListener("change", event => {
+    URL.revokeObjectURL(preview.src);
+    preview.removeAttribute("src");
+    const file = event.target.files[0];
+    preview.hidden = !(file && file.size <= 12 * 1024 * 1024 && ["image/jpeg", "image/png", "image/webp"].includes(file.type));
+    if (!preview.hidden) preview.src = URL.createObjectURL(file);
+  });
   $("#ocr-read").addEventListener("click", async event => {
     const file = $("#ocr-file").files[0];
     if (!file || file.size > 12 * 1024 * 1024) { message.textContent = "Выбери изображение до 12 МБ."; return; }

@@ -6,7 +6,7 @@ let journalView = "active";
 
 const saveJournal = () => store.set("journal", journal);
 const soldQty = e => e.sales.reduce((a, s) => a + s.qty, 0);
-const saleNet = s => netSell(s.price, s.mode, s.prem) * s.qty;
+const saleNet = s => netSell(s.price, s.mode, s.prem) * s.qty - (s.expense || 0);
 
 /* Добавить покупку. Вызывается из «Рейса» (и может вызываться из других вкладок). */
 function addToJournal(entry) {
@@ -96,10 +96,10 @@ function renderJournal() {
     ${list.map(({ e, s }) => `<tr data-id="${e.id}">
       <td><div class="item-cell" style="min-width:0"><img loading="lazy" src="${icon(e.item, e.quality, 48)}" alt="" style="width:36px;height:36px">
         <div>${esc(nameOf(e.item))}<div class="sub">${tierLabel(e.item)} · ${QUALITY_RU[e.quality] || ""} · ${new Date(e.date).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" })}</div></div></div></td>
-      <td class="num"><b>${e.qty} шт.</b> по ${fmt(e.buy)}<div class="sub">${CITY_RU[e.from] || ""} · всего ${fmt(e.qty * e.buy)}</div></td>
-      <td class="num">${e.planSell ? fmt(e.planSell) : "—"}<div class="sub">${CITY_RU[e.to] || ""}${e.planSell ? ` · ожидалось +${fmt((netSell(e.planSell, e.mode, settings.premium) - e.buy) * e.qty)}` : ""}</div></td>
-      <td class="num">${s.sold ? `${s.sold} из ${e.qty}` : "—"}${s.sold ? `<div class="sub">${e.sales.map(x => `${x.qty}×${fmt(x.price)}`).join(", ")}</div>` : ""}</td>
-      <td class="num">${s.sold ? `<b class="${s.profit >= 0 ? "profit" : "risk"}">${s.profit >= 0 ? "+" : ""}${fmt(s.profit)}</b>` : '<span class="muted">в пути</span>'}${s.left && s.sold ? `<div class="sub">осталось ${s.left} шт.</div>` : ""}</td>
+      <td class="num" data-label="Куплено"><b>${e.qty} шт.</b> по ${fmt(e.buy)}<div class="sub">${CITY_RU[e.from] || ""} · всего ${fmt(e.qty * e.buy)}</div></td>
+      <td class="num" data-label="План продажи">${e.planSell ? fmt(e.planSell) : "—"}<div class="sub">${CITY_RU[e.to] || ""}${e.planSell ? ` · ожидалось +${fmt((netSell(e.planSell, e.mode, settings.premium) - e.buy) * e.qty)}` : ""}</div></td>
+      <td class="num" data-label="Продано">${s.sold ? `${s.sold} из ${e.qty}` : "—"}${s.sold ? `<div class="sub">${e.sales.map(x => `${x.qty}×${fmt(x.price)}`).join(", ")}</div>` : ""}</td>
+      <td class="num" data-label="Прибыль">${s.sold ? `<b class="${s.profit >= 0 ? "profit" : "risk"}">${s.profit >= 0 ? "+" : ""}${fmt(s.profit)}</b>` : '<span class="muted">в пути</span>'}${s.left && s.sold ? `<div class="sub">осталось ${s.left} шт.</div>` : ""}</td>
       <td class="num nowrap">${s.left ? `<button class="btn primary small" data-sell="${e.id}">Продал</button>` : "✅"}
         <button class="icon-del" data-del="${e.id}" title="Удалить запись" aria-label="Удалить запись">✕</button></td>
     </tr>
@@ -107,6 +107,8 @@ function renderJournal() {
       <form class="sell-form" data-form="${e.id}">
         <label class="inline-field">Сколько <input type="number" name="qty" min="1" max="${s.left}" value="${s.left}" required></label>
         <label class="inline-field">По цене <input type="number" name="price" min="1" value="${e.planSell || ""}" required></label>
+        <label class="inline-field">${LANG === "en" ? "Expenses for this sale" : "Расходы на эту продажу"} <input type="number" name="expense" min="0" value="0" required></label>
+        <output class="break-even"></output>
         <select name="mode"><option value="instant" ${e.mode === "instant" ? "selected" : ""}>Сразу в заказ</option><option value="order" ${e.mode !== "instant" ? "selected" : ""}>Своим лотом</option></select>
         <span class="muted small">налог ${settings.premium ? "с премом 4%" : "без према 8%"}${" "}— переключается кнопкой «Прем» вверху</span>
         <button class="btn primary small" type="submit">Записать продажу</button>
@@ -138,13 +140,26 @@ function initJournal() {
       journal = journal.filter(x => x.id !== id); saveJournal(); renderJournal();
     }
   });
+  function quote(form) {
+    const entry = journal.find(row => row.id === form.dataset.form);
+    if (!entry || !form.checkValidity()) { form.querySelector("output").textContent = "—"; return; }
+    const qty = Number(form.qty.value), expense = Number(form.expense.value);
+    const threshold = Math.ceil((entry.buy + expense / qty) / netSell(1, form.mode.value, settings.premium));
+    const profit = saleNet({ price: Number(form.price.value), qty, expense, mode: form.mode.value, prem: settings.premium }) - qty * entry.buy;
+    form.querySelector("output").textContent = (LANG === "en" ? "Break-even" : "Безубыточность") + ": " + fmt(threshold) + " · Δ " + fmt(profit);
+  }
+  box.addEventListener("input", event => { if (event.target.form) quote(event.target.form); });
+  box.addEventListener("click", event => {
+    const button = event.target.closest("[data-sell]");
+    if (button) quote(document.getElementById("sell-" + button.dataset.sell).querySelector("form"));
+  });
   box.addEventListener("submit", e => {
     const f = e.target.closest("[data-form]"); if (!f) return;
     e.preventDefault();
     const entry = journal.find(x => x.id === f.dataset.form);
     const left = entry.qty - soldQty(entry);
     const qty = Math.min(left, Math.max(1, +f.qty.value || 0)), price = Math.max(1, +f.price.value || 0);
-    entry.sales.push({ qty, price, mode: f.mode.value, prem: settings.premium, date: new Date().toISOString() });
+    entry.sales.push({ qty, price, expense: Number(f.expense.value), mode: f.mode.value, prem: settings.premium, date: new Date().toISOString() });
     saveJournal(); renderJournal();
   });
   $$("[data-jview]").forEach(b => b.addEventListener("click", () => {

@@ -254,10 +254,10 @@ function diffBadge(p) {
 }
 
 /* ---------------------------------------------------------------- отметка «купил» → журнал */
-function markBought(p, qty, on) {
+function markBought(p, qty, on, actualBuy = p.buy) {
   const k = pkey(p);
   if (on && !routeBought[k]) {
-    addToJournal({ item: p.item, quality: p.quality, qty, buy: p.buy, from: p.from, to: p.to, planSell: p.sell, mode: p.mode });
+    addToJournal({ item: p.item, quality: p.quality, qty, buy: actualBuy, from: p.from, to: p.to, planSell: p.sell, mode: p.mode });
     routeBought[k] = journal[0].id;
   } else if (!on && routeBought[k]) {
     removeJournalEntry(routeBought[k]);
@@ -280,7 +280,7 @@ function drawRoute(recheckedAt) {
     : routeData ? "<p>Выгодных сделок на этом маршруте сейчас нет. Нажми «🔍 Лучшие маршруты» — сайт подскажет, куда ехать.</p>"
     : "<p>Выбери маршрут и нажми <b>«Собрать рейс»</b> или <b>«🔍 Лучшие маршруты»</b>.</p>";
   $("#routeStats").innerHTML = plan.length ? `
-    <div class="stat"><div class="k">Потратишь</div><div class="v">${fmt(cost)}</div></div>
+    <div class="stat"><div class="k">Потратишь</div><div class="v">${fmt(cost)}</div><div class="sub">${LANG === "en" ? "Remaining" : "Остаток"}: ${fmt(rs.budget - cost)} · ${kg(rs.capacity - weight)}</div></div>
     <div class="stat"><div class="k">Чистая прибыль ${settings.premium ? "с премом" : "без према"}</div><div class="v good">+${fmt(profit)}</div><div class="sub">${settings.premium ? "без према" : "с премом"}: +${fmt(plan.reduce((a, p) => a + p.qty * p.profitAlt, 0))}</div></div>
     <div class="stat"><div class="k">Доходность</div><div class="v good">${Math.round(profit / cost * 100)}%</div></div>
     <div class="stat"><div class="k">Серебро в час ≈</div><div class="v">${short(perHour(profit, rs.from, rs.to))}</div>
@@ -301,10 +301,11 @@ function drawRoute(recheckedAt) {
     <td data-label="Купить" class="num"><b>${p.qty} шт.</b><div class="sub">по ${fmt(p.buy)}${p.buyMode === "order" ? " (заказом)" : ""}</div></td>
     <td data-label="Продать" class="num">${fmt(p.sell)}<div class="sub">${p.mode === "instant" ? "сразу в заказ" : "своим лотом"}${p.bmQ ? ` на «${QUALITY_RU[p.bmQ]}»` : ""}</div>${diffBadge(p)}</td>
     <td data-label="Вес" class="num">${kg(p.qty * p.weight)}</td>
-    <td data-label="Продаж/день" class="num">${p.vol >= 10 ? Math.round(p.vol) : p.vol.toFixed(1).replace(".", ",")}</td>
+    <td data-label="Продаж/день" class="num">${p.vol == null ? "—" : p.vol >= 10 ? Math.round(p.vol) : p.vol.toFixed(1).replace(".", ",")}</td>
     <td data-label="Прибыль" class="num"><span class="profit">+${fmt(p.qty * p.profit)}</span>${altProfitLine(p.qty * p.profitAlt)}<div class="sub">${Math.round(p.roi)}%</div></td>
     <td data-label="Купил" class="num route-actions">
       <input type="number" class="qty-input" min="1" value="${p.qty}" aria-label="Сколько купил" title="Сколько штук реально купил">
+      <label>${LANG === "en" ? "Paid per unit" : "Цена покупки"} <input class="actual-buy" type="number" min="1" step="any" value="${routeBought[k] ? journal.find(e => e.id === routeBought[k])?.buy ?? p.buy : p.buy}" ${isBought ? "readonly" : ""} required></label>
       <label class="buy-check" title="Отметь, когда купишь — запишется в «Мои сделки»"><input type="checkbox" data-bought ${isBought ? "checked" : ""}> купил</label>
       ${isBought ? "" : `<button class="icon-del" data-remove title="Убрать из рейса — подберётся замена" aria-label="Убрать из рейса">✕</button>`}
     </td></tr>`;
@@ -384,7 +385,8 @@ function initRoute() {
     const p = routePlan.find(x => x.item === tr.dataset.item && x.quality === +tr.dataset.q);
     if (e.target.closest("[data-remove]")) { routeExcluded.add(pkey(p)); drawRoute(); return; }
     if (e.target.matches("[data-bought]")) {
-      markBought(p, Math.max(1, +tr.querySelector(".qty-input").value || p.qty), e.target.checked);
+      if (!tr.querySelector(".actual-buy").reportValidity()) { e.target.checked = false; return; }
+      markBought(p, Math.max(1, +tr.querySelector(".qty-input").value || p.qty), e.target.checked, Number(tr.querySelector(".actual-buy").value));
       drawRoute(); return;
     }
     if (e.target.closest("input, button, label")) return;
@@ -399,7 +401,7 @@ function initRoute() {
   $("#routeAddAll").addEventListener("click", () => {
     $$("#routeTable tbody tr").forEach(tr => {
       const p = routePlan.find(x => x.item === tr.dataset.item && x.quality === +tr.dataset.q);
-      if (p && !routeBought[pkey(p)]) markBought(p, Math.max(1, +tr.querySelector(".qty-input").value || p.qty), true);
+      if (p && !routeBought[pkey(p)] && tr.querySelector(".actual-buy").reportValidity()) markBought(p, Math.max(1, +tr.querySelector(".qty-input").value || p.qty), true, Number(tr.querySelector(".actual-buy").value));
     });
     drawRoute();
   });
