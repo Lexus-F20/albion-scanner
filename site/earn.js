@@ -2,6 +2,7 @@
 /* Вкладка «Крафт» → Зачарование, Трансмутация, Ферма. Данные — extra.json (собирается из файлов игры). */
 
 let EXTRA = null;
+let islandEstimate = null;
 const EN_DEFAULTS = {
   groups: ["weapons", "armor"], tiers: [4, 5, 6], buyCity: "cheapest", sellCity: "best", sellMode: "order", maxAge: 24,
   tBuyCity: "cheapest", tSellCity: "best", fBuyCity: "cheapest", fSellCity: "best", fFocus: false, fMult: 1,
@@ -211,6 +212,7 @@ async function farmScan() {
       <td data-label="Взрослый" class="num">${a.grownPrice ? fmt(a.grownPrice) : "—"}<div class="sub">потомство ${Math.round(a.offspring * 100)}%</div></td>
       <td data-label="Вырастить и продать" class="num">${a.raise != null ? `<span class="${a.raise > 0 ? "profit" : "risk"}">${a.raise > 0 ? "+" : ""}${fmt(a.raise)}</span>` : "—"}</td>
       <td data-label="Продукция в день" class="num">${a.daily != null ? `<span class="${a.daily > 0 ? "profit" : "risk"}">${a.daily > 0 ? "+" : ""}${fmt(a.daily)}</span><div class="sub">${a.product.map(y => `${(y[1] * mult).toFixed(0)} ${esc(nameOf(y[0]))}`).join(", ")}</div>` : "—"}</td></tr>`).join("");
+    const market = { server: settings.server, city: en.fSellCity, at: Date.now() };
     const plans = [
       ...plants.filter(p => p.seedPrice > 0 && p.crop > 0).map(p => ({id:p.seed, profit:p.profit, hours:p.grow / 3600})),
       ...animals.filter(a => a.raise != null).map(a => ({id:a.baby, profit:a.raise, hours:a.grow / 3600})),
@@ -220,6 +222,7 @@ async function farmScan() {
     function updatePlan() {
       const plan = plans[Number(select.value)], seats = Number($("#island-count").value);
       const capital = Number($("#island-capital").value), output = $("#island-output");
+      islandEstimate = null;
       if (!plan || !planForm.checkValidity()) { output.textContent = "—"; return; }
       const profit = plan.profit * seats;
       const days = profit > 0 ? Math.ceil(capital / profit) * plan.hours / 24 : null;
@@ -227,6 +230,7 @@ async function farmScan() {
         ? `Profit per cycle: ${fmt(profit)} · Payback (days): ${days == null ? "—" : days.toFixed(1)}`
         : `Прибыль за цикл: ${fmt(profit)} · Окупаемость, дн.: ${days == null ? "—" : days.toFixed(1)}`;
       const minutes = Number($("#island-active").value);
+      islandEstimate = { ...market, profit, minutes, hours: plan.hours, capital, id: plan.id };
       if (minutes > 0) output.textContent += " · " + fmt(profit / minutes) + (LANG === "en" ? " silver/active minute" : " серебра/мин активной работы");
     }
     planForm.oninput = updatePlan;

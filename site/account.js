@@ -277,8 +277,8 @@ function drawBank() {
         ${[...pending, ...paid.slice(-50)].map(r => `<tr class="${r.paid ? "muted" : ""}"><td><b>${esc(r.player)}</b></td><td class="num">${fmt(r.amount)}</td>
           <td>${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.reason || "килборд")}</a>` : esc(r.reason || "")}</td>
           <td class="nowrap">${new Date(r.date).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" })}</td>
-          <td>${r.paid ? "✅ выдано" : "⏳ ждёт"}</td>
-          ${off ? `<td class="num nowrap">${r.paid ? "" : `<button class="btn primary small" data-pay="${r.id}">Выдать</button>`} <button class="icon-del" data-delr="${r.id}" aria-label="Удалить">✕</button></td>` : ""}</tr>`).join("")}
+          <td>${r.paid ? "✅ выдано" : r.declined ? esc((LANG === "en" ? "Declined: " : "Отклонено: ") + r.declined) : "⏳ ждёт"}</td>
+          ${off ? `<td class="num nowrap">${r.paid || r.declined ? "" : `<button class="btn primary small" data-pay="${esc(r.id)}">Выдать</button> <button class="btn ghost small" data-decline="${esc(r.id)}">${LANG === "en" ? "Decline" : "Отклонить"}</button>`} <button class="icon-del" data-delr="${r.id}" aria-label="Удалить">✕</button></td>` : ""}</tr>`).join("")}
       </tbody></table></div>` : `<p class="muted">Очередь пуста. Офицер может добавить заявку вручную или из расчёта регира битвы («🏦 В очередь регира»).</p>`}</div>
     <div class="panel"><h3>💰 Казна</h3>
       ${off ? `<form class="watch-form" id="ledgerAdd"><select name="type"><option value="in">Пополнение</option><option value="out">Расход</option></select>
@@ -297,8 +297,15 @@ function initBank() {
     if (t.dataset.copy) { try { await navigator.clipboard.writeText(t.dataset.copy); t.textContent = "✓ Скопировано"; } catch { prompt("Ссылка:", t.dataset.copy); } return; }
     if (!bank) return;
     if (t.id === "bankReload") { await loadBank(bank.id); drawBank(); }
+    if (t.dataset.decline && bank.officer) {
+      const reason = prompt(LANG === "en" ? "Reason for declining this claim" : "Причина отклонения заявки")?.trim();
+      if (reason) saveBank(d => {
+        d.regear = d.regear.map(r => r.id === t.dataset.decline && !r.paid && !r.declined
+          ? { ...r, declined: reason.slice(0, 250) } : r);
+      });
+    }
     if (t.dataset.pay) saveBank(d => {
-      const r = d.regear.find(x => x.id === t.dataset.pay); if (!r || r.paid) return;
+      const r = d.regear.find(x => x.id === t.dataset.pay); if (!r || r.paid || r.declined) return;
       d.regear = d.regear.map(x => x.id === r.id ? { ...x, paid: true, paidAt: Date.now() } : x);
       d.ledger.push({ id: r.id, type: "out", amount: r.amount, who: r.player, note: "Регир" + (r.reason ? ": " + r.reason : ""), date: Date.now() });
     });
