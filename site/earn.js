@@ -226,6 +226,8 @@ async function farmScan() {
       output.textContent = LANG === "en"
         ? `Profit per cycle: ${fmt(profit)} · Payback (days): ${days == null ? "—" : days.toFixed(1)}`
         : `Прибыль за цикл: ${fmt(profit)} · Окупаемость, дн.: ${days == null ? "—" : days.toFixed(1)}`;
+      const minutes = Number($("#island-active").value);
+      if (minutes > 0) output.textContent += " · " + fmt(profit / minutes) + (LANG === "en" ? " silver/active minute" : " серебра/мин активной работы");
     }
     planForm.oninput = updatePlan;
     planForm.onsubmit = event => event.preventDefault();

@@ -466,6 +466,7 @@
       <div id="fmResult" hidden>
         <form class="panel watch-form" id="island-plan"><label>Производство <select id="island-product"></select></label>
           <label>Количество мест <input id="island-count" type="number" min="1" max="10000" value="9" required></label>
+          <label>Минут активной работы за цикл <input id="island-active" type="number" min="1" step="1"></label>
           <label>Вложения в остров <input id="island-capital" type="number" min="0" value="0" required></label>
           <output id="island-output"></output></form>
         <h3 style="margin:8px 0">🌱 Огород и травы</h3>
@@ -621,6 +622,7 @@
         <h3>🔔 Отслеживание цен</h3>
         <p class="muted small-note">Сайт проверяет цены каждые 5 минут, пока вкладка открыта, и присылает уведомление.</p>
         <details class="tool-details" id="background-panel" hidden><summary>Фоновая проверка цены</summary>
+          <label>Уведомлений по правилу в сутки <input id="background-limit" type="number" min="1" max="24" value="3" required></label>
           <select id="background-watch" aria-label="Целевая цена"></select>
           <label>Тихие часы с <input type="number" id="quiet-start" min="0" max="23" value="22"></label>
           <label>до <input type="number" id="quiet-end" min="0" max="23" value="8"></label>
@@ -717,6 +719,7 @@
     </div></div>
     <div class="panel">
       <details class="tool-details"><summary>Импорт скриншота</summary>
+        <img id="ocr-preview" hidden alt="" style="max-width:100%;max-height:45vh;object-fit:contain">
         <label>PNG / JPEG / WebP <input type="file" id="ocr-file" accept="image/png,image/jpeg,image/webp"></label>
         <button type="button" class="btn ghost" id="ocr-read">Распознать текст</button>
         <p id="ocr-status" role="status"></p>

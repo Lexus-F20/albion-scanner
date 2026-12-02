@@ -252,7 +252,7 @@ function findDeals(prices, s, now = new Date()) {
           if (profit < s.minProfit || roi < s.minRoi || roi > s.maxRoi) continue;
           out.push({ item, quality: +q, from: src, to: dst, mode: o.mode, buy: buy.price, sell: o.sell,
                      profit, roi, profitAlt: netSell(o.sell, o.mode, !s.premium) - buy.price, bmQ: o.bmQ,
-                     age: Math.max(buy.age, o.age), risky, key: `${item}|${q}|${src}|${dst}|${o.mode}` });
+                     buyAge: buy.age, sellAge: o.age, age: Math.max(buy.age, o.age), risky, key: `${item}|${q}|${src}|${dst}|${o.mode}` });
         }
       }
     }
@@ -455,13 +455,14 @@ function renderDeals(scanTime) {
       <td><div class="item-cell"><img loading="lazy" src="${icon(d.item, d.quality)}" alt="">
         <div><div class="item-name">${esc(nameOf(d.item))} ${newKeys.has(d.key) && lastScanTime ? '<span class="tag new">новая</span>' : ""}</div>
         <div class="sub">${tierLabel(d.item)} · ${QUALITY_RU[d.quality]}</div></div></div></td>
-      <td data-label="Купить">${CITY_RU[d.from]}<div class="price">${fmt(d.buy)}</div><button type="button" class="btn ghost small" data-share-deal="${esc(share)}">Поделиться</button></td>
+      <td data-label="Купить">${CITY_RU[d.from]}<div class="price">${fmt(d.buy)}</div><button type="button" class="btn ghost small" data-route-deal="${esc(d.key)}">${LANG === "en" ? "Add to trip" : "В рейс"}</button><button type="button" class="btn ghost small" data-share-deal="${esc(share)}">Поделиться</button></td>
       <td data-label="Продать">${CITY_RU[d.to]}<div class="price">${fmt(d.sell)}</div><div class="sub">${mode}${d.bmQ ? ` на «${QUALITY_RU[d.bmQ]}»` : ""}</div></td>
       <td data-label="Прибыль" class="num"><span class="profit">+${fmt(d.profit)}</span>${altProfitLine(d.profitAlt)}${d.risky ? '<div class="risk">⚠️ опасный путь</div>' : ""}${d.warn && d.warn.length ? `<div class="risk" title="${esc(d.warn.join("\n"))}">❗ ${esc(d.warn[0].split(" — ")[0])}</div>` : ""}</td>
       <td data-label="Доходность" class="num">${Math.round(d.roi)}%</td>
       <td data-label="Продаж в день" class="num">${d.vol == null ? '<span class="muted">—</span>' : d.vol >= 10 ? Math.round(d.vol) : d.vol.toFixed(1).replace(".", ",")}</td>
       <td data-label="Данные" class="num ${d.age > 2 ? "old" : ""}">${ago(d.age)}
         <details class="deal-confidence"><summary>${confidence.score}/100</summary>
+          <div class="sub">${d.buyAge == null ? "" : CITY_RU[d.from] + ": " + ago(d.buyAge) + " · " + CITY_RU[d.to] + ": " + ago(d.sellAge)}</div>
           <div class="sub">Свежесть: ${confidence.freshness}/60 · Спрос: ${confidence.liquidity}/40 · Штраф: −${confidence.warnings}</div>
           <div class="sub">${d.vol == null ? "Объём продаж не проверен" : "Оценка по данным рынка"}</div>
         </details></td>
@@ -760,10 +761,25 @@ function drawHistoryTable() {
   const t = $("#historyTable");
   if (!historyData.length) { t.innerHTML = ""; return; }
   const times = [...new Set(historyData.flatMap(s => s.points.map(p => p.t)))].sort((a, b) => b - a);
-  t.innerHTML = `<thead><tr><th>Дата</th>${historyData.map(s => `<th class="num">${CITY_RU[s.city]}</th>`).join("")}</tr></thead><tbody>` +
-    times.map(tm => `<tr><td>${new Date(tm).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: historyRange <= 7 ? "2-digit" : undefined, minute: historyRange <= 7 ? "2-digit" : undefined })}</td>${historyData.map(s => {
-      const p = s.points.find(p => p.t === tm); return `<td class="num">${p ? fmt(p.v) : "—"}</td>`;
-    }).join("")}</tr>`).join("") + "</tbody>";
+  const samples = historyData.map(series => new Map(series.points.map(p => [p.t, p.v])));
+  const spread = historyData.map(series => {
+    const prices = series.points.map(p => p.v).filter(v => Number.isFinite(v) && v > 0);
+    if (prices.length < 2) return "—";
+    const mean = prices.reduce((a,b) => a+b, 0) / prices.length;
+    return (100 * Math.sqrt(prices.reduce((a,v) => a + (v - mean) ** 2, 0) / prices.length) / mean).toFixed(1) + "%";
+  });
+  const body = times.map(tm => {
+    const prices = samples.map(city => city.get(tm));
+    const valid = prices.filter(v => Number.isFinite(v) && v > 0);
+    const low = Math.min(...valid), high = Math.max(...valid);
+    const date = new Date(tm).toLocaleString(LOCALE, {day:"2-digit", month:"2-digit", hour: historyRange <= 7 ? "2-digit" : undefined, minute: historyRange <= 7 ? "2-digit" : undefined});
+    return `<tr><td>${date}</td>${prices.map(v => {
+      const color = high > low && v > 0 ? `background:rgba(190,147,48,${(0.08 + 0.32 * (v-low)/(high-low)).toFixed(2)})` : "";
+      return `<td class="num" style="${color}">${v > 0 ? fmt(v) : "—"}</td>`;
+    }).join("")}</tr>`;
+  });
+  t.innerHTML = `<caption>${LANG === "en" ? "Darker gold indicates a higher city price at the same time. CV is price dispersion relative to the mean." : "Чем насыщеннее золотой фон, тем выше цена города в этот момент. CV — разброс цен относительно среднего за период."}</caption><thead><tr><th>Дата</th>${historyData.map(s => `<th class="num">${CITY_RU[s.city]}</th>`).join("")}</tr></thead><tbody><tr><th>CV</th>${spread.map(v => `<td class="num">${v}</td>`).join("")}</tr>${body.join("")}</tbody>`;
+
 }
 
 let resizeT;
@@ -822,6 +838,17 @@ function initDealsUI() {
   }));
   $("#moreBtn").addEventListener("click", () => { view.shown += 100; renderDeals(); });
   $("#dealsTable tbody").addEventListener("click", e => {
+    const transfer = e.target.closest("[data-route-deal]");
+    if (transfer) {
+      const deal = deals.find(row => row.key === transfer.dataset.routeDeal);
+      if (!deal) return;
+      if (rs.from !== deal.from || rs.to !== deal.to) selectPair(deal.from, deal.to);
+      routeDeals = [deal, ...routeDeals.filter(row => pkey(row) !== pkey(deal))];
+      routeExcluded.delete(pkey(deal));
+      drawRoute();
+      location.hash = "#route";
+      return;
+    }
     const share = e.target.closest("[data-share-deal]");
     if (share) {
       share.dataset.label ||= share.textContent;

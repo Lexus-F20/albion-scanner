@@ -255,14 +255,15 @@ document.addEventListener("itemsready", async () => {
   const status = $("#background-status");
   $("#background-on").onclick = async () => {
     const watch = watches[Number($("#background-watch").value)];
-    if (!watch || !$("#quiet-start").checkValidity() || !$("#quiet-end").checkValidity()) return;
+    if (!watch || !$("#background-limit").checkValidity() || !$("#quiet-start").checkValidity() || !$("#quiet-end").checkValidity()) return;
     try {
       if (await Notification.requestPermission() !== "granted") { status.textContent = "Нет разрешения на уведомления."; return; }
       const cache = await caches.open("albion-background-alert");
       const config = {...watch, q: watch.q || 1, label: nameOf(watch.id), server: settings.server,
-        start: Number($("#quiet-start").value), end: Number($("#quiet-end").value), hit:false, revision:crypto.randomUUID()};
+        limit: Number($("#background-limit").value), start: Number($("#quiet-start").value), end: Number($("#quiet-end").value), hit:false, revision:crypto.randomUUID()};
       await registration.periodicSync.register("albion-price-alert", {minInterval: 3600000});
-      await cache.put("background-settings", new Response(JSON.stringify(config)));
+      const ruleKey = "background-rule/" + encodeURIComponent(JSON.stringify([config.server, config.id, config.q, config.city, config.cond]));
+      await cache.put(ruleKey, new Response(JSON.stringify(config)));
       status.textContent = "Фоновая проверка включена.";
     } catch { status.textContent = "Браузер не разрешил фоновую проверку."; }
   };

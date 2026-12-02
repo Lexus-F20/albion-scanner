@@ -298,9 +298,9 @@ function initBank() {
     if (!bank) return;
     if (t.id === "bankReload") { await loadBank(bank.id); drawBank(); }
     if (t.dataset.pay) saveBank(d => {
-      const r = d.regear.find(x => x.id === t.dataset.pay); if (!r) return;
+      const r = d.regear.find(x => x.id === t.dataset.pay); if (!r || r.paid) return;
       d.regear = d.regear.map(x => x.id === r.id ? { ...x, paid: true, paidAt: Date.now() } : x);
-      d.ledger.push({ id: rid(), type: "out", amount: r.amount, who: r.player, note: "Регир" + (r.reason ? ": " + r.reason : ""), date: Date.now() });
+      d.ledger.push({ id: r.id, type: "out", amount: r.amount, who: r.player, note: "Регир" + (r.reason ? ": " + r.reason : ""), date: Date.now() });
     });
     if (t.dataset.delr) saveBank(d => { d.regear = d.regear.filter(x => x.id !== t.dataset.delr); });
     if (t.dataset.dell) saveBank(d => { d.ledger = d.ledger.filter(x => x.id !== t.dataset.dell); });
