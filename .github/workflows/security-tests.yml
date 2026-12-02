@@ -86,3 +86,11 @@ jobs:
           path: |
             app/android/app/build/outputs/apk/debug/*.apk
             app/android/app/build/outputs/bundle/release/*.aab
+
+      - working-directory: app/android
+        run: bash gradlew -Pstandalone assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: standalone-unsigned
+          path: app/android/app/build/outputs/apk/release/*unsigned.apk
+          if-no-files-found: error

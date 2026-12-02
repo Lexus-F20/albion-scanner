@@ -1,7 +1,7 @@
 /* Сервис-воркер: приложение открывается мгновенно и без интернета (цены, конечно, нужны свежие из сети). */
-const VERSION = "v26-trade";
+const VERSION = "v27-purchase-fix";
 const SHELL = [
-  "./", "index.html", "style.css", "i18n.js", "app.js", "craft.js", "my.js", "pvp.js", "route.js", "analytics.js", "market.js", "ideas.js", "account.js", "journal.js", "earn.js", "dashboard.js", "inventory.js", "fishing.json",
+  "./", "index.html", "style.css", "i18n.js", "app.js?v=buy-ideas-2", "craft.js", "my.js", "pvp.js", "route.js", "analytics.js", "market.js", "ideas.js", "account.js", "journal.js", "earn.js", "dashboard.js", "inventory.js", "fishing.json",
   "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png",
 ];
 
@@ -20,7 +20,7 @@ self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
   // прокси к API игры (/gi/...) и любые запросы с параметрами — только из сети, иначе вернётся чужой ответ
-  if (/^\/(?:gi|api)(?:\/|$)/.test(url.pathname) || (url.search && e.request.mode !== "navigate")) return;
+  if (/^\/(?:gi|api)(?:\/|$)/.test(url.pathname) || (url.search && e.request.mode !== "navigate" && !SHELL.includes(url.pathname.slice(1) + url.search))) return;
   const cachePromise = caches.open(VERSION).catch(() => null);
   const cachedPromise = cachePromise.then(cache => cache ? cache.match(e.request, { ignoreSearch: e.request.mode === "navigate" }).catch(() => null) : null);
   const fresh = cachedPromise.then(async cached => {

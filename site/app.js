@@ -82,7 +82,7 @@ async function loadItems() {
 }
 
 function selectItems(s) {
-  const rx = s.categories.map(c => CATEGORIES[c][1]);
+  const rx = s.categories.filter(c => Object.hasOwn(CATEGORIES, c)).map(c => CATEGORIES[c][1]);
   const tiers = new Set(s.tiers), ench = new Set(s.enchants);
   return Object.keys(ITEMS).filter(id => tiers.has(tierOf(id)) && ench.has(enchOf(id)) && rx.some(r => r.test(id)));
 }
@@ -272,11 +272,13 @@ async function recommendPurchases() {
   const panel = $("#buyIdeas"), button = $("#buyIdeasBtn"), en = LANG === "en";
   const config = {...settings, to:[...new Set([...settings.to, "Black Market"])], modes:[...new Set([...settings.modes, "instant"])]};
   const signature = JSON.stringify(settings);
-  const items = selectItems(config);
+
   panel.hidden = false;
   panel.textContent = en ? "Checking market prices…" : "Проверяю рыночные цены…";
   button.disabled = true;
   try {
+    if (!Object.keys(ITEMS).length) await loadItems();
+    const items = selectItems(config);
     if (!items.length || !config.qualities.length || !config.from.length) {
       panel.textContent = en ? "Select items, qualities and a purchase city." : "Выбери предметы, качество и город покупки.";
       return;
@@ -284,7 +286,9 @@ async function recommendPurchases() {
     const failed = [];
     // Lower-quality Black Market orders can accept higher-quality gear.
     const qualities = Array.from({length: Math.max(...config.qualities)}, (_, i) => i + 1);
-    const prices = await fetchPrices(items, qualities, null, CITIES, failed);
+    const prices = await fetchPrices(items, qualities, (done, total) => {
+      panel.textContent = (en ? "Checking market prices" : "Проверяю рыночные цены") + ": " + done + " / " + total;
+    }, CITIES, failed);
     const offers = findDeals(prices, config).filter(d => config.qualities.includes(d.quality) &&
       d.profit > 0 && (config.modes.includes(d.mode)) && (d.to === "Black Market" || settings.modes.includes(d.mode)));
     if (config.minVolume > 0) await enrichDeals(offers);
