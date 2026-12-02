@@ -54,6 +54,23 @@ const { chromium } = require("playwright");
     await page.locator("#ocr-review").fill("T4_BAG | 2 | 1");
     await page.locator("#ocr-import").tap();
     await page.getByText("Импорт завершён", {exact:true}).waitFor();
+    const fishId = "T4_FISH_FRESHWATER_ALL_COMMON";
+    await page.locator("#ocr-review").fill(fishId + " | 2 | 1");
+    await page.locator("#ocr-import").tap();
+    await page.route(/albion-online-data\.com.*FISH/, route => {
+      const now = new Date().toISOString();
+      return route.fulfill({ json: ["Bridgewatch","Martlock"].flatMap((city, i) =>
+        [fishId, "T1_FISHCHOPS"].map(item_id => ({item_id, city, quality:1,
+          buy_price_max: 100 + i * 50, buy_price_max_date:now}))) });
+    });
+    await page.locator("#fish-panel summary").tap();
+    await page.locator("#inventory-value-form button").tap();
+    await page.locator("#fish-results [data-catch]").first().tap();
+    await page.locator("#catchRoute").waitFor();
+    assert.match(await page.locator("#catchRoute").innerText(), /× 2/);
+    await page.locator("#catchRoute select").selectOption("Bridgewatch");
+    await page.locator("#catchRoute input").fill("10");
+    assert.match(await page.locator("#catchRoute [role=status]").innerText(), /86/);
     await page.goto(base + "/market/t4_bag/");
     await page.getByRole("link",{name:"Цены в Азии"}).tap();
     await page.locator("#pricesTable tbody").getByText("Бриджуотч").waitFor();
@@ -79,6 +96,7 @@ const { chromium } = require("playwright");
     await page.locator(".deal-confidence summary").first().tap();
     await page.getByText("Свежесть: 60/60", {exact:false}).first().waitFor();
     assert.equal(await page.locator("#tab-deals").isVisible(), true);
+    assert.match(await page.locator("#scanDetails").innerText(), /Предметов в ответе/);
     const share = page.locator("[data-share-deal]").first();
     await share.tap();
     await page.getByText("✓ Ссылка скопирована", {exact:true}).waitFor();
