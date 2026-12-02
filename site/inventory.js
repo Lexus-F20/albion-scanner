@@ -110,6 +110,78 @@ document.addEventListener("itemsready", () => {
     invalidate();
     renderLines();
   }
+  const review = $("#ocr-review"), message = $("#ocr-status");
+  $("#ocr-read").addEventListener("click", async event => {
+    const file = $("#ocr-file").files[0];
+    if (!file || file.size > 12 * 1024 * 1024) { message.textContent = "Выбери изображение до 12 МБ."; return; }
+    const button = event.currentTarget;
+    button.disabled = true;
+    let worker;
+    try {
+      message.textContent = "Загружаю модуль распознавания…";
+      if (!window.Tesseract) await new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js";
+        script.integrity = "sha384-r1ru3tcf6FhnCFR4B7pIFG+BhFF9LlFtz/P1y4pblWn3AGs9y3lBx5SKLNf4+rED";
+        script.crossOrigin = "anonymous";
+        script.onload = resolve;
+        script.onerror = reject;
+        document.head.append(script);
+      });
+      worker = await Tesseract.createWorker("rus+eng");
+      const { data } = await worker.recognize(file);
+      const names = new Map();
+      for (const [id, labels] of Object.entries(ITEMS)) {
+        for (const label of new Set([id, ...labels].filter(Boolean))) {
+          const key = label.trim().toLowerCase();
+          if (!names.has(key)) names.set(key, id);
+          else if (names.get(key) !== id) names.set(key, null);
+        }
+      }
+      review.value = data.text.trim().split(/\r?\n/).filter(line => line.trim()).map(line => {
+        const match = line.trim().match(/^(.+?)\s+[x×х]?\s*(\d+)$/i);
+        const recognized = (match ? match[1] : line).trim();
+        const candidate = recognized.toUpperCase().replace(/\s+/g, "_");
+        const id = Object.hasOwn(ITEMS, candidate) ? candidate : names.get(recognized.toLowerCase());
+        return id ? [id, match ? match[2] : 1, 1].join(" | ") : line.trim();
+      }).join("\n");
+      message.textContent = "Проверь названия, количество и качество.";
+    } catch { message.textContent = "Распознавание недоступно. Строки можно ввести вручную."; }
+    finally { button.disabled = false; if (worker) await worker.terminate(); }
+  });
+  $("#ocr-import").addEventListener("click", () => {
+    const next = lines.map(line => ({ ...line }));
+    const rows = review.value.trim().split(/\r?\n/);
+    const names = new Map();
+    for (const [id, labels] of Object.entries(ITEMS)) {
+      for (const label of labels.filter(Boolean)) {
+        const key = label.toLowerCase();
+        if (!names.has(key)) names.set(key, id);
+        else if (names.get(key) !== id) names.set(key, null);
+      }
+    }
+    for (const [i, row] of rows.entries()) {
+      const fields = row.split("|").map(field => field.trim());
+      const name = fields[0];
+      const id = Object.hasOwn(ITEMS, name.toUpperCase()) ? name.toUpperCase() : names.get(name.toLowerCase());
+      const quantity = Number(fields[1]), quality = Number(fields[2]);
+      if (!id || fields.length !== 3 || !Number.isSafeInteger(quantity) || quantity <= 0 ||
+          !Number.isInteger(quality) || quality < 1 || quality > 5) {
+        message.textContent = (LANG === "en" ? "Check row " : "Проверь строку ") + (i + 1);
+        return;
+      }
+      const existing = next.find(line => line.id === id && line.quality === quality);
+      if (existing) existing.quantity += quantity;
+      else next.push({id, quality, quantity});
+    }
+    if (next.length > 100 || next.some(line => line.quantity > 1000000)) {
+      message.textContent = "Максимум 100 позиций и 1 000 000 единиц на позицию."; return;
+    }
+    lines = next;
+    save();
+    review.value = "";
+    message.textContent = LANG === "en" ? "Imported" : "Импорт завершён";
+  });
   $("#inventory-form").addEventListener("submit", event => {
     event.preventDefault();
     const id = input.dataset.id;

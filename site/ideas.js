@@ -99,7 +99,11 @@ async function priceBuild() {
   if (!items.length) { box.innerHTML = `<p class="muted small-note">Выбери хотя бы одну вещь. Можно открыть билд из «🔥 Популярные билды».</p>`; return; }
   box.innerHTML = `<p class="muted">Загружаю цены…</p>`;
   const ids = [...new Set(items.map(([, id]) => id))];
-  const prices = await fetchPrices(ids, [buildState.q]);
+  const alternatives = new Map(ids.map(id => [id, id.replace(/^T([5-8])_/, (_, tier) => "T" + (Number(tier) - 1) + "_")])
+    .filter(([id, alt]) => alt !== id && Object.hasOwn(ITEMS, alt)));
+  let prices;
+  try { prices = await fetchPrices([...new Set([...ids, ...alternatives.values()])], [buildState.q]); }
+  catch { box.textContent = "Не удалось загрузить цены."; return; }
   const now = Date.now(), byCity = {};
   const rows = items.map(([slot, id]) => {
     let best = null;
@@ -109,17 +113,21 @@ async function priceBuild() {
       (byCity[p.city] = byCity[p.city] || {})[slot] = p.sell_price_min;
       if (!best || p.sell_price_min < best.price) best = { price: p.sell_price_min, city: p.city };
     }
-    return { slot, id, best };
+    const alt = alternatives.get(id);
+    const cheaper = best && alt && prices.filter(p => p.item_id === alt && p.city !== "Black Market" &&
+      p.sell_price_min > 0 && p.sell_price_min < best.price && now - parseDate(p.sell_price_min_date) <= 48 * 36e5)
+      .sort((a,b) => a.sell_price_min - b.sell_price_min)[0];
+    return { slot, id, best, alt, cheaper };
   });
   const total = rows.reduce((a, r) => a + (r.best ? r.best.price : 0), 0);
   const cities = Object.entries(byCity).filter(([, m]) => Object.keys(m).length === rows.length)
     .map(([c, m]) => ({ c, sum: Object.values(m).reduce((a, v) => a + v, 0) })).sort((a, b) => a.sum - b.sum);
   box.innerHTML = `<div class="calc-result" style="margin-top:14px">
-      <div class="stat"><div class="k">Комплект, если брать где дешевле</div><div class="v">${fmt(total)}</div></div>
+      <div class="stat"><div class="k">Комплект, если брать где дешевле</div><div class="v">${rows.every(r => r.best) ? fmt(total) : "—"}</div></div>
       ${cities[0] ? `<div class="stat"><div class="k">Всё в одном городе</div><div class="v">${fmt(cities[0].sum)}</div><div class="sub">${CITY_RU[cities[0].c]}</div></div>` : ""}
     </div>
     <div class="table-wrap flat"><table class="prices"><thead><tr><th>Слот</th><th>Вещь</th><th class="num">Дешевле всего</th></tr></thead><tbody>
-      ${rows.map(r => `<tr><td>${SLOTS_RU[r.slot]}</td><td><div class="item-cell" style="min-width:0"><img loading="lazy" src="${icon(r.id, buildState.q, 48)}" alt="" style="width:32px;height:32px"><span>${esc(nameOf(r.id))} <span class="muted">${tierLabel(r.id)}</span></span></div></td>
+      ${rows.map(r => `<tr><td>${SLOTS_RU[r.slot]}</td><td><div class="item-cell" style="min-width:0"><img loading="lazy" src="${icon(r.id, buildState.q, 48)}" alt="" style="width:32px;height:32px"><span>${esc(nameOf(r.id))} <span class="muted">${tierLabel(r.id)}</span>${r.cheaper ? `<small class="sub">${esc(nameOf(r.alt))} · ${fmt(r.cheaper.sell_price_min)} · ${CITY_RU[r.cheaper.city]}</small>` : ""}</span></div></td>
         <td class="num">${r.best ? `${fmt(r.best.price)}<div class="sub">${CITY_RU[r.best.city]}</div>` : '<span class="muted">нет свежей цены</span>'}</td></tr>`).join("")}
     </tbody></table></div>
     ${cities.length > 1 ? `<p class="muted small-note">По городам: ${cities.map(x => `${CITY_RU[x.c]} — ${short(x.sum)}`).join(" · ")}</p>` : ""}`;

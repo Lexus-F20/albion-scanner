@@ -411,3 +411,12 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
 
 .deal-confidence summary { cursor: pointer; color: var(--text); }
 .deal-confidence .sub { white-space: normal; }
+
+.page > .page-head, .pvp-head { border-inline-start: 3px solid var(--accent); padding-inline-start: 14px; }
+.tool-details { margin-block: 12px; }
+.tool-details summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 650; }
+.tool-details textarea { display: block; width: 100%; margin-block: 8px; background: var(--surface); color: var(--text); }
+.table-wrap tbody tr:focus-within { outline: 1px solid var(--accent); outline-offset: -1px; }
+@media (hover: hover) { .table-wrap tbody tr:hover { background-color: var(--surface-2); } }
+@media (prefers-reduced-motion: no-preference) { .page:not([hidden]) { animation: section-in .15s ease-out; } }
+@keyframes section-in { from { opacity: .8; } to { opacity: 1; } }

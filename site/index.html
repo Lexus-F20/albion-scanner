@@ -73,6 +73,14 @@
         <fieldset><legend>Показывать на главной</legend><div id="dashboard-controls"></div></fieldset>
       </details>
     </div>
+    <details class="panel tool-details"><summary>Подобрать торговый рейс</summary>
+      <form class="watch-form" id="advisor-form"><label>Капитал <input id="advisor-budget" type="number" min="1" required></label>
+        <label>Доступное время, мин <input id="advisor-minutes" type="number" min="1" required></label>
+        <label>Город отправления <select id="advisor-city"></select></label>
+        <label><input id="advisor-safe" type="checkbox" checked> Только безопасные маршруты</label>
+        <button class="btn primary">Сравнить</button></form>
+      <p id="advisor-output" role="status"></p><a href="#route">Открыть планировщик</a>
+    </details>
     <div class="dashboard-grid">
       <article class="panel dashboard-card" data-widget="deals">
         <h2>Лучшие сделки</h2><p id="dashboard-deals" class="dashboard-value">—</p>
@@ -456,6 +464,10 @@
       <div id="fmProgress" class="progress" hidden><div class="progress-bar"></div><span class="progress-text"></span></div>
       <div id="fmSummary" class="summary" style="margin-top:14px"></div>
       <div id="fmResult" hidden>
+        <form class="panel watch-form" id="island-plan"><label>Производство <select id="island-product"></select></label>
+          <label>Количество мест <input id="island-count" type="number" min="1" max="10000" value="9" required></label>
+          <label>Вложения в остров <input id="island-capital" type="number" min="0" value="0" required></label>
+          <output id="island-output"></output></form>
         <h3 style="margin:8px 0">🌱 Огород и травы</h3>
         <div class="table-wrap"><table class="deals" id="fmPlants"><thead><tr><th>Культура</th><th class="num">Семя</th><th class="num">Урожай с семени</th><th class="num">Возврат семени</th><th class="num">С семени</th><th class="num">С участка (9)</th></tr></thead><tbody></tbody></table></div>
         <h3 style="margin:18px 0 8px">🐄 Животные</h3>
@@ -608,6 +620,13 @@
       <div class="panel">
         <h3>🔔 Отслеживание цен</h3>
         <p class="muted small-note">Сайт проверяет цены каждые 5 минут, пока вкладка открыта, и присылает уведомление.</p>
+        <details class="tool-details" id="background-panel" hidden><summary>Фоновая проверка цены</summary>
+          <select id="background-watch" aria-label="Целевая цена"></select>
+          <label>Тихие часы с <input type="number" id="quiet-start" min="0" max="23" value="22"></label>
+          <label>до <input type="number" id="quiet-end" min="0" max="23" value="8"></label>
+          <button type="button" class="btn ghost" id="background-on">Включить</button>
+          <button type="button" class="btn ghost" id="background-off">Отключить</button>
+          <p role="status" id="background-status"></p></details>
         <form id="watchForm" class="watch-form">
           <div class="combo">
             <input type="search" id="watchSearch" placeholder="Предмет" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="watchList" required>
@@ -697,6 +716,14 @@
       <p class="muted">Сравни чистую выручку от продажи в заявки. Котировки берутся с выбранного сервера.</p>
     </div></div>
     <div class="panel">
+      <details class="tool-details"><summary>Импорт скриншота</summary>
+        <label>PNG / JPEG / WebP <input type="file" id="ocr-file" accept="image/png,image/jpeg,image/webp"></label>
+        <button type="button" class="btn ghost" id="ocr-read">Распознать текст</button>
+        <p id="ocr-status" role="status"></p>
+        <label>Проверь строки: название или ID | количество | качество (1–5)
+          <textarea id="ocr-review" rows="5"></textarea></label>
+        <button type="button" class="btn primary" id="ocr-import">Подтвердить импорт</button>
+      </details>
       <form id="inventory-form" class="watch-form">
         <div class="field"><label for="inventory-search">Предмет</label>
           <div class="combo"><input id="inventory-search" type="search" autocomplete="off" required

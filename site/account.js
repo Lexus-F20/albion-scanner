@@ -117,6 +117,41 @@ async function syncPull(first = false, force = false) {
   finally { syncBusy = false; drawSync(); if (create && syncCode === code) await syncPush(); }
 }
 
+async function mergeMarketRecords() {
+  if (!syncConflict || syncBusy || !syncCode) return;
+  syncBusy = true;
+  try {
+    const remote = await syncApi(syncCode);
+    if (!remote?.data) return;
+    const local = syncSnapshot();
+    const marketKeys = ["inventoryLines", "gatherHistory", "dashboardWidgets"];
+    if (Object.keys(local).some(key => !marketKeys.includes(key) && remote.data[key] != null && local[key] !== remote.data[key])) {
+      syncState = "Различаются также другие данные. Выбери версию для синхронизации.";
+      return;
+    }
+    const data = {...local, ...remote.data};
+    for (const key of ["inventoryLines", "gatherHistory", "dashboardWidgets"]) {
+      const both = [...JSON.parse(data[key] || "[]"), ...store.get(key, [])];
+      if (key === "inventoryLines") {
+        const merged = new Map();
+        for (const line of both) {
+          const id = JSON.stringify([line.id, line.quality]);
+          if (!merged.has(id) || merged.get(id).quantity < line.quantity) merged.set(id, line);
+        }
+        data[key] = JSON.stringify([...merged.values()]);
+      } else {
+        data[key] = JSON.stringify([...new Map(both.map(value => [JSON.stringify(value), value])).values()]);
+      }
+    }
+    const result = await syncApi(syncCode, {method:"PUT", body:JSON.stringify({data, baseVersion:remote.version})});
+    for (const key of SYNC_KEYS) if (typeof data[key] === "string") localStorage.setItem(key, data[key]);
+    store.set("syncVersion", result.version);
+    store.set("syncUpdated", result.updated);
+    location.reload();
+  } catch (error) { syncState = error.message; }
+  finally { syncBusy = false; drawSync(); }
+}
+
 function drawSync() {
   const box = $("#syncBox"); if (!box) return;
   if (!syncCode) {
@@ -131,13 +166,14 @@ function drawSync() {
       <button class="btn ghost small" id="syncReveal">Показать</button><button class="btn ghost small" id="syncCopy">Скопировать</button>
       <button class="btn ghost small" id="syncNow">Синхронизировать сейчас</button><button class="btn ghost small" id="syncOff">Отключить на этом устройстве</button></div>
     <p class="muted small">${esc(syncState || "…")}</p>
-    ${syncConflict ? '<button class="btn ghost small" id="syncResolve">Загрузить версию с сервера</button>' : ''}`;
+    ${syncConflict ? '<button class="btn ghost small" id="syncMerge">Объединить инвентарь и дневник</button> <button class="btn ghost small" id="syncResolve">Загрузить версию с сервера</button>' : ''}`;
 }
 
 function initSync() {
   $("#syncBox").addEventListener("click", async e => {
     const id = e.target.id;
     if (syncBusy && ["syncNew", "syncJoin", "syncOff", "syncNow", "syncResolve"].includes(id)) return;
+    if (id === "syncMerge" && confirm("Сохранить обе истории и большее количество каждого одинакового предмета?")) await mergeMarketRecords();
     if (id === "syncResolve" && confirm("Заменить локальные данные версией с сервера?")) await syncPull(false, true);
     if (id === "syncNew") { syncCode = newCode(); syncVersion = 0; syncDirty = false; syncConflict = false; store.set("syncVersion", 0); store.set("syncCode", syncCode); store.set("syncUpdated", 0); await syncPush(); }
     if (id === "syncJoin") {
@@ -222,6 +258,7 @@ function drawBank() {
   const off = bank.officer;
   const pending = bank.regear.filter(r => !r.paid), paid = bank.regear.filter(r => r.paid);
   const balance = sumBy(bank.ledger, l => l.type === "in" ? l.amount : -l.amount);
+  const month = bank.ledger.filter(entry => entry.date >= Date.now() - 30 * 86400000);
   const memberLink = `${location.origin}${location.pathname}#pvp/bank/${bank.id}`;
   pvpBox().innerHTML = `<div class="panel"><div class="pvp-head"><div><h2>🏦 ${esc(bank.name)}</h2>
       <div class="muted">${off ? "Ты офицер — можешь менять данные." : "Режим просмотра. Менять могут офицеры."} Обновлено ${new Date(bank.updated).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}.</div></div>
@@ -229,7 +266,7 @@ function drawBank() {
         ${off ? `<button class="btn ghost small" data-copy="${esc(memberLink + "/" + bankKey(bank.id))}">🔑 Ссылка для офицеров</button>` : ""}
         <button class="btn ghost small" id="bankReload">Обновить</button></div></div>
     <div class="calc-result">
-      <div class="stat"><div class="k">Казна</div><div class="v ${balance >= 0 ? "good" : "bad"}">${fmt(balance)}</div></div>
+      <div class="stat"><div class="k">Казна</div><div class="sub">30 дн. · +${fmt(sumBy(month.filter(e => e.type === "in"), e => e.amount))} / −${fmt(sumBy(month.filter(e => e.type === "out"), e => e.amount))}</div><div class="v ${balance >= 0 ? "good" : "bad"}">${fmt(balance)}</div></div>
       <div class="stat"><div class="k">Ждут регира</div><div class="v">${fmt(sumBy(pending, r => r.amount))}</div><div class="sub">${pending.length} заявок</div></div>
       <div class="stat"><div class="k">Выдано регира</div><div class="v">${fmt(sumBy(paid, r => r.amount))}</div><div class="sub">${paid.length} заявок</div></div>
     </div></div>
