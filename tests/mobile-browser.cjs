@@ -12,6 +12,7 @@ const { chromium } = require("playwright");
       const date = new Date().toISOString();
       await route.fulfill({json: url.pathname.includes("/prices/") ? [
         {item_id:"T4_BAG", quality:q, city:"Bridgewatch", sell_price_min:700, sell_price_min_date:date, buy_price_max:500, buy_price_max_date:date},
+        {item_id:"T4_BAG", quality:q, city:"Black Market", buy_price_max:11000, buy_price_max_date:date},
         {item_id:"T4_BAG", quality:q, city:"Martlock", sell_price_min:12000, sell_price_min_date:date, buy_price_max:10000, buy_price_max_date:date},
       ] : []});
     });
@@ -100,6 +101,12 @@ const { chromium } = require("playwright");
     await page.reload();
     await page.waitForFunction(() => Object.hasOwn(ITEMS, "T4_BAG"));
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.locator("#buyIdeasBtn").tap();
+    const ideas = page.locator("#buyIdeas article");
+    await ideas.first().waitFor();
+    assert.equal(await ideas.count(), 2);
+    assert.match(await ideas.last().innerText(), /Чёрный рынок/i);
+    assert.match(await ideas.last().innerText(), /ROI/);
     await page.locator("#scanBtn").tap();
     await page.locator(".deal-confidence summary").first().tap();
     await page.getByText("Свежесть: 60/60", {exact:false}).first().waitFor();

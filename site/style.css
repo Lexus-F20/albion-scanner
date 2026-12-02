@@ -436,3 +436,6 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
   #journalBox button { min-height: 44px; }
   #journalBox .sell-form { display: grid; gap: .5rem; }
 }
+
+.buy-idea { border-top: 1px solid var(--border); padding-block: .75rem; }
+.buy-idea p { margin: .25rem 0; }

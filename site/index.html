@@ -120,6 +120,7 @@
         <p class="muted">Купи дешевле в одном городе — продай дороже в другом или на Чёрном рынке. Налоги уже учтены.</p>
       </div>
       <div class="scan-box">
+        <button id="buyIdeasBtn" class="btn primary" type="button">Что выгодно купить?</button>
         <button id="scanBtn" class="btn primary">Сканировать рынок</button>
         <label class="check"><input type="checkbox" id="autoScan"> Автообновление каждые
           <select id="autoMinutes"><option>5</option><option selected>10</option><option>15</option><option>30</option></select> мин</label>
@@ -128,6 +129,7 @@
       </div>
     </div>
 
+    <section class="panel" id="buyIdeas" aria-live="polite" hidden></section>
     <details class="panel" id="settingsPanel" open>
       <summary>Настройки поиска</summary>
       <div class="settings">
