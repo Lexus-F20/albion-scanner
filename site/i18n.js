@@ -9,6 +9,22 @@ const LANG = (() => {
 const LOCALE = LANG === "en" ? "en-US" : "ru-RU";
 
 const I18N = {
+  "Albion Scanner — цены, торговля и калькуляторы Albion Online": "Albion Scanner — Albion Online prices, trading and calculators",
+  "К содержимому": "Skip to content",
+  "Разделы сканера": "Scanner sections",
+  "Количество": "Quantity",
+  "Переработка улова": "Catch processing",
+  "Добавь рыбу в инвентарь. Сравнение учитывает покупку водорослей, остаток нарезки и налог при продаже в заявки.": "Add fish to your inventory. The comparison includes seaweed costs, leftover chopped fish and tax on sales to buy orders.",
+  "Сборы за переработку всей партии": "Processing fees for the whole batch",
+  "Инструменты и руководства": "Tools and guides",
+  "Цены и рынок Albion Online": "Albion Online market prices",
+  "Калькулятор крафта Albion Online": "Albion Online crafting calculator",
+  "Торговые маршруты Albion Online": "Albion Online trade routes",
+  "Чёрный рынок Albion Online": "Albion Online Black Market",
+  "Калькулятор фермы Albion Online": "Albion Online farming calculator",
+  "Калькулятор зачарования Albion Online": "Albion Online enchanting calculator",
+  "PvP и статистика гильдий Albion Online": "Albion Online PvP and guild statistics",
+  "Как заработать серебро в Albion Online": "How to earn silver in Albion Online",
   "Импорт скриншота": "Import a screenshot", "Распознать текст": "Recognize text", "Подтвердить импорт": "Confirm import",
   "Проверь строки: название или ID | количество | качество (1–5)": "Review rows: name or ID | quantity | quality (1–5)",
   "Выбери изображение до 12 МБ.": "Select an image up to 12 MB.", "Загружаю модуль распознавания…": "Loading text recognition…",
