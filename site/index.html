@@ -220,6 +220,7 @@
       </div>
       <input type="search" id="dealSearch" placeholder="Поиск по названию…">
     </div>
+    <p class="muted small-note" id="scanDetails" role="status"></p><button class="btn ghost small" hidden id="scanRetry">Повторить незагруженные запросы</button>
     <div id="summary" class="summary"></div>
     <div class="table-wrap">
       <table class="deals" id="dealsTable">
@@ -392,6 +393,7 @@
       <div id="calcBody" hidden>
         <div class="item-card"><img id="calcIcon" alt="" width="64" height="64"><div><h3 id="calcName"></h3><div class="muted" id="calcHint"></div></div></div>
         <div class="table-wrap"><table class="prices" id="calcTable"></table></div>
+        <div id="inventoryCraft" class="panel"></div>
         <div class="calc-result" id="calcResult"></div>
       </div>
     </div>
@@ -509,6 +511,7 @@
     </details>
     <div id="routeProgress" class="progress" hidden><div class="progress-bar"></div><span class="progress-text"></span></div>
     <div class="panel best-panel" id="bestRoutes" hidden></div>
+    <div class="panel" id="catchRoute" hidden></div>
     <div id="routeSummary" class="summary" style="margin-top:16px"></div>
     <div class="calc-result" id="routeStats" style="margin-bottom:14px"></div>
     <div class="route-tools" id="routeTools" hidden>

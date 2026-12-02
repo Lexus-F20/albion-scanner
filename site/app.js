@@ -117,7 +117,7 @@ async function getJSON(url, tries = 4) {
   throw new Error("Сервер цен не отвечает");
 }
 
-async function fetchPrices(ids, qualities, onProgress, locations = CITIES) {
+async function fetchPrices(ids, qualities, onProgress, locations = CITIES, failed = null) {
   const base = API[settings.server];
   const loc = encodeURIComponent(locations.join(","));
   const list = batches(ids);
@@ -127,7 +127,10 @@ async function fetchPrices(ids, qualities, onProgress, locations = CITIES) {
     while (idx < list.length) {
       const b = list[idx++];
       const url = `${base}/api/v2/stats/prices/${b.map(encodeURIComponent).join(",")}.json?locations=${loc}&qualities=${qualities.join(",")}`;
-      results.push(...await getJSON(url));
+      try { results.push(...await getJSON(url)); } catch (error) {
+        if (!failed) throw error;
+        failed.push(...b);
+      }
       onProgress && onProgress(++done, list.length);
       await sleep(350);
     }
@@ -209,7 +212,7 @@ function bmBestOrder(book, item, q, fresh) {
   return best;
 }
 
-function findDeals(prices, s, now = new Date()) {
+function findDeals(prices, s, now = new Date(), report = null) {
   const tax = s.premium ? 0.04 : 0.08;
   const book = new Map();
   for (const p of prices) {
@@ -222,7 +225,7 @@ function findDeals(prices, s, now = new Date()) {
     const price = p[pk] || 0, d = parseDate(p[dk]);
     if (!price || !d) return null;
     const age = (now - d) / 36e5;
-    return age <= s.maxAge ? { price, age } : null;
+    return age >= 0 && age <= s.maxAge ? { price, age } : null;
   };
   const from = new Set(s.from), to = new Set(s.to), out = [];
   for (const [k, cities] of book) {
@@ -230,10 +233,11 @@ function findDeals(prices, s, now = new Date()) {
     for (const [src, sp] of Object.entries(cities)) {
       if (src === "Black Market" || !from.has(src)) continue;
       const buy = fresh(sp, "sell_price_min", "sell_price_min_date");
-      if (!buy || (s.maxBuy && buy.price > s.maxBuy)) continue;
-      const dsts = new Set(Object.keys(cities));
-      if (to.has("Black Market")) dsts.add("Black Market");   // заказ ЧР может быть на качество ниже
-      for (const dst of dsts) {
+      if (!buy || (s.maxBuy && buy.price > s.maxBuy)) {
+        if (report) report[buy ? "budget" : sp.sell_price_min > 0 ? "stale" : "missing"]++;
+        continue;
+      }
+      for (const dst of to) {
         const dp = cities[dst] || {};
         if (dst === src || !to.has(dst)) continue;
         const risky = RISKY.has(src) || RISKY.has(dst);
@@ -247,9 +251,10 @@ function findDeals(prices, s, now = new Date()) {
           const so = fresh(dp, "sell_price_min", "sell_price_min_date");
           if (so) opts.push({ mode: "order", sell: so.price - 1, net: (so.price - 1) * (1 - tax - SETUP_FEE), age: so.age });
         }
+        if (!opts.length && report) report.noDestination++;
         for (const o of opts) {
           const profit = o.net - buy.price, roi = profit / buy.price * 100;
-          if (profit < s.minProfit || roi < s.minRoi || roi > s.maxRoi) continue;
+          if (profit < s.minProfit || roi < s.minRoi || roi > s.maxRoi) { if (report) report.threshold++; continue; }
           out.push({ item, quality: +q, from: src, to: dst, mode: o.mode, buy: buy.price, sell: o.sell,
                      profit, roi, profitAlt: netSell(o.sell, o.mode, !s.premium) - buy.price, bmQ: o.bmQ,
                      buyAge: buy.age, sellAge: o.age, age: Math.max(buy.age, o.age), risky, key: `${item}|${q}|${src}|${dst}|${o.mode}` });
@@ -262,12 +267,18 @@ function findDeals(prices, s, now = new Date()) {
 
 /* ---------------------------------------------------------------- сканирование */
 
-async function scan() {
+let incompleteScan = null;
+async function scan(retry = false) {
   if (scanning) return;
   const ids = selectItems(settings);
   if (!ids.length) { alert("По настройкам не выбран ни один предмет."); return; }
   if (!settings.qualities.length || !settings.modes.length) { alert("Выбери хотя бы одно качество и способ продажи."); return; }
   const server = settings.server;
+  const signature = JSON.stringify(settings);
+  const previous = retry === true && incompleteScan?.signature === signature ? incompleteScan : null;
+  incompleteScan = null;
+  $("#scanRetry").hidden = true;
+  $("#scanDetails").textContent = "";
   scanning = true;
   const btn = $("#scanBtn"), prog = $("#progress");
   btn.disabled = true; btn.textContent = "Сканирую…";
@@ -278,10 +289,19 @@ async function scan() {
   };
   setProg(0, 1);
   try {
-    const prices = await fetchPrices(ids, settings.qualities, setProg);
+    const failed = [];
+    const loaded = await fetchPrices(previous ? previous.failed : ids, settings.qualities, setProg, CITIES, failed);
+    const prices = previous ? previous.prices.concat(loaded) : loaded;
     if (server !== settings.server) return;
     renderFreshness(prices);
-    const found = findDeals(prices, settings);
+    const report = {budget:0, stale:0, missing:0, noDestination:0, threshold:0};
+    const found = findDeals(prices, settings, new Date(), report);
+    if (failed.length) incompleteScan = {signature, failed, prices};
+    $("#scanRetry").hidden = !failed.length;
+    const covered = new Set(prices.map(p => p.item_id)).size;
+    $("#scanDetails").textContent = LANG === "en"
+      ? `Items returned: ${covered}/${ids.length}. Failed to load: ${failed.length}. Buy quotes missing / stale / over budget: ${report.missing} / ${report.stale} / ${report.budget}. Routes without a fresh selling price: ${report.noDestination}. Offers outside profit filters: ${report.threshold}.`
+      : `Предметов в ответе: ${covered} из ${ids.length}. Не загрузилось: ${failed.length}. Котировки покупки: отсутствуют — ${report.missing}, устарели — ${report.stale}, выше бюджета — ${report.budget}. Маршрутов без свежей цены продажи: ${report.noDestination}. Вариантов вне порогов прибыли: ${report.threshold}.`;
     $(".progress-bar", prog).style.width = "0%";
     await enrichDeals(found, (d, t) => {
       $(".progress-bar", prog).style.width = (d / t * 100) + "%";
@@ -894,3 +914,5 @@ function initPwa() {
   initPriceSearch();
   document.dispatchEvent(new Event("itemsready"));
 })();
+
+document.getElementById("scanRetry").addEventListener("click", () => scan(true));

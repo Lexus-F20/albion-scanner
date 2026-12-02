@@ -335,6 +335,28 @@ function calcResult() {
   const alt = craftCalc(rec, res, netSell(calcState.sell, mode, !settings.premium), cs);
   const missing = rec.r.some(([rid]) => !res[rid]) || !calcState.sell;
   const st = (k, v, cls = "") => `<div class="stat"><div class="k">${k}</div><div class="v ${cls}">${v}</div></div>`;
+  const stock = store.get("inventoryLines", []);
+  let cash = c.fee * qty, ownedNet = 0, replacement = 0, cashKnown = true, saleKnown = true;
+  const en = LANG === "en";
+  const shopping = rec.r.map(([id, count, returns]) => {
+    const need = count * qty;
+    const have = Math.min(need, (Array.isArray(stock) ? stock : []).reduce((n,line) =>
+      n + (line?.id === id && line.quality === 1 && Number.isSafeInteger(line.quantity) && line.quantity > 0 ? line.quantity : 0), 0));
+    const gap = need - have;
+    const used = have * (returns ? 1 - c.rrr : 1);
+    const offer = sellPrice(id, calcState.pm || {}, {...cs, sellMode:"instant", maxAge:cs.maxAge});
+    const purchase = calcState.resCity?.[id] === "own"
+      ? resourcePrice(id, calcState.pm || {}, cs)?.price : res[id];
+    if (gap && !purchase) cashKnown = false;
+    if (used && !offer) saleKnown = false;
+    cash += gap * (purchase || 0);
+    replacement += used * (res[id] || 0);
+    if (offer) ownedNet += used * offer.net;
+    return `<li>${esc(nameOf(id))} · ${en ? "need / owned / short" : "нужно / есть / докупить"}: ${need} / ${have} / ${gap}</li>`;
+  }).join("");
+  $("#inventoryCraft").innerHTML = `<h3>${en ? "Inventory shopping list" : "Дозакупка из инвентаря"}</h3><ul>${shopping}</ul>
+    <p>${en ? "Upfront cost including station" : "Нужно серебра до возврата ресурсов, включая станцию"}: ${cashKnown ? fmt(cash) : "—"}</p>
+    <p>${en ? "Crafting gain over selling consumed stock" : "Выгода крафта относительно продажи расходуемых запасов"}: ${!missing && saleKnown ? fmt(c.profit * qty + replacement - ownedNet) : "—"}</p>`;
   $("#calcResult").innerHTML =
     (missing ? `<div class="stat" style="grid-column:1/-1"><div class="k">⚠️ Для некоторых позиций нет свежей цены — впиши её вручную.</div></div>` : "") +
     st("Ресурсы", fmt(c.raw * qty)) +

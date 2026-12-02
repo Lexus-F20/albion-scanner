@@ -26,7 +26,7 @@ function valueInventory(lines, quotes, now, maxAgeHours, premium) {
   }).sort((a, b) => b.count - a.count || b.net - a.net);
 }
 
-function fishComparison(lines, quotes, recipes, maxAgeHours, fee) {
+function fishComparison(lines, quotes, recipes, maxAgeHours, fee, choices = []) {
   const fish = lines.filter(line => Object.hasOwn(recipes.chops, line.id));
   const pieces = fish.reduce((total, line) => total + line.quantity * recipes.chops[line.id], 0);
   if (!pieces) return "";
@@ -48,7 +48,12 @@ function fishComparison(lines, quotes, recipes, maxAgeHours, fee) {
       const gross = batches * price(id, "buy_price_max") + (rest ? rest * chop : 0);
       values.push(batches ? netSell(gross, "instant", settings.premium) - batches * recipe.T1_SEAWEED * weed - fee : NaN);
     }
-    return `<tr><td>${CITY_RU[city]}</td>${values.map(v => `<td class="num">${Number.isFinite(v) ? fmt(v) : "—"}</td>`).join("")}</tr>`;
+    return `<tr><td>${CITY_RU[city]}</td>${values.map((v, index) => {
+      if (!Number.isFinite(v)) return '<td class="num">—</td>';
+      const label = index < 2 ? title[index + 1] : nameOf(Object.keys(recipes.sauces)[index - 2]);
+      const choice = choices.push({city, net:v, label, fish, raw, at:now, server:settings.server}) - 1;
+      return `<td class="num">${fmt(v)} <button type="button" class="btn ghost small" data-catch="${choice}">${LANG === "en" ? "Plan trip" : "В рейс"}</button></td>`;
+    }).join("")}</tr>`;
   });
   return `<div class="table-wrap"><table class="prices"><thead><tr>${[...title.slice(0, 3), ...[1, 2, 3].map(n => title[3] + " " + n)].map(v => `<th>${v}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
 }
@@ -84,6 +89,35 @@ document.addEventListener("itemsready", () => {
   });
   showHistory();
   let generation = 0;
+  let choices = [];
+  const cargo = $("#catchRoute");
+  $("#fish-results").addEventListener("click", event => {
+    const button = event.target.closest("[data-catch]");
+    const trip = button && choices[Number(button.dataset.catch)];
+    if (!trip || trip.server !== settings.server) return;
+    const en = LANG === "en";
+    cargo.innerHTML = `<h3>${en ? "Catch delivery" : "Перевозка улова"} · ${CITY_RU[trip.city]}</h3>
+      <p>${esc(trip.label)} · ${fmt(trip.net)} · ${new Date(trip.at).toLocaleTimeString(LOCALE)}</p>
+      <ul>${trip.fish.map(f => `<li>${esc(nameOf(f.id))} × ${f.quantity}</li>`).join("")}</ul>
+      <label>${en ? "Starting city" : "Город отправления"} <select class="catch-origin"></select></label>
+      <label>${en ? "Trip expenses" : "Расходы на дорогу"} <input class="catch-cost" type="number" value="0" min="0" required></label>
+      <p role="status"></p><button class="btn ghost small" type="button">${en ? "Remove catch plan" : "Убрать план улова"}</button>`;
+    const origin = cargo.querySelector("select"), cost = cargo.querySelector("input");
+    const origins = trip.raw.filter(row => row.city !== trip.city);
+    origin.replaceChildren(...origins.map(row => new Option(CITY_RU[row.city], row.city)));
+    if (origins.some(row => row.city === rs.from)) origin.value = rs.from;
+    function update() {
+      const row = origins.find(row => row.city === origin.value);
+      const comparable = row && row.count === trip.fish.length && cost.checkValidity();
+      cargo.querySelector('[role=status]').textContent = (en ? "Additional proceeds versus selling whole fish at origin: " : "Разница с продажей целой рыбы на месте: ") +
+        (comparable ? fmt(trip.net - row.net - Number(cost.value)) : "—");
+    }
+    origin.onchange = update; cost.oninput = update; update();
+    cargo.querySelector("button").onclick = () => { cargo.hidden = true; };
+    cargo.hidden = false;
+    location.hash = "#route";
+    requestAnimationFrame(() => cargo.scrollIntoView({block:"center"}));
+  });
   quality.innerHTML = Object.entries(QUALITY_RU).map(([q, name]) =>
     `<option value="${q}">${name}</option>`).join("");
   attachCombo(input, $("#inventory-options"), query => searchItems(query), id => {
@@ -92,6 +126,8 @@ document.addEventListener("itemsready", () => {
   });
   const invalidate = () => {
     generation++;
+    choices = [];
+    cargo.hidden = true;
     $("#fish-results").textContent = "";
     session = null;
     saveButton.disabled = true;
@@ -246,7 +282,7 @@ document.addEventListener("itemsready", () => {
       }
       const quotes = await fetchPrices([...new Set(ids)], qualities);
       if (request !== generation) return;
-      if (recipes) $("#fish-results").innerHTML = fishComparison(snapshot, quotes, recipes, maxAge, Math.max(0, Number($("#fish-fee").value)));
+      if (recipes) $("#fish-results").innerHTML = fishComparison(snapshot, quotes, recipes, maxAge, Math.max(0, Number($("#fish-fee").value)), choices);
       const cities = valueInventory(snapshot, quotes, Date.now(), maxAge, settings.premium);
       const complete = cities.find(city => city.count === snapshot.length);
       if (complete) {
