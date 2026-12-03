@@ -493,3 +493,28 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
   #inventory-form > :first-child, #inventory-form > button, #inventory-value-form > button { grid-column: 1 / -1; }
   #inventory-form :is(select,input,button), #inventory-value-form :is(input,button) { min-height: 44px; }
 }
+
+.guide-library { max-width: 1080px; }
+.guide-cover {
+  padding: clamp(20px, 5vw, 52px);
+  border-radius: 18px;
+  color: #fff7e6;
+  background: radial-gradient(ellipse at top right, #554735, transparent 65%), #232529;
+  border-bottom: 4px solid #bc9456;
+}
+.guide-cover h1, .reading h1 { font-family: Georgia, serif; font-size: clamp(1.8rem, 4vw, 3rem); }
+.guide-cover p { max-width: 52ch; color: #e5dfd4; }
+.guide-cover nav { display: flex; flex-wrap: wrap; gap: .5rem; }
+.guide-cover nav a { display: inline-flex; align-items: center; min-height: 44px; padding: .5rem .85rem; border: 1px solid #897a62; border-radius: 8px; color: #fff7e6; text-decoration: none; }
+.guide-topic { margin-block: clamp(1.5rem, 4vw, 2.8rem); scroll-margin-top: 1rem; }
+.guide-library .guide-list { grid-template-columns: repeat(auto-fit,minmax(min(100%,265px),1fr)); }
+.guide-library .guide-list a { display: grid; grid-template-columns: 58px 1fr; align-content: start; align-items: center; gap: .6rem .8rem; background: var(--surface); box-shadow: var(--shadow); }
+.guide-library .guide-list a:hover, .guide-library .guide-list a:focus-visible { border-color: var(--accent); }
+.guide-list img { border-radius: 10px; background: var(--surface-2); }
+.guide-library .guide-list span { grid-column: 1 / -1; margin: 0; line-height: 1.5; }
+.guide-contents { padding: .8rem 1rem; border-inline-start: 3px solid var(--accent); background: var(--surface-2); border-radius: 6px; }
+.guide-contents summary { cursor: pointer; font-weight: 650; }
+.guide-contents li { margin-block: .5rem; }
+.guide-contents a { color: var(--text); text-underline-offset: .2em; }
+.reading section { scroll-margin-top: 1.2rem; }
+.reading section:target h2 { border-inline-start: 3px solid var(--accent); padding-inline-start: .6rem; }

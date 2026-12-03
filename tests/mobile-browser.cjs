@@ -176,6 +176,13 @@ const { chromium } = require("playwright");
     await page.locator("#itemName").getByText(/Сумка/).waitFor();
     await page.evaluate(() => { location.hash="#prices/%"; });
     await page.waitForFunction(() => location.hash === "#prices/%");
+    await page.goto(base + "/guides/");
+    await page.locator('.guide-cover a[href="#production"]').tap();
+    await page.locator('.guide-list a[href="/guides/fishing-income/"]').tap();
+    await page.locator(".guide-contents summary").tap();
+    await page.locator('.guide-contents a[href="#step-2"]').tap();
+    assert.equal(await page.locator("section:target").getAttribute("id"), "step-2");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.deepEqual(errors,[]);
     console.log("Mobile Chromium passed: guide → server prices → quality watch, shared deal, global search, invalid URL.");
   } finally { await browser.close(); }
