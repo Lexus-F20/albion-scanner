@@ -1,0 +1,7 @@
+.funnel-form { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.funnel-form label:first-child { flex: 1 1 14rem; }
+.funnel-form :is(input, select, button) { min-height: 44px; }
+.funnel-form input { width: 100%; font-size: 16px; }
+.funnel-steps { padding-inline-start: 1.4rem; }
+.funnel-steps li { padding-block: .6rem; border-bottom: 1px solid var(--border); }
+.funnel-steps strong { display: block; overflow-wrap: anywhere; }

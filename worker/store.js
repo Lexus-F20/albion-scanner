@@ -10,6 +10,14 @@ import { DurableObject } from "cloudflare:workers";
 const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store",
   "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, X-Officer-Key, X-Admin-Key, X-Sync-Code" };
+const FUNNEL_ORIGIN = "https://albion-scanner.alexromanov432.workers.dev";
+const FUNNEL_OBJECT = "analytics:scan-funnel-v1";
+const FUNNEL_STAGES = ["opened", "started", "found", "added", "empty", "failed"];
+const DAY_MS = 86400000;
+const utcDay = (number) => new Date(number * DAY_MS).toISOString().slice(0, 10);
+const today = () => Math.floor(Date.now() / DAY_MS);
+const bucketKey = (day) => "day:" + (day % 31);
+
 const MAX_BODY = 1024 * 1024;   // 1 МБ на запись — журнал и настройки помещаются с запасом
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
@@ -26,8 +34,8 @@ function randomToken(len = 24) {
 }
 const bad = (message, status = 400) => Object.assign(new Error(message), { status });
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
-async function readBody(request) {
-  if (Number(request.headers.get("Content-Length")) > MAX_BODY) throw bad("Слишком большие данные", 413);
+async function readBody(request, maximum = MAX_BODY) {
+  if (Number(request.headers.get("Content-Length")) > maximum) throw bad("Слишком большие данные", 413);
   const reader = request.body?.getReader();
   if (!reader) throw bad("Неверный формат");
   const decoder = new TextDecoder("utf-8", { fatal: true });
@@ -37,7 +45,7 @@ async function readBody(request) {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > MAX_BODY) {
+      if (size > maximum) {
         await reader.cancel().catch(() => {});
         throw bad("Слишком большие данные", 413);
       }
@@ -58,6 +66,29 @@ export class Store extends DurableObject {
   async fetch(request) {
     const url = new URL(request.url);
     const op = url.searchParams.get("op");
+    if (op === "funnel-record") {
+      const { event, day } = await request.json();
+      const id = FUNNEL_STAGES.indexOf(event);
+      return this.ctx.storage.transaction(async (tx) => {
+        const key = bucketKey(day);
+        const previous = await tx.get(key);
+        const counts = previous?.day === day ? previous.counts : Array(FUNNEL_STAGES.length).fill(0);
+        counts[id]++;
+        await tx.put(key, { day, counts });
+        return new Response(null, { status: 204 });
+      });
+    }
+    if (op === "funnel-report") {
+      const { days, end } = await request.json();
+      const data = await this.ctx.storage.list({ prefix: "day:" });
+      const totals = Array(FUNNEL_STAGES.length).fill(0);
+      for (const { day, counts } of data.values()) {
+        if (day > end || day <= end - days) continue;
+        counts.forEach((value, i) => { totals[i] += value; });
+      }
+      return json({ days, from: utcDay(end - days + 1), to: utcDay(end),
+        totals: Object.fromEntries(FUNNEL_STAGES.map((stage, i) => [stage, totals[i]])) });
+    }
     if (op === "rate") {
       const { limit, windowMs } = await request.json();
       const now = Date.now();
@@ -125,7 +156,47 @@ export async function rateLimit(request, env, scope, limit, windowMs = 60000) {
   }
 }
 
+async function handleScanFunnel(request, env, url) {
+  // Do not share a cross-origin API or write preview traffic to production counters.
+  const headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
+  const error = (message, status) => Response.json({ error: message }, { headers, status });
+  if (url.origin !== FUNNEL_ORIGIN) return error("Не найдено", 404);
+  if (!env.STORE) return error("Хранилище не настроено", 503);
+  try {
+    let result;
+    if (url.pathname === "/api/scan-funnel/event" && request.method === "POST") {
+      if (request.headers.get("Origin") !== FUNNEL_ORIGIN ||
+          (request.headers.has("Sec-Fetch-Site") && request.headers.get("Sec-Fetch-Site") !== "same-origin")) {
+        return error("Недопустимый источник", 403);
+      }
+      if (!/^application\/json(?:;|$)/i.test(request.headers.get("Content-Type") || "")) {
+        return error("Требуется JSON", 415);
+      }
+      const data = await readBody(request, 96);
+      const end = today();
+      const day = data.day === utcDay(end) ? end : data.day === utcDay(end - 1) ? end - 1 : null;
+      if (Object.keys(data).length !== 2 || !FUNNEL_STAGES.includes(data.event) || day === null) {
+        return error("Неверное событие", 400);
+      }
+      result = await call(env, FUNNEL_OBJECT, "funnel-record", { event: data.event, day });
+    } else if (url.pathname === "/api/scan-funnel/report" && request.method === "GET") {
+      const key = env.FUNNEL_ADMIN_KEY || env.ADMIN_KEY;
+      if (!key) return error("Доступ к отчёту не настроен", 503);
+      const candidate = request.headers.get("X-Admin-Key") || "";
+      if (!candidate || candidate.length > 512 || candidate !== key) return error("Нет доступа", 403);
+      const days = url.searchParams.get("days") || "7";
+      if (days !== "7" && days !== "30") return error("Недопустимый период", 400);
+      result = await call(env, FUNNEL_OBJECT, "funnel-report", { days: Number(days), end: today() });
+    } else return error("Не найдено", 404);
+    return new Response(result.body, { status: result.status, headers });
+  } catch (e) {
+    return e.status === 413 ? error("Слишком большие данные", 413) :
+      e.status === 400 ? error("Неверный формат", 400) : error("Отчёт временно недоступен", 503);
+  }
+}
+
 export async function handleApi(request, env, url) {
+  if (url.pathname.startsWith("/api/scan-funnel/")) return handleScanFunnel(request, env, url);
   if (request.method === "OPTIONS") return new Response(null, { headers: JSON_HEADERS });
   if (!env.STORE) return err("Хранилище не настроено", 503);
   const parts = url.pathname.split("/").filter(Boolean);   // ["api", "sync", "<код>"]

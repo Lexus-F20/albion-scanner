@@ -775,6 +775,11 @@
   <section id="tab-help" class="page" hidden>
     <div class="page-head"><div><h1>Как пользоваться</h1></div></div>
     <p><a class="btn ghost seo-cta" href="/guides/">Статьи о прокачке и заработке</a></p>
+    <details class="panel">
+      <summary>Статистика использования сканера</summary>
+      <p>Сайт считает этапы «Сделки», «Сканирование», «Результат» и «Закупка». Передаётся только этап и дата UTC, без ID, предметов и котировок. На сервере хранятся дневные итоги.</p>
+      <label class="check"><input type="checkbox" id="scan-funnel-opt-out"> Не учитывать мои действия в статистике сканера</label>
+    </details>
     <div class="help-grid">
       <article class="panel">
         <h3>1. Найди сделку</h3>
@@ -850,8 +855,9 @@
   Фанатский проект. Не связан с Sandbox Interactive. Данные — Albion Online Data Project. Сайт ничего не делает в игре.
 </footer>
 
-<script defer src="i18n.js?v=mobile-scan-1"></script>
-<script defer src="app.js?v=mobile-scan-1"></script>
+<script defer src="i18n.js?v=scan-funnel-1"></script>
+<script defer src="funnel-client.js?v=1"></script>
+<script defer src="app.js?v=scan-funnel-1"></script>
 <script defer src="craft.js"></script>
 <script defer src="my.js"></script>
 <script defer src="pvp.js"></script>
