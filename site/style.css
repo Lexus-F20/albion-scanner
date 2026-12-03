@@ -518,3 +518,10 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
 .guide-contents a { color: var(--text); text-underline-offset: .2em; }
 .reading section { scroll-margin-top: 1.2rem; }
 .reading section:target h2 { border-inline-start: 3px solid var(--accent); padding-inline-start: .6rem; }
+
+.shopping { margin-block: 1rem; }
+.shopping section { border-top: 1px solid var(--border); padding-block: 1rem; }
+.shopping-line { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; padding-block: .5rem; }
+.shopping-line > span { flex: 1 1 180px; }
+.shopping-line small { display: block; color: var(--text-2); }
+.shopping-line input { width: 6rem; }

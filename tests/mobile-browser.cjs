@@ -117,6 +117,23 @@ const { chromium } = require("playwright");
     }
     await page.setViewportSize({width:390, height:844});
 
+    await ideas.first().getByRole("button", {name:"В закупку"}).tap();
+    await page.locator("#shopping summary").tap();
+    const basket = page.locator("#shopping-list");
+    await basket.locator("input").fill("2");
+    await basket.locator("input").press("Enter");
+    await basket.locator("h3").tap();
+    await page.reload();
+    await page.waitForFunction(() => Object.hasOwn(ITEMS, "T4_BAG"));
+    if (!await basket.isVisible()) await page.locator("#shopping summary").tap();
+    assert.equal(await basket.locator("input").inputValue(), "2");
+    await page.locator("#shopping-refresh").tap();
+    await page.locator("#shopping-status").getByText(/Проверка завершена/).waitFor();
+    await basket.getByRole("button",{name:"Собрать рейс из списка"}).tap();
+    await page.locator("#routeTable tr[data-item='T4_BAG']").waitFor();
+    assert.equal(await page.locator("#routeTable .qty-input").first().inputValue(), "2");
+    await page.goto(base + "/#deals");
+    await basket.getByRole("button",{name:"Убрать"}).tap();
     const pagePrices = /albion-online-data\.com.*stats\/prices/;
     await page.route(pagePrices, route => {
       const now = new Date().toISOString();
