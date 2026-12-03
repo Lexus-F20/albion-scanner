@@ -449,7 +449,7 @@ function drawShopping() {
   $("#shopping-refresh").hidden = !rows.length;
   list.replaceChildren();
   if (!rows.length) {
-    list.textContent = shoppingText("Выбери «В закупку» в карточке рекомендации.", "Add an item from a recommendation.");
+    list.textContent = shoppingText("Выбери «В закупку» в результатах сканирования или рекомендациях.", "Add an item from scan results or recommendations.");
     return;
   }
   const total = document.createElement("p");
