@@ -334,6 +334,15 @@ async function recommendPurchases() {
             <footer><div><small>${en ? "Net per item" : "Чистая прибыль за штуку"}</small><b>+${fmt(d.profit)}</b></div>
             <span>ROI ${d.roi.toFixed(1)}%</span></footer>
             <small>${en ? "Quote age" : "Возраст цен"} · ${esc(ago(d.age))}</small>`; panel.append(card);
+            const add = document.createElement("button");
+            add.className = "btn ghost small"; add.type = "button";
+            add.textContent = en ? "Add to shopping list" : "В закупку";
+            add.onclick = () => {
+              if (settings.server !== config.server) return;
+              addShoppingDeal(d);
+              add.textContent = en ? "Saved to list" : "В списке";
+            };
+            card.append(add);
         }
       }
       const note = document.createElement("small");

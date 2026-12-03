@@ -122,7 +122,7 @@ function planLoad(list, budget, capacity) {
     if (used.has(key)) continue;  // одну вещь везём одним способом продажи — лучшим
     if (c.d.buy > shareCap) continue;  // одна вещь не должна съедать больше заданной доли бюджета
     const byMoney = Math.floor(Math.min(money, shareCap) / c.d.buy), byWeight = c.w > 0 ? Math.floor(load / c.w) : Infinity;
-    const qty = Math.min(routeCap(c.d), byMoney, byWeight);
+    const qty = Math.min(c.d.requestedQty ?? Infinity, routeCap(c.d), byMoney, byWeight);
     if (qty < 1) continue;
     used.add(key);
     picked.push({ ...c.d, qty, weight: c.w, transit: inTransit(c.d.item, c.d.quality, c.d.to) });
@@ -413,4 +413,123 @@ document.addEventListener("itemsready", initRoute);
 document.addEventListener("premiumchange", () => {
   if (routeData) applyPremium(routeData.deals);
   if (routeDeals.length) { applyPremium(routeDeals); drawRoute(); }
+});
+
+// Shopping lists stay on this device and are separate for each market server.
+const shoppingKey = () => "shopping:" + settings.server;
+const shoppingText = (ru, en) => LANG === "en" ? en : ru;
+function shoppingRows() {
+  const saved = store.get(shoppingKey(), []);
+  return Array.isArray(saved) ? saved.filter(r => r && Object.hasOwn(ITEMS, r.item) &&
+    CITIES.includes(r.from) && CITIES.includes(r.to) && Number.isSafeInteger(r.qty) && r.qty > 0) : [];
+}
+function addShoppingDeal(d) {
+  const rows = shoppingRows();
+  const index = rows.findIndex(r => r.item === d.item && r.quality === d.quality && r.from === d.from && r.to === d.to);
+  const entry = {...d, qty:index < 0 ? 1 : rows[index].qty, quotedAt: Date.now() - d.age * 3600000};
+  if (index < 0) rows.push(entry); else rows[index] = entry;
+  store.set(shoppingKey(), rows);
+  drawShopping();
+  loadRecipes().then(drawShopping).catch(() => {});
+}
+function shoppingTotals(rows) {
+  let cost = 0, profit = 0, weight = 0;
+  for (const r of rows) {
+    cost += r.qty * r.buy;
+    profit += r.qty * (netSell(r.sell, r.mode, settings.premium) - r.buy);
+    weight += r.qty * (WEIGHTS[r.item] ?? NaN);
+  }
+  return shoppingText("Закупка", "Cost") + ": " + fmt(cost) + " · " +
+    shoppingText("Прибыль", "Profit") + ": " + fmt(profit) + " · " +
+    shoppingText("Вес", "Weight") + ": " + (Number.isFinite(weight) ? kg(weight) : "—");
+}
+function drawShopping() {
+  const rows = shoppingRows(), list = $("#shopping-list");
+  $("#shopping-count").textContent = "(" + rows.length + ")";
+  $("#shopping-refresh").hidden = !rows.length;
+  list.replaceChildren();
+  if (!rows.length) {
+    list.textContent = shoppingText("Выбери «В закупку» в карточке рекомендации.", "Add an item from a recommendation.");
+    return;
+  }
+  const total = document.createElement("p");
+  total.textContent = shoppingTotals(rows);
+  list.append(total);
+  const groups = new Map();
+  rows.forEach((row, index) => {
+    const key = row.from + "|" + row.to;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(index);
+  });
+  for (const indices of groups.values()) {
+    const group = indices.map(i => rows[i]), first = group[0];
+    const section = document.createElement("section");
+    const header = document.createElement("h3");
+    header.textContent = CITY_RU[first.from] + " → " + CITY_RU[first.to];
+    section.append(header);
+    for (const i of indices) {
+      const r = rows[i], line = document.createElement("div");
+      const age = Math.max(0, (Date.now() - r.quotedAt) / 3600000);
+      line.className = "shopping-line";
+      line.innerHTML = `<span><b>${esc(nameOf(r.item))}</b> · ${esc(tierLabel(r.item))} · ${esc(QUALITY_RU[r.quality])}<small>${fmt(r.buy)} → ${fmt(r.sell)} · ${r.unavailable ? shoppingText("Нет свежей пары цен","No fresh quote pair") : esc(ago(age))}</small></span>
+        <label>${shoppingText("Количество","Quantity")} <input type="number" min="1" max="1000000" step="1" required value="${r.qty}"></label>
+        <button type="button" class="btn ghost small">${shoppingText("Убрать","Remove")}</button>`;
+      const input = line.querySelector("input");
+      input.onchange = () => {
+        if (!input.reportValidity()) {input.value = r.qty; return;}
+        r.qty = Number(input.value); store.set(shoppingKey(),rows); drawShopping();
+      };
+      line.querySelector("button").onclick = () => {rows.splice(i,1); store.set(shoppingKey(),rows); drawShopping();};
+      section.append(line);
+    }
+    const note = document.createElement("p");
+    note.textContent = shoppingTotals(group) + " · " + shoppingText("Лимиты рейса","Trip limits") + ": " + fmt(rs.budget) + " / " + kg(rs.capacity);
+    const send = document.createElement("button");
+    send.type = "button"; send.className = "btn primary small";
+    send.textContent = shoppingText("Собрать рейс из списка","Plan trip from list");
+    send.disabled = !group.some(shoppingEligible);
+    send.onclick = () => {
+      const eligible = group.filter(shoppingEligible);
+      if (!eligible.length) {drawShopping(); return;}
+      selectPair(first.from,first.to);
+      routeDeals = eligible.map(r => ({...r, requestedQty:r.qty}));
+      applyPremium(routeDeals); drawRoute(); location.hash = "#route";
+    };
+    section.append(note,send);list.append(section);
+  }
+}
+function shoppingEligible(row) {
+  return !row.unavailable && WEIGHTS[row.item] > 0 && Date.now() - row.quotedAt <= settings.maxAge * 3600000 &&
+    netSell(row.sell,row.mode,settings.premium) > row.buy && (!settings.safeOnly || !row.risky);
+}
+document.addEventListener("itemsready", () => {
+  const panel = $("#shopping"), status = $("#shopping-status"), refresh = $("#shopping-refresh");
+  function reset() {status.textContent = ""; drawShopping();}
+  panel.addEventListener("toggle", () => {
+    if (panel.open) {reset(); loadRecipes().then(drawShopping).catch(() => {});}
+  });
+  $("#server").addEventListener("change",reset);
+  document.addEventListener("premiumchange",reset);
+  refresh.onclick = async () => {
+    const server = settings.server, rows = shoppingRows(), ids = [...new Set(rows.map(r => r.item))];
+    if (!ids.length) return;
+    refresh.disabled = true;
+    status.textContent = shoppingText("Проверяю цены…","Checking prices…");
+    try {
+      const quotes = await fetchPrices(ids,[1,2,3,4,5]);
+      if (settings.server !== server) return;
+      const config = {...settings, from:CITIES,to:CITIES,modes:["order","instant"],safeOnly:false,
+        minProfit:-Infinity,minRoi:-Infinity,maxRoi:Infinity,maxBuy:0};
+      const found = new Map(findDeals(quotes,config).map(d => [d.key,d]));
+      const latest = shoppingRows().map(r => {
+        if (!ids.includes(r.item)) return r;
+        const d = found.get(r.key);
+        return d ? {...r,...d,unavailable:false,quotedAt:Date.now()-d.age*3600000} : {...r,unavailable:true};
+      });
+      store.set(shoppingKey(),latest); drawShopping();
+      status.textContent = shoppingText("Проверка завершена. Итог по сохранённым ценам.","Checked. Totals use the stored quotes.");
+    } catch {if (settings.server === server) status.textContent = shoppingText("Не удалось обновить цены.","Could not refresh prices.");}
+    finally {refresh.disabled = false;}
+  };
+  drawShopping();
 });

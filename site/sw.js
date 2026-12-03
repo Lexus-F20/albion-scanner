@@ -1,7 +1,7 @@
 /* Сервис-воркер: приложение открывается мгновенно и без интернета (цены, конечно, нужны свежие из сети). */
-const VERSION = "v27-purchase-fix";
+const VERSION = "v28-shopping";
 const SHELL = [
-  "./", "index.html", "style.css", "i18n.js", "app.js?v=buy-ideas-2", "craft.js", "my.js", "pvp.js", "route.js", "analytics.js", "market.js", "ideas.js", "account.js", "journal.js", "earn.js", "dashboard.js", "inventory.js", "fishing.json",
+  "./", "index.html", "style.css", "i18n.js", "app.js?v=shopping-1", "craft.js", "my.js", "pvp.js", "route.js?v=shopping-1", "analytics.js", "market.js", "ideas.js", "account.js", "journal.js", "earn.js", "dashboard.js", "inventory.js", "fishing.json",
   "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png",
 ];
 

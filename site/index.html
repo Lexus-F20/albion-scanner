@@ -129,7 +129,11 @@
       </div>
     </div>
 
-    <section class="panel" id="buyIdeas" aria-live="polite" hidden></section>
+    <details class="panel shopping" id="shopping"><summary>Моя закупка <span id="shopping-count"></span></summary>
+        <div id="shopping-list"></div><p id="shopping-status" role="status"></p>
+        <button type="button" class="btn ghost" id="shopping-refresh" hidden>Обновить цены закупки</button>
+      </details>
+      <section class="panel" id="buyIdeas" aria-live="polite" hidden></section>
     <details class="panel" id="settingsPanel" open>
       <summary>Настройки поиска</summary>
       <div class="settings">
@@ -845,13 +849,13 @@
 </footer>
 
 <script defer src="i18n.js"></script>
-<script defer src="app.js?v=buy-ideas-2"></script>
+<script defer src="app.js?v=shopping-1"></script>
 <script defer src="craft.js"></script>
 <script defer src="my.js"></script>
 <script defer src="pvp.js"></script>
 <script defer src="journal.js"></script>
 <script defer src="earn.js"></script>
-<script defer src="route.js"></script>
+<script defer src="route.js?v=shopping-1"></script>
 <script defer src="analytics.js"></script>
 <script defer src="market.js"></script>
 <script defer src="ideas.js"></script>
