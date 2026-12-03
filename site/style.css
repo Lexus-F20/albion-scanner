@@ -547,3 +547,17 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
 .scan-empty p { max-width: 55ch; margin: .65rem auto 1rem; }
 .scan-empty button { min-height: 44px; max-width: 100%; }
 #settingsPanel :is(input, button, summary) { scroll-margin-top: calc(108px + env(safe-area-inset-top, 0px)); }
+
+
+/* Per-server favorite routes */
+.favorite-routes, .favorite-route-active { margin-bottom: 12px; }
+.favorite-route-active h2 { margin: 0; font-size: 1.15rem; }
+.favorite-route-active p { margin: 7px 0; }
+.favorite-route-list { padding: 0; list-style: none; display: grid; gap: 7px; }
+.favorite-route-list li { display: flex; align-items: stretch; gap: 7px; min-width: 0; }
+.favorite-route-list li button:first-child { flex: 1; min-width: 0; white-space: normal; text-align: left; }
+.favorite-route-list button { min-height: 44px; }
+.favorite-route-form { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; }
+.favorite-route-form .field { flex: 1 1 145px; }
+.favorite-route-form select { width: 100%; }
+#favorite-route-status:empty { display: none; }

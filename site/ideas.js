@@ -240,6 +240,13 @@ function sharedUrl(kind, details) {
 }
 
 function handleSharedHash() {
+  // Clear the previous route before decoding: malformed or ordinary links must
+  // not reuse that route, even when its quote request is still in flight.
+  if (currentSharedDeal) {
+    currentSharedDeal = null;
+    $("#sharedDeal").hidden = true;
+    $("#sharedDeal").textContent = "";
+  }
   let parts;
   try { parts = location.hash.slice(1).split("/").map(decodeURIComponent); }
   catch { return; }
@@ -253,21 +260,23 @@ function handleSharedHash() {
     $("#routeBtn").click();
   }
   if (parts[0] !== "prices" && parts[0] !== "deal") return;
-  const [kind, id, quality, server, from, to, mode, buy, sell, profit] = parts;
+  const [kind, id, quality, server, from, to, mode] = parts;
   if (!Object.hasOwn(ITEMS, id)) return;
   const q = /^[1-5]$/.test(quality) ? Number(quality) : 1;
+  let sharedDeal = null;
+  if (kind === "deal") {
+    // Older links append buy/sell/profit. Accept them, but never trust or display their prices.
+    if (![7, 10].includes(parts.length) || !/^[1-5]$/.test(quality) || !Object.hasOwn(API, server) ||
+        !CITIES.includes(from) || from === "Black Market" || !CITIES.includes(to) || from === to ||
+        !["instant", "order"].includes(mode) || (to === "Black Market" && mode !== "instant")) return;
+    sharedDeal = { id, q, server, from, to, mode };
+  }
   if (Object.hasOwn(API, server) && server !== settings.server) {
     const select = $("#server");
     select.value = server;
     select.dispatchEvent(new CustomEvent("change", { detail: { sharedItem: true } }));
   }
-  openItem(id, q, false);
-  if (kind === "deal" && Object.hasOwn(CITY_RU, from) && Object.hasOwn(CITY_RU, to) &&
-      ["instant", "order"].includes(mode) && [buy, sell, profit].every(value => /^-?\d+$/.test(value) && Number.isSafeInteger(Number(value)))) {
-    const deal = $("#sharedDeal");
-    deal.textContent = `${CITY_RU[from]} → ${CITY_RU[to]} · ${mode === "instant" ? "продажа в заказ" : "продажа своим лотом"} · покупка ${fmt(Number(buy))} · продажа ${fmt(Number(sell))} · расчётная прибыль ${fmt(Number(profit))}. Цены из ссылки на момент сканирования.`;
-    deal.hidden = false;
-  }
+  openItem(id, q, false, sharedDeal);
 }
 
 /* ================================================================ запуск */

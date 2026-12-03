@@ -9,6 +9,10 @@ const LANG = (() => {
 const LOCALE = LANG === "en" ? "en-US" : "ru-RU";
 
 const I18N = {
+  "Избранные маршруты": "Favorite routes", "Сохранить маршрут": "Save route",
+  "Сканируются только эти два рынка. Остальные настройки поиска сохранены.": "Only these two markets are scanned. Other search settings stay unchanged.",
+  "Опасный маршрут. Если включён фильтр безопасных маршрутов, сделок не будет.": "Risky route. The safe-routes filter excludes it when enabled.",
+  "Нажми на сохранённый маршрут, чтобы просканировать только его. Избранное хранится в этом браузере отдельно для каждого сервера.": "Tap a saved route to scan it. Favorites are saved in this browser separately for each server.",
   "Моя закупка": "My shopping list", "Обновить цены закупки": "Refresh shopping prices",
   "Что выгодно купить?": "What should I buy?",
   "Albion Scanner — цены, торговля и калькуляторы Albion Online": "Albion Scanner — Albion Online prices, trading and calculators",
@@ -147,7 +151,11 @@ const I18N = {
   "Не больше % бюджета на одну позицию": "Max % of budget per item", "Как покупаю": "How I buy", "Выкупаю лоты (сразу)": "Buy listings (instant)",
   "Ставлю заказ на покупку (дешевле, но ждать)": "Place a buy order (cheaper, but wait)", "Учёт": "Tracking",
   "Учитывать то, что уже везу (из «Моих сделок»)": "Account for what I'm already carrying (from «My trades»)", "Что возить": "What to carry",
-  "Грузоподъёмность смотри в игре: сумка + маунт + сила персонажа. Перегруз сильно замедляет.": "Check capacity in game: bag + mount + strength. Overload slows you down a lot.",
+  "Лимит груза": "Cargo limit", "Учитывать грузоподъёмность": "Apply carrying capacity", "Расходы на рейс, серебро": "Trip expenses, silver",
+  "Уточнить вес предмета": "Set actual item weight", "Предмет рейса": "Trip item", "Вес одной штуки, кг": "Weight per unit, kg",
+  "Сохранить вес": "Save weight", "Если поле пустое, используется справочный вес, когда он есть.": "Leave blank to use reference weight when available.",
+  "Введи свободный вес из игры с учётом маунта и снаряжения. Расходы на рейс вычитаются один раз и резервируются из бюджета; риск потери груза не учтён.":
+    "Enter free carrying capacity from the game with your mount and gear. Trip expenses are deducted once and reserved from the budget; cargo loss risk is not included.",
   "Вес": "Weight", "Купил": "Bought", "Сколько купил · записать · убрать": "How many bought · record · remove", "купил": "bought",
   "Выбери маршрут и нажми": "Pick a route and press", "«Собрать рейс»": "«Build trip»", "или": "or", "«🔍 Лучшие маршруты»": "«🔍 Best routes»",
   "🔄 Перепроверить цены": "🔄 Recheck prices", "Подтянуть свежие цены только по позициям этого рейса": "Fetch fresh prices only for this trip's items",

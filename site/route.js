@@ -6,6 +6,7 @@ const ROUTE_DEFAULTS = {
   from: "Martlock", to: "Black Market", budget: 1000000, capacity: 1500, days: 2,
   categories: ["weapons", "armor", "accessories"], tiers: [4, 5, 6], enchants: [0, 1, 2], modes: ["instant", "order"],
   minVol: 1, maxShare: 40, buyMode: "instant", skipTransit: true, travel: {}, bestSort: "profit",
+  tripCost: 0, limitWeight: true, weights: {},
 };
 let rs = { ...ROUTE_DEFAULTS, ...store.get("routeSettings", {}) };
 rs.travel = rs.travel || {};
@@ -13,14 +14,36 @@ let routeData = null;              // {prices, deals, at, key} — цены по
 let routeDeals = [];               // сделки выбранного маршрута
 let routeExcluded = new Set();     // убранные позиции (предмет|качество) — вместо них подбираются другие
 let routePlan = [];
+const routeQuantityLimits = new Map();
 let routeBought = {};              // предмет|качество → id записи в журнале (отметка «купил»)
 let routeDiff = null;              // результат перепроверки цен: предмет|качество → {buy, sell, profit}
 let routeVanished = [];
 
 const saveRs = () => store.set("routeSettings", rs);
-const kg = n => (n >= 100 ? Math.round(n) : n.toFixed(1).replace(".", ",")) + " кг";
+const kg = n => n.toLocaleString(LANG === "en" ? "en-US" : "ru-RU", {maximumFractionDigits: 3}) + (LANG === "en" ? " kg" : " кг");
 const MARKETS = CITIES.filter(c => c !== "Black Market");
 const pkey = d => d.item + "|" + d.quality;
+const routeQtyKey = d => [settings.server, d.from, d.to, pkey(d)].join("|");
+const routeText = (ru, en) => LANG === "en" ? en : ru;
+const positiveWeight = value => typeof value === "number" && Number.isFinite(value) && value > 0;
+const routeWeight = item => positiveWeight(rs.weights?.[item]) ? rs.weights[item]
+  : positiveWeight(WEIGHTS[item]) ? WEIGHTS[item] : null;
+const routeCapacity = () => rs.limitWeight ? rs.capacity : null;
+const routeExpense = () => Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Number(rs.tripCost) || 0));
+const routeBuyCost = d => d.buy * (d.buyMode === "order" ? 1 + SETUP_FEE : 1);
+const routeSigned = value => (value >= 0 ? "+" : "") + fmt(value);
+function calculateTrip(plan, expense = routeExpense()) {
+  const purchase = plan.reduce((a, p) => a + p.qty * p.buy, 0);
+  const fees = plan.reduce((a, p) => a + p.qty * (p.buyCost - p.buy), 0);
+  return {
+    purchase, fees, expense, cost: purchase + fees + expense,
+    count: plan.reduce((a, p) => a + p.qty, 0),
+    profit: plan.reduce((a, p) => a + p.qty * p.profit, 0) - expense,
+    alt: plan.reduce((a, p) => a + p.qty * p.profitAlt, 0) - expense,
+    weight: plan.reduce((a, p) => a + p.qty * (p.weight ?? 0), 0),
+    unknown: plan.reduce((a, p) => a + (p.weight === null ? p.qty : 0), 0),
+  };
+}
 
 /* ---------------------------------------------------------------- время в пути (примерно) */
 // Королевские города стоят кольцом; соседние ближе, через один — дальше. Чёрный рынок находится в Карлеоне.
@@ -76,10 +99,11 @@ function routeFindDeals(prices, buyMode) {
           if (so) opts.push({ mode: "order", sell: so.price - 1, age: so.age });
         }
         for (const o of opts) {
-          const profit = netSell(o.sell, o.mode, settings.premium) - buy, roi = profit / buy * 100;
+          const buyCost = routeBuyCost({buy, buyMode});
+          const profit = netSell(o.sell, o.mode, settings.premium) - buyCost, roi = profit / buyCost * 100;
           if (profit < 1 || roi < 3 || roi > settings.maxRoi) continue;
           out.push({ item, quality: +q, from: src, to: dst, mode: o.mode, buy, sell: o.sell, buyMode, bmQ: o.bmQ,
-                     profit, roi, profitAlt: netSell(o.sell, o.mode, !settings.premium) - buy,
+                     profit, roi, profitAlt: netSell(o.sell, o.mode, !settings.premium) - buyCost,
                      age: Math.max(b.age, o.age), risky: RISKY.has(src) || RISKY.has(dst), key: `${item}|${q}|${src}|${dst}|${o.mode}` });
         }
       }
@@ -108,26 +132,35 @@ function routeCap(d) {
 }
 
 /* Жадная укладка: берём сделки с лучшей прибылью на «самый дефицитный» ресурс — серебро или вес */
-function planLoad(list, budget, capacity) {
-  const shareCap = budget * Math.min(100, Math.max(5, rs.maxShare)) / 100;
-  const cand = list.map(d => {
-    const w = WEIGHTS[d.item] || 0;
-    const use = Math.max(w / capacity, d.buy / budget);
-    return { d, w, score: use > 0 ? d.profit / use : 0 };
+function planLoad(list, budget, capacity, expense = routeExpense(), useQtyLimits = true) {
+  const available = budget - expense;
+  if (available <= 0 || (capacity !== null && capacity <= 0)) return [];
+  const shareCap = available * Math.min(100, Math.max(5, rs.maxShare)) / 100;
+  const cand = list.flatMap(d => {
+    const w = routeWeight(d.item), buyCost = routeBuyCost(d);
+    if ((capacity !== null && w === null) || !Number.isFinite(buyCost) || buyCost <= 0) return [];
+    const profit = netSell(d.sell, d.mode, settings.premium) - buyCost;
+    if (!Number.isFinite(profit) || profit <= 0) return [];
+    const use = Math.max(capacity === null ? 0 : w / capacity, buyCost / available);
+    const deal = {...d, buyCost, profit, roi: profit / buyCost * 100,
+      profitAlt: netSell(d.sell, d.mode, !settings.premium) - buyCost};
+    return [{ d: deal, w, score: profit / use }];
   }).sort((a, b) => b.score - a.score);
-  let money = budget, load = capacity;
+  let money = available, load = capacity ?? Infinity;
   const picked = [], used = new Set();
   for (const c of cand) {
     const key = pkey(c.d);
-    if (used.has(key)) continue;  // одну вещь везём одним способом продажи — лучшим
-    if (c.d.buy > shareCap) continue;  // одна вещь не должна съедать больше заданной доли бюджета
-    const byMoney = Math.floor(Math.min(money, shareCap) / c.d.buy), byWeight = c.w > 0 ? Math.floor(load / c.w) : Infinity;
-    const qty = Math.min(c.d.requestedQty ?? Infinity, routeCap(c.d), byMoney, byWeight);
+    if (used.has(key)) continue; // одну вещь везём одним способом продажи
+    const byMoney = Math.floor(Math.min(money, shareCap) / c.d.buyCost);
+    // Small epsilon covers floating point error at decimal weight boundaries.
+    const byWeight = capacity !== null ? Math.floor(load / c.w + 1e-10) : Infinity;
+    const manual = useQtyLimits ? routeQuantityLimits.get(routeQtyKey(c.d)) : null;
+    const qty = Math.floor(Math.min(manual ?? Infinity, c.d.requestedQty ?? Infinity, routeCap(c.d), byMoney, byWeight));
     if (qty < 1) continue;
     used.add(key);
     picked.push({ ...c.d, qty, weight: c.w, transit: inTransit(c.d.item, c.d.quality, c.d.to) });
-    money -= qty * c.d.buy; load -= qty * c.w;
-    if (money < 1000 || load < 0.5) break;
+    money -= qty * c.d.buyCost;
+    if (capacity !== null) load -= qty * c.w;
   }
   return picked;
 }
@@ -198,21 +231,22 @@ function bestRoutes(fromOnly) {
   const rows = [];
   for (const [k, list] of pairs) {
     const [from, to] = k.split("|");
-    const plan = planLoad(list, rs.budget, rs.capacity);
+    const plan = planLoad(list, rs.budget, routeCapacity(), routeExpense(), false);
     if (!plan.length) continue;
-    const profit = plan.reduce((a, p) => a + p.qty * p.profit, 0), cost = plan.reduce((a, p) => a + p.qty * p.buy, 0);
+    const {profit, cost} = calculateTrip(plan);
+    if (profit <= 0) continue;
     rows.push({ from, to, profit, cost, n: plan.length, roi: profit / cost * 100, hour: perHour(profit, from, to), min: travelMin(from, to),
                 risky: RISKY.has(from) || RISKY.has(to) });
   }
   return rows.sort((a, b) => rs.bestSort === "hour" ? b.hour - a.hour : b.profit - a.profit);
 }
 
-function drawBest(fromOnly) {
+function drawBest(fromOnly, scroll = true) {
   const box = $("#bestRoutes"), rows = bestRoutes(fromOnly).slice(0, 12);
   box.hidden = false;
   box.innerHTML = `<div class="chart-head"><h3>${fromOnly ? `↩️ Что везти из города ${CITY_RU[fromOnly]}` : "🔍 Лучшие маршруты сейчас"}</h3>
       <div class="presets" role="group" aria-label="Сортировка"><button class="pill ${rs.bestSort === "profit" ? "active" : ""}" data-bsort="profit">Больше прибыль</button><button class="pill ${rs.bestSort === "hour" ? "active" : ""}" data-bsort="hour">Больше в час</button></div></div>
-    <p class="muted small-note">Для бюджета ${fmt(rs.budget)} и ${fmt(rs.capacity)} кг. Время в пути примерное (+10 мин на закупку и продажу) — поправь его под свой маунт в итогах рейса.</p>
+    <p class="muted small-note">Для бюджета ${fmt(rs.budget)}${rs.limitWeight ? " и " + kg(rs.capacity) : " без ограничения по весу"}; расходы на рейс: ${fmt(routeExpense())}. Время в пути примерное (+10 мин на закупку и продажу) — поправь его под свой маунт в итогах рейса.</p>
     ${rows.length ? `<div class="best-grid">${rows.map(r => `<button type="button" class="best-card" data-from="${esc(r.from)}" data-to="${esc(r.to)}">
         <span class="best-route">${CITY_RU[r.from]} → ${CITY_RU[r.to]}${r.risky ? ' <span class="risk">⚠️</span>' : ""}</span>
         <span class="profit">+${fmt(r.profit)}</span>
@@ -220,7 +254,7 @@ function drawBest(fromOnly) {
       </button>`).join("")}</div>`
       : `<p class="muted">${fromOnly ? "Отсюда сейчас нечего выгодно везти — попробуй другие категории или вернись пустым." : "Выгодных маршрутов не нашлось. Попробуй другие категории или увеличь бюджет."}</p>`}`;
   box.dataset.from = fromOnly || "";
-  box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  if (scroll) box.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 /* ---------------------------------------------------------------- перепроверка цен перед покупкой */
@@ -231,7 +265,7 @@ async function recheckRoute() {
   const prices = await fetchPrices(items, settings.qualities, null, [rs.from, rs.to]);
   const fresh = routeFindDeals(prices, rs.buyMode).filter(d => d.from === rs.from && d.to === rs.to);
   const old = new Map(routeDeals.map(d => [d.key, d]));
-  for (const d of fresh) { const o = old.get(d.key); if (o) { d.vol = o.vol; d.warn = o.warn; d.avgDst = o.avgDst; } }
+  for (const d of fresh) { const o = old.get(d.key); if (o) { d.vol = o.vol; d.warn = o.warn; d.avgDst = o.avgDst; d.requestedQty = o.requestedQty; } }
   const touched = new Set(items);
   routeDeals = [...routeDeals.filter(d => !touched.has(d.item)), ...fresh.filter(d => d.vol != null)];
   routeDiff = prev;
@@ -254,7 +288,7 @@ function diffBadge(p) {
 }
 
 /* ---------------------------------------------------------------- отметка «купил» → журнал */
-function markBought(p, qty, on, actualBuy = p.buy) {
+function markBought(p, qty, on, actualBuy = p.buyCost) {
   const k = pkey(p);
   if (on && !routeBought[k]) {
     addToJournal({ item: p.item, quality: p.quality, qty, buy: actualBuy, from: p.from, to: p.to, planSell: p.sell, mode: p.mode });
@@ -267,28 +301,35 @@ function markBought(p, qty, on, actualBuy = p.buy) {
 
 /* ---------------------------------------------------------------- отрисовка рейса */
 function drawRoute(recheckedAt) {
-  const plan = planLoad(routeDeals.filter(d => !routeExcluded.has(pkey(d)) || routeBought[pkey(d)]), rs.budget, rs.capacity);
+  const candidates = routeDeals.filter(d => !routeExcluded.has(pkey(d)) || routeBought[pkey(d)]);
+  const capacity = routeCapacity();
+  const plan = planLoad(candidates, rs.budget, capacity);
   routePlan = plan;
-  const cost = plan.reduce((a, p) => a + p.qty * p.buy, 0);
-  const profit = plan.reduce((a, p) => a + p.qty * p.profit, 0);
-  const weight = plan.reduce((a, p) => a + p.qty * p.weight, 0);
+  const {cost, purchase, fees, expense, count, profit, alt, weight, unknown} = calculateTrip(plan);
+  const blocked = new Set(candidates.filter(d => routeWeight(d.item) === null).map(d => d.item)).size;
+  renderRouteWeights(candidates, blocked);
   const risky = RISKY.has(rs.from) || RISKY.has(rs.to);
   const bought = plan.filter(p => routeBought[pkey(p)]).length;
   $("#routeEmpty").hidden = plan.length > 0;
   if (!plan.length) $("#routeEmpty").innerHTML = routeDeals.length
-    ? "<p>Под этот бюджет и вес ничего не подошло. Увеличь бюджет, грузоподъёмность или долю на одну позицию.</p>"
+    ? "<p>" + routeText("По текущим лимитам ничего не подошло. Проверь бюджет с учётом расходов, вес и долю на одну позицию.", "Nothing fits these limits. Check budget with expenses, weight and the share per item.") + "</p>"
     : routeData ? "<p>Выгодных сделок на этом маршруте сейчас нет. Нажми «🔍 Лучшие маршруты» — сайт подскажет, куда ехать.</p>"
     : "<p>Выбери маршрут и нажми <b>«Собрать рейс»</b> или <b>«🔍 Лучшие маршруты»</b>.</p>";
   $("#routeStats").innerHTML = plan.length ? `
     <h2 class="trip-heading">${CITY_RU[rs.from]} → ${CITY_RU[rs.to]}</h2>
-    <div class="stat"><div class="k">Потратишь</div><div class="v">${fmt(cost)}</div><div class="sub">${LANG === "en" ? "Remaining" : "Остаток"}: ${fmt(rs.budget - cost)} · ${kg(rs.capacity - weight)}</div></div>
-    <div class="stat trip-profit"><div class="k">Чистая прибыль ${settings.premium ? "с премом" : "без према"}</div><div class="v good">+${fmt(profit)}</div><div class="sub">${settings.premium ? "без према" : "с премом"}: +${fmt(plan.reduce((a, p) => a + p.qty * p.profitAlt, 0))}</div></div>
-    <div class="stat"><div class="k">Доходность</div><div class="v good">${Math.round(profit / cost * 100)}%</div></div>
+    <div class="stat"><div class="k">${routeText("Всего потратишь", "Total outlay")}</div><div class="v" data-trip-cost>${fmt(cost)}</div>
+      <div class="sub">${routeText("Товары", "Goods")}: ${fmt(purchase)} · ${routeText("Сбор за заказы", "Buy-order fees")}: ${fmt(fees)} · ${routeText("Расходы на рейс", "Trip expenses")}: ${fmt(expense)}</div>
+      <div class="sub">${routeText("Остаток бюджета", "Remaining budget")}: ${fmt(rs.budget - cost)}</div></div>
+    <div class="stat trip-profit"><div class="k">${routeText("Чистая прибыль за рейс", "Net profit per trip")}</div><div data-trip-profit class="v ${profit >= 0 ? "good" : "risk"}">${routeSigned(profit)}</div>
+      <div class="sub">${settings.premium ? routeText("С премиумом", "With Premium") : routeText("Без премиума", "Without Premium")} · ${count} ${routeText("шт.", "units")}</div>
+      <div class="sub">${settings.premium ? routeText("Без премиума", "Without Premium") : routeText("С премиумом", "With Premium")}: ${routeSigned(alt)}</div></div>
+    <div class="stat"><div class="k">Доходность</div><div class="v ${profit >= 0 ? "good" : "risk"}">${Math.round(profit / cost * 100)}%</div></div>
     <div class="stat"><div class="k">Серебро в час ≈</div><div class="v">${short(perHour(profit, rs.from, rs.to))}</div>
       <div class="sub"><label class="travel-edit">в пути <input type="number" id="travelInput" min="1" max="120" value="${travelMin(rs.from, rs.to)}"> мин</label></div></div>
-    <div class="stat"><div class="k">Вес груза</div><div class="v">${kg(weight)} <span class="sub">из ${fmt(rs.capacity)}</span></div></div>
+    <div class="stat"><div class="k">Вес груза</div><div class="v" data-trip-weight>${unknown ? routeText("Неизвестен", "Unknown") : kg(weight)} ${capacity === null ? "" : `<span class="sub">из ${kg(capacity)}</span>`}</div>
+      <div class="sub">${unknown ? routeText("Вес известен частично", "Only partial weight known") + ": " + kg(weight) + " · " + unknown + routeText(" шт. без веса", " items with unknown weight") : capacity === null ? routeText("Лимит веса отключён", "Weight limit disabled") : routeText("Свободно", "Available") + ": " + kg(Math.max(0, capacity - weight))}</div></div>
     <div class="stat"><div class="k">Куплено</div><div class="v">${bought} из ${plan.length}</div></div>
-    ${risky ? `<div class="stat warn-stat"><div class="k">⚠️ Опасный маршрут</div><div class="v small">Рискуешь грузом на ${fmt(cost)}</div></div>` : ""}` : "";
+    ${risky ? `<div class="stat warn-stat"><div class="k">⚠️ Опасный маршрут</div><div class="v small">Рискуешь грузом на ${fmt(purchase + fees)}</div></div>` : ""}` : "";
   $("#routeNotice").hidden = !routeDiff;
   if (routeDiff) {
     $("#routeNotice").innerHTML = `🔄 Цены перепроверены${recheckedAt ? " в " + recheckedAt.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : ""}.` +
@@ -299,14 +340,15 @@ function drawRoute(recheckedAt) {
     return `<tr data-item="${esc(p.item)}" data-q="${p.quality}" class="${isBought ? "bought" : ""}">
     <td><div class="item-cell"><img loading="lazy" src="${icon(p.item, p.quality)}" alt="">
       <div><div class="item-name">${esc(nameOf(p.item))}</div><div class="sub">${tierLabel(p.item)} · ${QUALITY_RU[p.quality]}${p.transit ? ` · уже везёшь ${p.transit}` : ""}</div></div></div></td>
-    <td data-label="Купить" class="num"><b>${p.qty} шт.</b><div class="sub">по ${fmt(p.buy)}${p.buyMode === "order" ? " (заказом)" : ""}</div></td>
+    <td data-label="Купить" class="num"><b>${p.qty} шт.</b><div class="sub">${routeText("по", "at")} ${fmt(p.buyCost)}${p.buyMode === "order" ? routeText(" (со сбором)", " (incl. fee)") : ""}</div></td>
     <td data-label="Продать" class="num">${fmt(p.sell)}<div class="sub">${p.mode === "instant" ? "сразу в заказ" : "своим лотом"}${p.bmQ ? ` на «${QUALITY_RU[p.bmQ]}»` : ""}</div>${diffBadge(p)}</td>
-    <td data-label="Вес" class="num">${kg(p.qty * p.weight)}</td>
+    <td data-label="Вес" class="num">${p.weight === null ? "—" : kg(p.qty * p.weight)}</td>
     <td data-label="Продаж/день" class="num">${p.vol == null ? "—" : p.vol >= 10 ? Math.round(p.vol) : p.vol.toFixed(1).replace(".", ",")}</td>
     <td data-label="Прибыль" class="num"><span class="profit">+${fmt(p.qty * p.profit)}</span>${altProfitLine(p.qty * p.profitAlt)}<div class="sub">${Math.round(p.roi)}%</div></td>
     <td data-label="Купил" class="num route-actions">
+      <label>${routeText("В план, не более", "Plan quantity cap")} <input type="number" class="planned-qty" min="1" step="1" inputmode="numeric" placeholder="${p.qty}" value="${routeQuantityLimits.get(routeQtyKey(p)) ?? ""}" ${isBought ? "disabled" : ""}></label>
       <label>${LANG === "en" ? "Quantity" : "Количество"} <input type="number" class="qty-input" min="1" value="${p.qty}" aria-label="Сколько купил" title="Сколько штук реально купил"></label>
-      <label>${LANG === "en" ? "Paid per unit" : "Цена покупки"} <input class="actual-buy" type="number" min="1" step="any" value="${routeBought[k] ? journal.find(e => e.id === routeBought[k])?.buy ?? p.buy : p.buy}" ${isBought ? "readonly" : ""} required></label>
+      <label>${LANG === "en" ? "Paid per unit" : "Цена покупки"} <input class="actual-buy" type="number" min="1" step="any" value="${routeBought[k] ? journal.find(e => e.id === routeBought[k])?.buy ?? p.buyCost : p.buyCost}" ${isBought ? "readonly" : ""} required></label>
       <label class="buy-check" title="Отметь, когда купишь — запишется в «Мои сделки»"><input type="checkbox" data-bought ${isBought ? "checked" : ""}> купил</label>
       ${isBought ? "" : `<button class="icon-del" data-remove title="Убрать из рейса — подберётся замена" aria-label="Убрать из рейса">✕</button>`}
     </td></tr>`;
@@ -318,6 +360,22 @@ function drawRoute(recheckedAt) {
   $("#routeSummary").textContent = routeData
     ? `${CITY_RU[rs.from]} → ${CITY_RU[rs.to]}: выгодных сделок ${routeDeals.length}, в рейс взято ${plan.length}. Количество ограничено спросом и долей бюджета (до ${rs.maxShare}% на позицию).`
     : "";
+}
+
+function renderRouteWeights(candidates, blocked) {
+  const box = $("#routeWeights"), select = $("#rWeightItem"), input = $("#rWeightKg");
+  const items = [...new Set(candidates.map(d => d.item))].sort((a, b) =>
+    Number(routeWeight(a) !== null) - Number(routeWeight(b) !== null) || nameOf(a).localeCompare(nameOf(b)));
+  box.hidden = !items.length;
+  const old = select.value;
+  select.innerHTML = items.map(item =>
+    `<option value="${esc(item)}">${esc(nameOf(item))} · ${esc(tierLabel(item))}${routeWeight(item) === null ? routeText(" · вес неизвестен", " · weight unknown") : ""}</option>`).join("");
+  if (items.includes(old)) select.value = old;
+  input.value = positiveWeight(rs.weights?.[select.value]) ? rs.weights[select.value] : "";
+  input.placeholder = routeWeight(select.value) ?? "";
+  $("#routeWeightStatus").textContent = blocked && rs.limitWeight
+    ? routeText("Без веса пропущено видов товаров: ", "Item types skipped without weight: ") + blocked
+    : routeText("Свои значения хранятся в настройках рейса.", "Your values are saved in trip settings.");
 }
 
 /* ---------------------------------------------------------------- настройки и события */
@@ -332,11 +390,44 @@ function initRoute() {
   for (const [id, k] of Object.entries({ rBudget: "budget", rCap: "capacity", rDays: "days", rMinVol: "minVol", rShare: "maxShare" })) {
     const el = $("#" + id); el.value = rs[k];
     el.addEventListener("change", () => {
-      rs[k] = Math.max(k === "minVol" ? 0 : 1, +el.value || 0); saveRs();
-      if (k === "minVol" || k === "budget") routeData = null;  // меняет набор сделок — пересчитаем при следующем запуске
-      else if (routeDeals.length) drawRoute();
+      rs[k] = Math.max(k === "minVol" ? 0 : k === "capacity" ? 0.01 : 1, +el.value || 0); saveRs();
+      if (k === "minVol" || k === "budget") { routeData = null; $("#bestRoutes").hidden = true; } // обновим список сделок при следующем запуске
+      if (routeDeals.length) drawRoute();
     });
   }
+  const limit = $("#rLimitWeight"), cap = $("#rCap"), cost = $("#rTripCost");
+  limit.checked = rs.limitWeight; cap.disabled = !limit.checked; cost.value = routeExpense();
+  const redrawBest = () => {
+    const best = $("#bestRoutes");
+    if (routeData && !best.hidden) drawBest(best.dataset.from || undefined, false);
+  };
+  limit.addEventListener("change", () => {
+    rs.limitWeight = limit.checked; cap.disabled = !limit.checked; saveRs(); drawRoute(); redrawBest();
+  });
+  cap.addEventListener("change", redrawBest);
+  cost.addEventListener("change", () => {
+    if (!cost.reportValidity()) { cost.value = routeExpense(); return; }
+    rs.tripCost = Math.min(Number.MAX_SAFE_INTEGER, Number(cost.value)); cost.value = rs.tripCost;
+    saveRs(); drawRoute();
+    redrawBest();
+  });
+  const weightSelect = $("#rWeightItem"), weightInput = $("#rWeightKg");
+  weightSelect.addEventListener("change", () => {
+    const item = weightSelect.value;
+    weightInput.value = positiveWeight(rs.weights?.[item]) ? rs.weights[item] : "";
+    weightInput.placeholder = routeWeight(item) ?? "";
+  });
+  $("#routeWeightForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const item = weightSelect.value;
+    if (!routeDeals.some(d => d.item === item) || !weightInput.reportValidity()) return;
+    if (!rs.weights || typeof rs.weights !== "object" || Array.isArray(rs.weights)) rs.weights = {};
+    if (weightInput.value === "") delete rs.weights[item];
+    else if (positiveWeight(Number(weightInput.value))) rs.weights[item] = Number(weightInput.value);
+    else return;
+    saveRs(); drawRoute();
+    redrawBest();
+  });
   const bm = $("#rBuyMode"); bm.value = rs.buyMode;
   bm.addEventListener("change", () => { rs.buyMode = bm.value; saveRs(); routeData = null; });
   const st = $("#rSkipTransit"); st.checked = rs.skipTransit;
@@ -387,13 +478,28 @@ function initRoute() {
     if (e.target.closest("[data-remove]")) { routeExcluded.add(pkey(p)); drawRoute(); return; }
     if (e.target.matches("[data-bought]")) {
       if (!tr.querySelector(".actual-buy").reportValidity()) { e.target.checked = false; return; }
-      markBought(p, Math.max(1, +tr.querySelector(".qty-input").value || p.qty), e.target.checked, Number(tr.querySelector(".actual-buy").value));
+      markBought(p, Math.max(1, Math.floor(+tr.querySelector(".qty-input").value || p.qty)), e.target.checked, Number(tr.querySelector(".actual-buy").value));
       drawRoute(); return;
     }
     if (e.target.closest("input, button, label")) return;
     openItem(tr.dataset.item, +tr.dataset.q);
   });
   $("#routeTable tbody").addEventListener("change", e => {   // поменял количество уже отмеченной позиции — обновим журнал
+    if (e.target.matches(".planned-qty")) {
+      const row = e.target.closest("tr");
+      const deal = routePlan.find(p => p.item === row.dataset.item && p.quality === Number(row.dataset.q));
+      if (!deal) return;
+      const key = routeQtyKey(deal);
+      if (!e.target.reportValidity() || (e.target.value !== "" && !Number.isSafeInteger(Number(e.target.value)))) {
+        e.target.value = routeQuantityLimits.get(key) ?? "";
+        return;
+      }
+      if (e.target.value === "") routeQuantityLimits.delete(key);
+      else routeQuantityLimits.set(key, Number(e.target.value));
+      drawRoute();
+      $("#routeTable tbody tr[data-item='" + CSS.escape(deal.item) + "'][data-q='" + deal.quality + "'] .planned-qty")?.focus({preventScroll:true});
+      return;
+    }
     if (!e.target.matches(".qty-input")) return;
     const tr = e.target.closest("tr"), k = tr.dataset.item + "|" + tr.dataset.q;
     if (routeBought[k]) updateJournalEntry(routeBought[k], { qty: Math.max(1, +e.target.value || 1) });
@@ -402,7 +508,7 @@ function initRoute() {
   $("#routeAddAll").addEventListener("click", () => {
     $$("#routeTable tbody tr").forEach(tr => {
       const p = routePlan.find(x => x.item === tr.dataset.item && x.quality === +tr.dataset.q);
-      if (p && !routeBought[pkey(p)] && tr.querySelector(".actual-buy").reportValidity()) markBought(p, Math.max(1, +tr.querySelector(".qty-input").value || p.qty), true, Number(tr.querySelector(".actual-buy").value));
+      if (p && !routeBought[pkey(p)] && tr.querySelector(".actual-buy").reportValidity()) markBought(p, Math.max(1, Math.floor(+tr.querySelector(".qty-input").value || p.qty)), true, Number(tr.querySelector(".actual-buy").value));
     });
     drawRoute();
   });
@@ -411,8 +517,9 @@ function initRoute() {
 
 document.addEventListener("itemsready", initRoute);
 document.addEventListener("premiumchange", () => {
-  if (routeData) applyPremium(routeData.deals);
-  if (routeDeals.length) { applyPremium(routeDeals); drawRoute(); }
+  if (routeDeals.length) drawRoute();
+  const best = $("#bestRoutes");
+  if (routeData && !best.hidden) drawBest(best.dataset.from || undefined, false);
 });
 
 // Shopping lists stay on this device and are separate for each market server.
@@ -437,7 +544,7 @@ function shoppingTotals(rows) {
   for (const r of rows) {
     cost += r.qty * r.buy;
     profit += r.qty * (netSell(r.sell, r.mode, settings.premium) - r.buy);
-    weight += r.qty * (WEIGHTS[r.item] ?? NaN);
+    weight += r.qty * (routeWeight(r.item) ?? NaN);
   }
   return shoppingText("Закупка", "Cost") + ": " + fmt(cost) + " · " +
     shoppingText("Прибыль", "Profit") + ": " + fmt(profit) + " · " +
@@ -483,7 +590,7 @@ function drawShopping() {
       section.append(line);
     }
     const note = document.createElement("p");
-    note.textContent = shoppingTotals(group) + " · " + shoppingText("Лимиты рейса","Trip limits") + ": " + fmt(rs.budget) + " / " + kg(rs.capacity);
+    note.textContent = shoppingTotals(group) + " · " + shoppingText("Лимиты рейса","Trip limits") + ": " + fmt(rs.budget) + " / " + (rs.limitWeight ? kg(rs.capacity) : shoppingText("без лимита веса", "no weight limit"));
     const send = document.createElement("button");
     send.type = "button"; send.className = "btn primary small";
     send.textContent = shoppingText("Собрать рейс из списка","Plan trip from list");
@@ -499,7 +606,7 @@ function drawShopping() {
   }
 }
 function shoppingEligible(row) {
-  return !row.unavailable && WEIGHTS[row.item] > 0 && Date.now() - row.quotedAt <= settings.maxAge * 3600000 &&
+  return !row.unavailable && Date.now() - row.quotedAt <= settings.maxAge * 3600000 &&
     netSell(row.sell,row.mode,settings.premium) > row.buy && (!settings.safeOnly || !row.risky);
 }
 document.addEventListener("itemsready", () => {

@@ -46,7 +46,7 @@ test('all landing pages linked from main HTML, scripts defer in original order',
   const html=await read('site/index.html');
   for(const [slug] of pages) assert.ok(html.includes('href="/'+slug+'/"'));
   const scripts=[...html.matchAll(/<script defer src="([^"]+)"><\/script>/g)].map(m=>m[1].split("?")[0]);
-  assert.deepEqual(scripts,['i18n.js','funnel-client.js','scan-empty.js','price-summary.js','app.js','craft.js','my.js','pvp.js','journal.js','earn.js','route.js','analytics.js','market.js','ideas.js','account.js','dashboard.js','inventory.js']);
+  assert.deepEqual(scripts,['i18n.js','funnel-client.js','scan-empty.js','price-summary.js','favorite-routes.js','app.js','craft.js','my.js','pvp.js','journal.js','earn.js','route.js','analytics.js','market.js','ideas.js','account.js','dashboard.js','inventory.js']);
   assert.ok(html.includes('id="main-content"'));
 });
 test('mobile navigation retains every existing tab and safe-area space',async()=>{
