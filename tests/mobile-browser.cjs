@@ -250,6 +250,49 @@ const { chromium } = require("playwright");
     await page.getByRole("heading", {name:"Этапы"}).waitFor();
     assert.match(await page.locator("#stage-added").innerText(), /50/);
     assert.ok(!page.url().includes("test-owner-key"));
+    await page.goto(base + "/#deals");
+    await page.evaluate(() => {
+      const current = JSON.parse(localStorage.getItem("settings") || "{}");
+      localStorage.setItem("settings", JSON.stringify({...current, server:"west", categories:["accessories"],
+        tiers:[4], enchants:[0], qualities:[1], from:["Bridgewatch"], to:["Martlock"],
+        modes:["instant"], minProfit:50000, minRoi:0, maxRoi:5000, maxAge:3, minVolume:0 }));
+    });
+    await page.reload();
+    await page.waitForFunction(() => Object.hasOwn(ITEMS,"T4_BAG"));
+    let priceMode = "fresh";
+    await page.route(/albion-online-data\.com.*stats\/prices/, route => {
+      const fresh = new Date().toISOString();
+      const old = new Date(Date.now() - 12 * 3600000).toISOString();
+      return route.fulfill({ json: priceMode === "broken" ? {error:"invalid price response"} : [
+        {item_id:"T4_BAG",quality:1,city:"Bridgewatch",sell_price_min:700,sell_price_min_date:fresh},
+        {item_id:"T4_BAG",quality:1,city:"Martlock",buy_price_max:10000,buy_price_max_date:priceMode === "old" ? old : fresh},
+      ] });
+    });
+    await page.locator("#scanBtn").tap();
+    const empty = page.locator("#emptyState");
+    await page.locator('#emptyState[data-reason="profit"]').waitFor();
+    await empty.getByRole("button",{name:"Открыть настройку"}).tap();
+    assert.equal(await page.locator("#minProfit").inputValue(), "50000");
+    assert.equal(await page.evaluate(() => document.activeElement.id), "minProfit");
+    await page.locator("#minProfit").fill("0");
+    await page.locator("#minProfit").press("Tab");
+    priceMode = "old";
+    await page.locator("#scanBtn").tap();
+    await page.locator('#emptyState[data-reason="stale"]').waitFor();
+    await empty.getByRole("button",{name:"Открыть настройку"}).tap();
+    assert.equal(await page.locator("#maxAge").inputValue(), "3");
+    assert.equal(await page.evaluate(() => document.activeElement.id), "maxAge");
+    priceMode = "broken";
+    await page.locator("#scanBtn").tap();
+    await page.locator('#emptyState[data-reason="network"]').waitFor();
+    priceMode = "fresh";
+    await empty.getByRole("button",{name:"Повторить незагруженные запросы"}).tap();
+    await page.locator("#dealsTable tr[data-item=T4_BAG]").waitFor();
+    await page.locator("#dealSearch").fill("nonsense query");
+    await page.locator('#emptyState[data-reason="view"]').waitFor();
+    await empty.getByRole("button",{name:"Показать все сделки"}).tap();
+    await page.locator("#dealsTable tr[data-item=T4_BAG]").waitFor();
+    assert.equal(await page.locator("#maxAge").inputValue(), "3");
     assert.deepEqual(errors,[]);
     console.log("Mobile Chromium passed: scan → shopping (320px), guide → server prices → quality watch, shared deal, global search, invalid URL.");
   } finally { await browser.close(); }
