@@ -366,7 +366,8 @@ async function recommendPurchases() {
   } finally { button.disabled = false; }
 }
 
-async function scan(retry = false) {
+async function scan(retry = false, goToResults = false) {
+  const startLocation = location.hash;
   if (scanning) return;
   const ids = selectItems(settings);
   if (!ids.length) { alert("По настройкам не выбран ни один предмет."); return; }
@@ -413,6 +414,9 @@ async function scan(retry = false) {
     store.set("seenDeals", [...seenKeys].slice(-5000));
     view.shown = 100;
     renderDeals(new Date());
+    if (goToResults && location.hash === startLocation && !$("#tab-deals").hidden && matchMedia("(max-width: 720px)").matches) {
+      focusScanSection($("#scanResultsHeading"));
+    }
     if (!firstRun) notifyNew();
   } catch (e) {
     $("#summary").textContent = "Ошибка загрузки цен: " + e.message + ". Попробуй ещё раз через минуту.";
@@ -573,7 +577,11 @@ function renderDeals(scanTime) {
       <td><div class="item-cell"><img loading="lazy" src="${icon(d.item, d.quality)}" alt="">
         <div><div class="item-name">${esc(nameOf(d.item))} ${newKeys.has(d.key) && lastScanTime ? '<span class="tag new">новая</span>' : ""}</div>
         <div class="sub">${tierLabel(d.item)} · ${QUALITY_RU[d.quality]}</div></div></div></td>
-      <td data-label="Купить">${CITY_RU[d.from]}<div class="price">${fmt(d.buy)}</div><button type="button" class="btn ghost small" data-route-deal="${esc(d.key)}">${LANG === "en" ? "Add to trip" : "В рейс"}</button><button type="button" class="btn ghost small" data-share-deal="${esc(share)}">Поделиться</button></td>
+      <td data-label="Купить">${CITY_RU[d.from]}<div class="price">${fmt(d.buy)}</div><div class="deal-actions">
+        <button type="button" class="btn ghost small deal-shopping" data-shopping-deal="${esc(d.key)}">${LANG === "en" ? "Add to shopping list" : "В закупку"}</button>
+        <button type="button" class="btn ghost small" data-route-deal="${esc(d.key)}">${LANG === "en" ? "Add to trip" : "В рейс"}</button>
+        <button type="button" class="btn ghost small" data-share-deal="${esc(share)}">Поделиться</button>
+      </div></td>
       <td data-label="Продать">${CITY_RU[d.to]}<div class="price">${fmt(d.sell)}</div><div class="sub">${mode}${d.bmQ ? ` на «${QUALITY_RU[d.bmQ]}»` : ""}</div></td>
       <td data-label="Прибыль" class="num"><span class="profit">+${fmt(d.profit)}</span>${altProfitLine(d.profitAlt)}${d.risky ? '<div class="risk">⚠️ опасный путь</div>' : ""}${d.warn && d.warn.length ? `<div class="risk" title="${esc(d.warn.join("\n"))}">❗ ${esc(d.warn[0].split(" — ")[0])}</div>` : ""}</td>
       <td data-label="Доходность" class="num">${Math.round(d.roi)}%</td>
@@ -932,12 +940,18 @@ function initTheme() {
   });
 }
 
+function focusScanSection(target) {
+  target.focus({preventScroll: true});
+  target.scrollIntoView({block: "start"});
+}
+
 function initDealsUI() {
+  if (matchMedia("(max-width: 720px)").matches) $("#settingsPanel").open = false;
   const lm = $("#liveMode");
   lm.addEventListener("change", () => setLive(lm.checked));
   initHelpBanner();
   $("#buyIdeasBtn").addEventListener("click", recommendPurchases);
-  $("#scanBtn").addEventListener("click", scan);
+  $("#scanBtn").addEventListener("click", () => scan(false, true));
   $("#autoScan").addEventListener("change", () => { setAuto(); if ($("#autoScan").checked && !deals.length) scan(); });
   const nb = $("#notifyBtn");
   if (!("Notification" in window)) nb.hidden = true;
@@ -958,6 +972,19 @@ function initDealsUI() {
   }));
   $("#moreBtn").addEventListener("click", () => { view.shown += 100; renderDeals(); });
   $("#dealsTable tbody").addEventListener("click", e => {
+    const shoppingButton = e.target.closest("[data-shopping-deal]");
+    if (shoppingButton) {
+      const deal = deals.find(row => row.key === shoppingButton.dataset.shoppingDeal);
+      if (!deal) return;
+      addShoppingDeal(deal);
+      const shopping = $("#shopping");
+      shopping.open = true;
+      $("#shopping-status").textContent = LANG === "en"
+        ? nameOf(deal.item) + " is in your shopping list."
+        : nameOf(deal.item) + ": в списке закупки.";
+      focusScanSection($("summary", shopping));
+      return;
+    }
     const transfer = e.target.closest("[data-route-deal]");
     if (transfer) {
       const deal = deals.find(row => row.key === transfer.dataset.routeDeal);
@@ -1015,4 +1042,4 @@ function initPwa() {
   document.dispatchEvent(new Event("itemsready"));
 })();
 
-document.getElementById("scanRetry").addEventListener("click", () => scan(true));
+document.getElementById("scanRetry").addEventListener("click", () => scan(true, true));

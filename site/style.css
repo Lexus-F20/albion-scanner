@@ -525,3 +525,19 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
 .shopping-line > span { flex: 1 1 180px; }
 .shopping-line small { display: block; color: var(--text-2); }
 .shopping-line input { width: 6rem; }
+
+/* Keep the main phone workflow within easy reach. */
+#scanResultsHeading, #shopping > summary { scroll-margin-top: calc(108px + env(safe-area-inset-top, 0px)); }
+#scanResultsHeading { margin-block: 20px 0; font-size: 1.15rem; }
+#scanResultsHeading + .results-head { margin-top: 8px; }
+.deal-actions { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .4rem; }
+.deal-actions .deal-shopping { border-color: var(--accent); }
+@media (max-width: 720px) {
+  #tab-deals :is(.scan-box button, .deal-actions button, #shopping button, #shopping > summary, #settingsPanel > summary, .shopping-line input) {
+    min-height: 44px;
+  }
+  #tab-deals :is(#shopping, #settingsPanel) > summary { align-content: center; }
+  .deal-actions button { min-width: 44px; max-width: 100%; white-space: normal; }
+  .deal-actions .deal-shopping { flex: 1 1 100%; }
+  .shopping-line input { font-size: 16px; }
+}

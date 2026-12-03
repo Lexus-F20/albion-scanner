@@ -98,6 +98,7 @@ const I18N = {
   "Быстрые фильтры": "Quick filters", "Все": "All", "Без риска": "No risk", "Продать сразу": "Sell instantly", "Надёжные": "Reliable",
   "Свежие (до 1 ч)": "Fresh (< 1 h)", "Обе цены обновлялись не больше часа назад": "Both prices updated within the last hour",
   "Продаётся от 3 штук в день и без подозрительных цен": "Sells 3+ per day, no suspicious prices",
+  "Результаты сканирования": "Scan results",
   "Поиск по названию…": "Search by name…", "Предмет": "Item", "Купить": "Buy", "Продать": "Sell", "Прибыль": "Profit", "Данные": "Data",
   "Продаж/день": "Sales/day", "Сколько штук в день продаётся в городе продажи (среднее за 7 дней)": "Items sold per day in the selling city (7-day average)",
   "Нажми «Сканировать рынок» — через полминуты здесь появятся сделки.": "Press «Scan market» — deals will appear here in half a minute.",

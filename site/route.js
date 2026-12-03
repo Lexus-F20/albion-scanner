@@ -449,7 +449,7 @@ function drawShopping() {
   $("#shopping-refresh").hidden = !rows.length;
   list.replaceChildren();
   if (!rows.length) {
-    list.textContent = shoppingText("Выбери «В закупку» в карточке рекомендации.", "Add an item from a recommendation.");
+    list.textContent = shoppingText("Выбери «В закупку» в результатах сканирования или рекомендациях.", "Add an item from scan results or recommendations.");
     return;
   }
   const total = document.createElement("p");
@@ -506,7 +506,8 @@ document.addEventListener("itemsready", () => {
   const panel = $("#shopping"), status = $("#shopping-status"), refresh = $("#shopping-refresh");
   function reset() {status.textContent = ""; drawShopping();}
   panel.addEventListener("toggle", () => {
-    if (panel.open) {reset(); loadRecipes().then(drawShopping).catch(() => {});}
+    if (panel.open) {drawShopping(); loadRecipes().then(drawShopping).catch(() => {});}
+    else status.textContent = "";
   });
   $("#server").addEventListener("change",reset);
   document.addEventListener("premiumchange",reset);
