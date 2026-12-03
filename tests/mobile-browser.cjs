@@ -252,9 +252,47 @@ const { chromium } = require("playwright");
     await share.tap();
     await page.getByText("✓ Ссылка скопирована", {exact:true}).waitFor();
     const link = await page.evaluate(() => navigator.clipboard.readText());
-    assert.match(link, /#deal\/T4_BAG\/1\/west\/Bridgewatch\/Martlock\/instant\//);
+    assert.match(link, /#deal\/T4_BAG\/1\/west\/Bridgewatch\/Martlock\/instant$/);
     await page.locator("[data-route-deal]").first().tap();
     const cargo = page.locator("#routeTable tr[data-item='T4_BAG']").first();
+    await cargo.waitFor();
+    await page.setViewportSize({width:320,height:780});
+    const plan = cargo.locator(".planned-qty");
+    await plan.fill("1");
+    await plan.press("Tab");
+    assert.equal(await plan.inputValue(), "1");
+    const number = async sel => Number((await page.locator(sel).innerText()).replace(/[\s\u00a0\u202f+]/gu,""));
+    let baseTrip = await number("[data-trip-profit]");
+    const panel = page.locator("#routePanel");
+    if (!await panel.evaluate(e=>e.open)) await panel.locator("summary").tap();
+    const fee = page.locator("#rTripCost");
+    await fee.fill("1234");
+    await fee.press("Tab");
+    assert.equal(await number("[data-trip-profit]"), baseTrip - 1234);
+    assert.ok(await number("[data-trip-cost]") > 1234);
+    const weights = page.locator("#routeWeights");
+    await weights.locator("summary").tap();
+    await page.locator("#rWeightItem").selectOption("T4_BAG");
+    const weight = page.locator("#rWeightKg");
+    await weight.fill("0.333");
+    await page.locator("#routeWeightForm button").tap();
+    assert.match(await page.locator("[data-trip-weight]").innerText(),/0,333 кг/);
+    await weight.fill("2000");
+    await page.locator("#routeWeightForm button").tap();
+    await cargo.waitFor({state:"hidden"});
+    await page.locator("#rLimitWeight").uncheck();
+    await cargo.waitFor();
+    assert.match(await page.locator("#routeStats").innerText(),/Лимит веса отключён/);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
+    await weight.fill("");
+    await page.locator("#routeWeightForm button").tap();
+    await page.locator("#rLimitWeight").check();
+    await fee.fill("0");
+    await fee.press("Tab");
+    await plan.fill("");
+    await plan.press("Tab");
+    console.log("Targeted trip calculator controls passed at 320px.");
+
     await cargo.locator(".actual-buy").fill("730");
     await cargo.locator(".qty-input").fill("2");
     await cargo.locator("[data-bought]").check();
@@ -271,12 +309,64 @@ const { chromium } = require("playwright");
     assert.equal(purchase.qty, 2);
     assert.equal(purchase.sales[0].expense, 50);
     assert.equal(purchase.sales[0].qty, 1);
+    const sharedPriceRequests = [];
+    let sharedPriceMode = "fresh";
+    const sharedPrices = /albion-online-data\.com.*stats\/prices\/T4_BAG\.json/;
+    await page.route(sharedPrices, route => {
+      const url = new URL(route.request().url());
+      sharedPriceRequests.push([url.hostname, url.searchParams.get("qualities")]);
+      const now = new Date(Date.now() - 3 * 60_000).toISOString();
+      const quoteDate = sharedPriceMode === "stale" ? new Date(Date.now() - 20 * 3600000).toISOString() : now;
+      return route.fulfill({ json: [
+        {item_id:"T4_BAG", quality:1, city:"Bridgewatch", sell_price_min:1400, sell_price_min_date:now},
+        {item_id:"T4_BAG", quality:1, city:"Martlock", buy_price_max:8000, buy_price_max_date:quoteDate, sell_price_min:1300, sell_price_min_date:now},
+        {item_id:"T4_BAG", quality:2, city:"Bridgewatch", sell_price_min:2000, sell_price_min_date:now},
+        {item_id:"T4_BAG", quality:1, city:"Black Market", buy_price_max:13000, buy_price_max_date:now},
+        {item_id:"T4_BAG", quality:2, city:"Black Market", buy_price_max:11000, buy_price_max_date:now}
+      ]});
+    });
     await page.goto(link);
-    await page.locator("#sharedDeal").waitFor();
+    const sharedDeal = page.locator("#sharedDeal");
+    await sharedDeal.getByText(/Расчётная прибыль за штуку/).waitFor();
+    assert.match(await sharedDeal.innerText(), /Покупка 1\s?400.*Продажа 8\s?000/s);
+    assert.deepEqual(sharedPriceRequests.at(-1), ["west.albion-online-data.com", "1"]);
     const savedShopping = await page.evaluate(() => JSON.parse(localStorage.getItem("shopping:west")));
     assert.equal(savedShopping.find(row => row.item === "T4_BAG")?.qty, 3);
     assert.match(await page.locator("#sharedDeal").innerText(),/Бриджуотч.*Мартлок/);
     assert.equal(await page.locator("#server").inputValue(),"west");
+    sharedPriceMode = "stale";
+    await page.evaluate(() => { location.hash += "/66332211/88441122/11221122"; });
+    await sharedDeal.getByText(/Нет свежих цен/).waitFor();
+    assert.doesNotMatch(await sharedDeal.innerText(), /66\s?332\s?211|88\s?441\s?122|11\s?221\s?122/);
+    sharedPriceMode = "fresh";
+    await page.locator("#price-refresh").tap();
+    await sharedDeal.getByText(/Продажа 8\s?000/).waitFor();
+    await page.evaluate(() => { location.hash = "#deal/T4_BAG/2/east/Bridgewatch/Black%20Market/instant"; });
+    await sharedDeal.getByText(/Продажа 13\s?000/).waitFor();
+    assert.match(await sharedDeal.innerText(), /Качество заявки: Обычное/);
+    assert.deepEqual(sharedPriceRequests.at(-1), ["east.albion-online-data.com", "1,2"]);
+    await page.evaluate(() => { location.hash = "#deal/T4_BAG/1/west/Bridgewatch/Martlock/order"; });
+    await sharedDeal.getByText(/Продажа 1\s?299/).waitFor();
+    assert.match(await sharedDeal.innerText(), /Расчётная прибыль за штуку: -\d+/);
+    let releaseShareQuotes;
+    let shareQuoteRequested;
+    const requested = new Promise(resolve => { shareQuoteRequested = resolve; });
+    const resumeQuotes = new Promise(resolve => { releaseShareQuotes = resolve; });
+    await page.route(sharedPrices, async route => {
+      shareQuoteRequested();
+      await resumeQuotes;
+      return route.fallback();
+    }, {times: 1});
+    await page.locator("#price-refresh").tap();
+    await requested;
+    try {
+      await page.evaluate(() => { location.hash = "#deal/%"; });
+      await sharedDeal.waitFor({state:"hidden"});
+      assert.equal(await sharedDeal.textContent(), "");
+    } finally { releaseShareQuotes(); }
+    await page.waitForFunction(() => !document.querySelector("#price-refresh").disabled);
+    assert.equal(await sharedDeal.isVisible(), false);
+    await page.unroute(sharedPrices);
     const viewport = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
     assert.ok(viewport[0] <= viewport[1], viewport);
     await page.locator("#gsOpen").tap();

@@ -296,16 +296,23 @@ function findDeals(prices, s, now = new Date(), report = null) {
 /* ---------------------------------------------------------------- сканирование */
 
 let incompleteScan = null, scanDiagnostic = null;
-let blackMarketScope = false, scanScopeVersion = 0;
-const effectiveScanSettings = () => blackMarketScope
-  ? {...settings, to: ["Black Market"], modes: ["instant"], safeOnly: false, blackMarketOnly: true}
-  : settings;
+let blackMarketScope = false, favoriteRouteScope = null, scanScopeVersion = 0;
+const effectiveScanSettings = () => {
+  if (favoriteRouteScope) {
+    const { from, to } = favoriteRouteScope;
+    const blackMarketOnly = to === "Black Market";
+    return { ...settings, from: [from], to: [to], modes: blackMarketOnly ? ["instant"] : settings.modes, blackMarketOnly, favoriteRouteOnly: true };
+  }
+  return blackMarketScope
+    ? {...settings, to: ["Black Market"], modes: ["instant"], safeOnly: false, blackMarketOnly: true}
+    : settings;
+};
 const currentScanSignature = () => JSON.stringify(effectiveScanSettings());
 const scanQualities = config => config.blackMarketOnly
   ? Array.from({length: Math.max(...config.qualities)}, (_, index) => index + 1)
   : config.qualities;
-const scanCities = config => config.blackMarketOnly
-  ? [...new Set([...config.from, "Black Market"])]
+const scanCities = config => config.favoriteRouteOnly || config.blackMarketOnly
+  ? [...new Set([...config.from, ...config.to])]
   : CITIES;
 async function recommendPurchases() {
   const panel = $("#buyIdeas"), button = $("#buyIdeasBtn"), en = LANG === "en";
@@ -695,7 +702,7 @@ function renderDeals(scanTime) {
   renderScanEmpty(list);
   tb.innerHTML = list.slice(0, view.shown).map(d => {
     const confidence = dealConfidence(d);
-    const share = [d.item, d.quality, settings.server, d.from, d.to, d.mode, d.buy, d.sell, Math.round(d.profit)].map(encodeURIComponent).join("/");
+    const share = [d.item, d.quality, settings.server, d.from, d.to, d.mode].map(encodeURIComponent).join("/");
     const mode = d.mode === "instant" ? "сразу в заказ" : "своим лотом";
     const en = LANG === "en";
     const money = n => (n >= 0 ? "+" : "") + fmt(n);
@@ -835,6 +842,7 @@ const marketGuides = new Set([
 ]);
 let priceRequest = 0, historyRequest = 0;
 let quoteSnapshot = null;
+let currentSharedDeal = null;
 let currentItem = null, historyRange = 7, hiddenCities = new Set(store.get("hiddenCities", []));
 
 function initPriceSearch() {
@@ -858,6 +866,9 @@ function initPriceSearch() {
   list.addEventListener("mousedown", e => { const li = e.target.closest("li"); if (li) { e.preventDefault(); close(); openItem(li.dataset.id); } });
   input.addEventListener("blur", () => setTimeout(close, 100));
 
+  document.addEventListener("premiumchange", () => {
+    if (currentSharedDeal && quoteSnapshot) showSharedDeal(quoteSnapshot.raw);
+  });
   $("#price-refresh").addEventListener("click", () => {
     if (currentItem) void loadItemQuotes(currentItem, +$("#priceQuality").value);
   });
@@ -878,9 +889,10 @@ function initPriceSearch() {
   }));
 }
 
-async function openItem(id, quality, navigate = true) {
+async function openItem(id, quality, navigate = true, sharedDeal = null) {
   const q = [1, 2, 3, 4, 5].includes(quality) ? quality : +$("#priceQuality").value || 1;
-  $("#sharedDeal").hidden = true;
+  currentSharedDeal = sharedDeal;
+  $("#sharedDeal").hidden = !sharedDeal;
   $("#priceQuality").value = q;
   currentItem = id;
   if (navigate && location.hash !== "#prices") location.hash = "#prices";
@@ -897,10 +909,55 @@ async function openItem(id, quality, navigate = true) {
   await loadItemQuotes(id, q);
 }
 
+// Only the route identity comes from a link; both prices come from this request.
+function showSharedDeal(raw, failed = false) {
+  const panel = $("#sharedDeal"), route = currentSharedDeal;
+  panel.hidden = !route;
+  if (!route) return;
+  const en = LANG === "en";
+  const { id, q, from, to, mode, server } = route;
+  const ageLimit = Math.max(0, Number(settings.maxAge) || 0);
+  const number = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 });
+  const serverName = trText($("#server").selectedOptions[0]?.textContent || server);
+  const title = `${serverName}: ${trText(CITY_RU[from])} → ${trText(CITY_RU[to])} · ${mode === "instant"
+    ? en ? "Sell to order" : "Продажа в заявку"
+    : en ? "List for sale" : "Продажа своим лотом"}`;
+  panel.setAttribute("role", "status");
+  panel.setAttribute("aria-live", "polite");
+  let message = failed
+    ? en ? "Could not load prices. Try refreshing." : "Не удалось загрузить цены. Попробуй обновить."
+    : en ? "Checking prices for this route…" : "Проверяю цены по маршруту…";
+  if (raw) {
+    const rows = raw.filter(row => row?.item_id === id);
+    const deal = findDeals(rows, {
+      from: [from], to: [to], modes: [mode], qualities: [q], blackMarketOnly: true,
+      safeOnly: false, maxBuy: 0, maxAge: ageLimit, premium: settings.premium,
+      minProfit: -Infinity, minRoi: -Infinity, maxRoi: Infinity,
+    }).find(row => row.quality === q);
+    if (!deal || deal.sell <= 0) {
+      message = en ? `No fresh prices for this route (limit: ${number.format(ageLimit)} h).`
+        : `Нет свежих цен по маршруту (лимит: ${number.format(ageLimit)} ч).`;
+    } else {
+      const age = hours => en
+        ? hours < 1 ? `${Math.max(1, Math.round(hours * 60))} min ago` : `${number.format(Math.round(hours * 10) / 10)} h ago`
+        : `${ago(hours)} назад`;
+      const premium = settings.premium ? en ? "with Premium" : "с премиумом" : en ? "without Premium" : "без премиума";
+      const sale = deal.bmQ ? ` · ${en ? "Order quality" : "Качество заявки"}: ${trText(QUALITY_RU[deal.bmQ])}` : "";
+      const risk = deal.risky ? en ? " Check the route risk before transporting." : " Проверь риск маршрута перед рейсом." : "";
+      message = en
+        ? `Buy ${fmt(deal.buy)} (${age(deal.buyAge)}) · Sell ${fmt(deal.sell)} (${age(deal.sellAge)})${sale} · Estimated profit per item: ${fmt(deal.profit)} (${premium}, before transport).${risk}`
+        : `Покупка ${fmt(deal.buy)} (${age(deal.buyAge)}) · Продажа ${fmt(deal.sell)} (${age(deal.sellAge)})${sale} · Расчётная прибыль за штуку: ${fmt(deal.profit)} (${premium}, без перевозки).${risk}`;
+    }
+  }
+  const text = `${title}. ${message}`;
+  if (panel.textContent !== text) panel.textContent = text;
+}
+
 async function loadItemQuotes(id, q) {
   const request = ++priceRequest, server = settings.server, en = LANG === "en";
   const tb = $("#pricesTable tbody"), status = $("#price-quick-status");
   quoteSnapshot = null;
+  showSharedDeal(null);
   $("#price-refresh").disabled = true;
   $("#price-quick-grid").hidden = true;
   $("#price-quick-note").hidden = true;
@@ -908,12 +965,14 @@ async function loadItemQuotes(id, q) {
   status.textContent = en ? "Loading quotes…" : "Загружаю котировки…";
   tb.innerHTML = `<tr><td colspan="3" class="muted">${en ? "Loading quotes…" : "Загружаю котировки…"}</td></tr>`;
   try {
-    const raw = await fetchPrices([id], [q]);
+    const qualities = currentSharedDeal?.to === "Black Market" ? Array.from({ length: q }, (_, i) => i + 1) : [q];
+    const raw = await fetchPrices([id], qualities);
     if (request !== priceRequest || server !== settings.server) return;
     quoteSnapshot = { raw, id, q, server };
     renderItemQuotes(quoteSnapshot);
   } catch {
     if (request !== priceRequest || server !== settings.server) return;
+    showSharedDeal(null, true);
     const message = en ? "Could not load quotes. Try refreshing." : "Не удалось загрузить котировки. Попробуй обновить.";
     status.textContent = message;
     tb.innerHTML = `<tr><td colspan="3" class="muted">${message}</td></tr>`;
@@ -928,6 +987,7 @@ async function loadItemQuotes(id, q) {
 function renderItemQuotes({ raw, id, q, server }) {
   if (server !== settings.server || id !== currentItem || q !== +$("#priceQuality").value) return;
   const en = LANG === "en";
+  showSharedDeal(raw);
   const { rows, buy, sell, ageLimit } = summarizeItemQuotes(raw, {
     id, quality: q, cities: CITIES, now: Date.now(), maxAge: settings.maxAge,
   });
@@ -1119,12 +1179,19 @@ window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTi
 
 /* ---------------------------------------------------------------- навигация, тема */
 
-function updateDealScope(scoped) {
-  if (blackMarketScope === scoped) return;
+function updateDealScope(scoped, favorite) {
+  if (blackMarketScope === scoped && favoriteRouteScope?.from === favorite?.from && favoriteRouteScope?.to === favorite?.to) return;
   blackMarketScope = scoped;
+  favoriteRouteScope = favorite;
+  $("#favorite-route-active").hidden = !favorite;
+  if (favorite) {
+    const city = id => LANG === "en" ? id : CITY_RU[id];
+    $("#favorite-route-active-title").textContent = city(favorite.from) + " → " + city(favorite.to);
+    $("#favorite-route-risk").hidden = !RISKY.has(favorite.from) && !RISKY.has(favorite.to);
+  }
   scanScopeVersion++;
   $("#black-market-mode").hidden = !scoped;
-  $("#buyIdeasBtn").hidden = scoped;
+  $("#buyIdeasBtn").hidden = scoped || Boolean(favorite);
   $("#buyIdeas").hidden = true;
   $$("[data-standard-scan]").forEach(el => { el.hidden = scoped; });
   incompleteScan = scanDiagnostic = manualDeals = lastScanTime = null;
@@ -1146,7 +1213,8 @@ function route() {
   if (tab === "main-content") { document.getElementById("main-content")?.focus(); return; }
   const valid = tab === "deal" ? "prices" : document.getElementById("tab-" + tab) ? tab : "deals";
   $$(".page").forEach(p => p.hidden = p.id !== "tab-" + valid);
-  updateDealScope(valid === "deals" && location.hash === "#deals/black-market");
+  updateDealScope(valid === "deals" && location.hash === "#deals/black-market",
+    valid === "deals" ? favoriteRouteFromHash(location.hash, CITIES) : null);
   document.querySelectorAll(".tab").forEach(a => {
     const active = a.dataset.tab === valid;
     a.classList.toggle("active", active);

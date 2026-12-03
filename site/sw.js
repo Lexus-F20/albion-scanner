@@ -1,7 +1,7 @@
 /* Сервис-воркер: приложение открывается мгновенно и без интернета (цены, конечно, нужны свежие из сети). */
-const VERSION = "v34-black-market";
+const VERSION = "v35-trade-tools";
 const SHELL = [
-  "./", "index.html", "style.css?v=scan-empty-1", "terminal.css?v=black-market-1", "img/terminal-hero.webp", "i18n.js?v=black-market-1", "funnel-client.js?v=1", "scan-empty.js?v=1", "price-summary.js?v=1", "app.js?v=black-market-1", "craft.js", "my.js", "pvp.js", "route.js?v=mobile-scan-1", "analytics.js", "market.js", "ideas.js", "account.js", "journal.js", "earn.js", "dashboard.js?v=terminal-1", "inventory.js", "fishing.json",
+  "./", "index.html", "style.css?v=trade-tools-1", "terminal.css?v=black-market-1", "img/terminal-hero.webp", "i18n.js?v=trade-tools-1", "funnel-client.js?v=1", "scan-empty.js?v=1", "price-summary.js?v=1", "favorite-routes.js?v=1", "app.js?v=trade-tools-1", "craft.js", "my.js", "pvp.js", "route.js?v=trade-tools-1", "analytics.js", "market.js", "ideas.js?v=trade-tools-1", "account.js", "journal.js", "earn.js", "dashboard.js?v=terminal-1", "inventory.js", "fishing.json",
   "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png",
 ];
 

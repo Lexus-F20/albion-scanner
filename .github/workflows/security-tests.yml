@@ -32,6 +32,7 @@ jobs:
             sleep 1
           done
           node tests/mobile-browser.cjs
+          node tests/favorite-routes.browser.cjs
 
   published-assets:
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
@@ -55,8 +56,11 @@ jobs:
             if curl -fsS --max-time 10 "https://$host/inventory.js" -o "$RUNNER_TEMP/inventory.js" &&
                cmp -s site/inventory.js "$RUNNER_TEMP/inventory.js" &&
                curl -fsS --max-time 10 "https://$host/" -o "$RUNNER_TEMP/home.html" &&
-               grep -q 'id="gather-history"' "$RUNNER_TEMP/home.html"; then
-              echo "Verified gathering journal on $host"
+               grep -q 'id="gather-history"' "$RUNNER_TEMP/home.html" &&
+               grep -q 'id="favorite-routes"' "$RUNNER_TEMP/home.html" &&
+               curl -fsS --max-time 10 "https://$host/favorite-routes.js?v=1" -o "$RUNNER_TEMP/favorite-routes.js" &&
+               cmp -s site/favorite-routes.js "$RUNNER_TEMP/favorite-routes.js"; then
+              echo "Verified published trade tools on $host"
               exit 0
             fi
             sleep 12
