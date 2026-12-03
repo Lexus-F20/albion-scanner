@@ -506,7 +506,8 @@ document.addEventListener("itemsready", () => {
   const panel = $("#shopping"), status = $("#shopping-status"), refresh = $("#shopping-refresh");
   function reset() {status.textContent = ""; drawShopping();}
   panel.addEventListener("toggle", () => {
-    if (panel.open) {reset(); loadRecipes().then(drawShopping).catch(() => {});}
+    if (panel.open) {drawShopping(); loadRecipes().then(drawShopping).catch(() => {});}
+    else status.textContent = "";
   });
   $("#server").addEventListener("change",reset);
   document.addEventListener("premiumchange",reset);

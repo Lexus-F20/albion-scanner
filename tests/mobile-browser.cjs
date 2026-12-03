@@ -171,7 +171,7 @@ const { chromium } = require("playwright");
     assert.equal(new URL(page.url()).hash, "#deals");
     assert.equal(await page.locator("#shopping").evaluate(panel => panel.open), true);
     assert.ok(await page.locator("#shopping > summary").evaluate(el => el === document.activeElement));
-    await page.locator("#shopping-status").getByText(/Сумка.*в списке закупки/).waitFor();
+    assert.match(await page.locator("#shopping-status").innerText(), /сумка.*в списке закупки/i);
     assert.equal(await basket.locator("input").inputValue(), "1");
     await basket.locator("input").fill("3");
     await basket.locator("input").press("Enter");
