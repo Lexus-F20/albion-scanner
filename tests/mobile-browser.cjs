@@ -5,7 +5,16 @@ const { chromium } = require("playwright");
   try {
     const base = process.env.ALBION_TEST_ORIGIN || "http://127.0.0.1:8765";
     const page = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:"ru-RU",serviceWorkers:"block"});
-    const errors = [];
+    const errors = [], funnelEvents = [];
+    await page.route(base + "/funnel-client.js?v=1", async route => {
+      const file = await route.fetch();
+      const code = (await file.text()).replace('"https://albion-scanner.alexromanov432.workers.dev"', JSON.stringify(base));
+      await route.fulfill({ response: file, body: code });
+    });
+    await page.route(base + "/api/scan-funnel/event", async route => {
+      funnelEvents.push(route.request().postDataJSON());
+      await route.fulfill({status:204});
+    });
     await page.route(/albion-online-data\.com/, async route => {
       const url = new URL(route.request().url());
       const q = Number(url.searchParams.get("qualities")) || 1;
@@ -179,6 +188,8 @@ const { chromium } = require("playwright");
     await saveDeal.tap();
     assert.equal(await basket.locator("input").count(), 1);
     assert.equal(await basket.locator("input").inputValue(), "3");
+    assert.deepEqual(funnelEvents.map(row => row.event), ["opened", "started", "found", "added"]);
+    assert.ok(funnelEvents.every(row => Object.keys(row).sort().join() === "day,event"));
     await page.setViewportSize({width:390, height:844});
     await page.locator(".deal-confidence summary").first().tap();
     await page.getByText("Свежесть: 60/60", {exact:false}).first().waitFor();
@@ -228,6 +239,17 @@ const { chromium } = require("playwright");
     await page.locator('.guide-contents a[href="#step-2"]').tap();
     assert.equal(await page.locator("section:target").getAttribute("id"), "step-2");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.route(base + "/api/scan-funnel/report?days=7", async route => {
+      assert.equal(route.request().headers()["x-admin-key"], "test-owner-key");
+      await route.fulfill({json:{from:"2026-11-27",to:"2026-12-03",
+        totals:{opened:4,started:3,found:2,added:1,empty:1,failed:0}}});
+    });
+    await page.goto(base + "/scan-funnel/");
+    await page.locator("#funnel-key").fill("test-owner-key");
+    await page.getByRole("button", {name:"Показать отчёт"}).tap();
+    await page.getByRole("heading", {name:"Этапы"}).waitFor();
+    assert.match(await page.locator("#stage-added").innerText(), /50/);
+    assert.ok(!page.url().includes("test-owner-key"));
     assert.deepEqual(errors,[]);
     console.log("Mobile Chromium passed: scan → shopping (320px), guide → server prices → quality watch, shared deal, global search, invalid URL.");
   } finally { await browser.close(); }

@@ -366,6 +366,7 @@ async function recommendPurchases() {
   } finally { button.disabled = false; }
 }
 
+let manualDeals = null;
 async function scan(retry = false, goToResults = false) {
   const startLocation = location.hash;
   if (scanning) return;
@@ -378,6 +379,9 @@ async function scan(retry = false, goToResults = false) {
   incompleteScan = null;
   $("#scanRetry").hidden = true;
   $("#scanDetails").textContent = "";
+  if (goToResults) scanFunnel("opened");
+  const funnelSession = goToResults ? scanFunnel("started") : undefined;
+  if (goToResults) manualDeals = null;
   scanning = true;
   const btn = $("#scanBtn"), prog = $("#progress");
   btn.disabled = true; btn.textContent = "Сканирую…";
@@ -408,6 +412,12 @@ async function scan(retry = false, goToResults = false) {
     });
     if (server !== settings.server) return;
     deals = found;
+    if (funnelSession != null) {
+      const outcome = found.length ? "found" : failed.length || !prices.length ? "failed" : "empty";
+      if (scanFunnel(outcome, funnelSession) != null && outcome === "found") {
+        manualDeals = { session: funnelSession, server, rows: new WeakSet(found) };
+      }
+    }
     const firstRun = seenKeys.size === 0;
     newKeys = firstRun ? new Set() : new Set(deals.filter(d => !seenKeys.has(d.key)).map(d => d.key));
     deals.forEach(d => seenKeys.add(d.key));
@@ -419,6 +429,7 @@ async function scan(retry = false, goToResults = false) {
     }
     if (!firstRun) notifyNew();
   } catch (e) {
+    if (funnelSession != null) scanFunnel("failed", funnelSession);
     $("#summary").textContent = "Ошибка загрузки цен: " + e.message + ". Попробуй ещё раз через минуту.";
   } finally {
     scanning = false;
@@ -924,6 +935,7 @@ function route() {
     a.classList.toggle("active", active);
     if (active) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
+  if (valid === "deals") scanFunnel("opened");
   if (valid === "prices" && historyData.length) requestAnimationFrame(drawChart);
   document.dispatchEvent(new CustomEvent("tabshown", { detail: valid }));
 }
@@ -977,6 +989,11 @@ function initDealsUI() {
       const deal = deals.find(row => row.key === shoppingButton.dataset.shoppingDeal);
       if (!deal) return;
       addShoppingDeal(deal);
+      if (manualDeals?.server === settings.server && manualDeals.rows.has(deal)) {
+        const saved = shoppingRows().some(row => row.item === deal.item && row.quality === deal.quality &&
+          row.from === deal.from && row.to === deal.to);
+        if (saved) scanFunnel("added", manualDeals.session);
+      }
       const shopping = $("#shopping");
       shopping.open = true;
       $("#shopping-status").textContent = LANG === "en"

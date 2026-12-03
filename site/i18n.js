@@ -99,6 +99,10 @@ const I18N = {
   "Свежие (до 1 ч)": "Fresh (< 1 h)", "Обе цены обновлялись не больше часа назад": "Both prices updated within the last hour",
   "Продаётся от 3 штук в день и без подозрительных цен": "Sells 3+ per day, no suspicious prices",
   "Результаты сканирования": "Scan results",
+  "Статистика использования сканера": "Scanner usage statistics",
+  "Сайт считает этапы «Сделки», «Сканирование», «Результат» и «Закупка». Передаётся только этап и дата UTC, без ID, предметов и котировок. На сервере хранятся дневные итоги.":
+    "We count opening Deals, scanning, finding a deal and adding it to the shopping list. Only the stage and UTC date are sent, with no IDs, items or quotes. Only daily totals are kept on the server.",
+  "Не учитывать мои действия в статистике сканера": "Exclude my actions from scanner statistics",
   "Поиск по названию…": "Search by name…", "Предмет": "Item", "Купить": "Buy", "Продать": "Sell", "Прибыль": "Profit", "Данные": "Data",
   "Продаж/день": "Sales/day", "Сколько штук в день продаётся в городе продажи (среднее за 7 дней)": "Items sold per day in the selling city (7-day average)",
   "Нажми «Сканировать рынок» — через полминуты здесь появятся сделки.": "Press «Scan market» — deals will appear here in half a minute.",

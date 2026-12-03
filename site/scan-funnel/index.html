@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Воронка сканирования | Albion Scanner</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="report.css">
+  <script defer src="report.js"></script>
+</head>
+<body>
+  <main class="wrap seo-landing">
+    <p><a href="/">Albion Scanner</a></p>
+    <h1>Воронка сканирования</h1>
+    <p>Приватный отчёт владельца. Считаются сеансы во вкладках, а не уникальные люди. Один сеанс длится до 30 минут без действий в воронке.</p>
+    <form class="panel funnel-form" id="funnel-form">
+      <label class="field">Ключ администратора
+        <input type="password" id="funnel-key" autocomplete="off" maxlength="512" required>
+      </label>
+      <label class="field">Период
+        <select id="funnel-days"><option value="7">7 дней</option><option value="30">30 дней</option></select>
+      </label>
+      <button class="btn primary" type="submit">Показать отчёт</button>
+    </form>
+    <p id="funnel-status" role="status" aria-live="polite"></p>
+    <section class="panel" id="funnel-report" hidden aria-labelledby="funnel-heading">
+      <h2 id="funnel-heading">Этапы</h2>
+      <p id="funnel-period"></p>
+      <ol class="funnel-steps">
+        <li><span>Открыли «Сделки»</span><strong id="stage-opened"></strong></li>
+        <li><span>Запустили скан вручную</span><strong id="stage-started"></strong></li>
+        <li><span>Получили хотя бы одну сделку</span><strong id="stage-found"></strong></li>
+        <li><span>Добавили сделку из скана в закупку</span><strong id="stage-added"></strong></li>
+      </ol>
+      <h3>Диагностика</h3>
+      <p id="funnel-diagnostics"></p>
+      <p class="muted">Пустой результат и ошибки могут встречаться в одном сеансе с успешным сканом. Данные собираются только после подключения отчёта. Автосканирование и Android-приложение не учитываются.</p>
+    </section>
+  </main>
+</body>
+</html>
