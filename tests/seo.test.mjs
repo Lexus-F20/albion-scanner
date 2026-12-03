@@ -46,7 +46,7 @@ test('all landing pages linked from main HTML, scripts defer in original order',
   const html=await read('site/index.html');
   for(const [slug] of pages) assert.ok(html.includes('href="/'+slug+'/"'));
   const scripts=[...html.matchAll(/<script defer src="([^"]+)"><\/script>/g)].map(m=>m[1].split("?")[0]);
-  assert.deepEqual(scripts,['i18n.js','funnel-client.js','scan-empty.js','app.js','craft.js','my.js','pvp.js','journal.js','earn.js','route.js','analytics.js','market.js','ideas.js','account.js','dashboard.js','inventory.js']);
+  assert.deepEqual(scripts,['i18n.js','funnel-client.js','scan-empty.js','price-summary.js','app.js','craft.js','my.js','pvp.js','journal.js','earn.js','route.js','analytics.js','market.js','ideas.js','account.js','dashboard.js','inventory.js']);
   assert.ok(html.includes('id="main-content"'));
 });
 test('mobile navigation retains every existing tab and safe-area space',async()=>{
@@ -61,4 +61,15 @@ test('service worker avoids mandatory precache of large item database',async()=>
   assert.ok(!shell.includes('items.json'));
   assert.match(sw, /const VERSION = "v\d+-[^"]+";/);
   assert.ok(sw.includes('e.request.mode === "navigate" ? fresh'));
+});
+
+test("market landing explains quote freshness and links to the existing market workflow", async () => {
+  const page = await read("site/market/index.html"), guide = await read("site/guides/market-orders/index.html");
+  assert.match(page, /<title>Рынок Albion Online: цены предметов по городам/);
+  assert.match(page, /<h1>Рынок Albion Online: цены предметов по городам/);
+  assert.match(page, /<link rel="canonical" href="https:\/\/albion-scanner\.alexromanov432\.workers\.dev\/market\/">/);
+  for (const server of ["europe", "west", "east"]) assert.ok(page.includes(`href="/#prices/T4_BAG/1/${server}"`));
+  assert.ok(page.includes('href="/guides/market-orders/"'));
+  assert.ok(guide.includes('href="/market/"'));
+  assert.equal((page.match(/<h1>/g) || []).length, 1);
 });

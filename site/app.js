@@ -820,6 +820,7 @@ const marketGuides = new Set([
   "T4_WOOD", "T4_HIDE", "T4_FIBER", "T4_ROCK", "T4_METALBAR",
 ]);
 let priceRequest = 0, historyRequest = 0;
+let quoteSnapshot = null;
 let currentItem = null, historyRange = 7, hiddenCities = new Set(store.get("hiddenCities", []));
 
 function initPriceSearch() {
@@ -843,6 +844,16 @@ function initPriceSearch() {
   list.addEventListener("mousedown", e => { const li = e.target.closest("li"); if (li) { e.preventDefault(); close(); openItem(li.dataset.id); } });
   input.addEventListener("blur", () => setTimeout(close, 100));
 
+  $("#price-refresh").addEventListener("click", () => {
+    if (currentItem) void loadItemQuotes(currentItem, +$("#priceQuality").value);
+  });
+  document.addEventListener("tabshown", event => {
+    if (event.detail === "prices" && quoteSnapshot) renderItemQuotes(quoteSnapshot);
+  });
+  setInterval(() => {
+    if (!document.hidden && !$("#tab-prices").hidden && quoteSnapshot) renderItemQuotes(quoteSnapshot);
+  }, 60000);
+
   const qs = $("#priceQuality");
   qs.innerHTML = [1, 2, 3, 4, 5].map(q => `<option value="${q}">${QUALITY_RU[q]}</option>`).join("");
   qs.addEventListener("change", () => currentItem && openItem(currentItem, +qs.value));
@@ -854,7 +865,6 @@ function initPriceSearch() {
 }
 
 async function openItem(id, quality, navigate = true) {
-  const request = ++priceRequest;
   const q = [1, 2, 3, 4, 5].includes(quality) ? quality : +$("#priceQuality").value || 1;
   $("#sharedDeal").hidden = true;
   $("#priceQuality").value = q;
@@ -869,30 +879,85 @@ async function openItem(id, quality, navigate = true) {
   if (!guide.hidden) guide.href = `/market/${id.toLowerCase()}/`;
   $("#itemId").textContent = `${id} · ${QUALITY_RU[q]}`;
   document.dispatchEvent(new CustomEvent("itemopened", { detail: { id, q } }));
-  const tb = $("#pricesTable tbody");
-  tb.innerHTML = `<tr><td colspan="3" class="muted">Загружаю цены…</td></tr>`;
   loadHistory(id, q);
+  await loadItemQuotes(id, q);
+}
+
+async function loadItemQuotes(id, q) {
+  const request = ++priceRequest, server = settings.server, en = LANG === "en";
+  const tb = $("#pricesTable tbody"), status = $("#price-quick-status");
+  quoteSnapshot = null;
+  $("#price-refresh").disabled = true;
+  $("#price-quick-grid").hidden = true;
+  $("#price-quick-note").hidden = true;
+  $("#price-quick").setAttribute("aria-busy", "true");
+  status.textContent = en ? "Loading quotes…" : "Загружаю котировки…";
+  tb.innerHTML = `<tr><td colspan="3" class="muted">${en ? "Loading quotes…" : "Загружаю котировки…"}</td></tr>`;
   try {
-    const prices = await fetchPrices([id], [q]);
-    if (request !== priceRequest) return;
-    const now = new Date();
-    const rows = CITIES.map(c => prices.find(p => p.city === c)).filter(Boolean);
-    const sells = rows.map(p => p.sell_price_min).filter(Boolean), buys = rows.map(p => p.buy_price_max).filter(Boolean);
-    const minSell = sells.length ? Math.min(...sells) : null, maxBuy = buys.length ? Math.max(...buys) : null;
-    const cell = (price, date, best) => {
-      if (!price) return `<td class="num muted">—</td>`;
-      const d = parseDate(date), a = d ? (now - d) / 36e5 : null;
-      return `<td class="num ${best ? "best" : ""}">${fmt(price)}<div class="sub ${a > 6 ? "old" : ""}">${ago(a)} назад</div></td>`;
-    };
-    tb.innerHTML = rows.length ? rows.map(p => `<tr>
-      <td><span class="tag" style="background:transparent;padding:0"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${CITY_COLOR[p.city]};margin-right:6px"></span></span>${CITY_RU[p.city]}${RISKY.has(p.city) ? ' <span class="risk">⚠️</span>' : ""}</td>
-      ${cell(p.sell_price_min, p.sell_price_min_date, p.sell_price_min === minSell)}
-      ${cell(p.buy_price_max, p.buy_price_max_date, p.buy_price_max === maxBuy)}</tr>`).join("")
-      : `<tr><td colspan="3" class="muted">Нет данных о ценах на этот предмет.</td></tr>`;
-  } catch (e) {
-    if (request !== priceRequest) return;
-    tb.innerHTML = `<tr><td colspan="3" class="muted">Не удалось загрузить цены: ${esc(e.message)}</td></tr>`;
+    const raw = await fetchPrices([id], [q]);
+    if (request !== priceRequest || server !== settings.server) return;
+    quoteSnapshot = { raw, id, q, server };
+    renderItemQuotes(quoteSnapshot);
+  } catch {
+    if (request !== priceRequest || server !== settings.server) return;
+    const message = en ? "Could not load quotes. Try refreshing." : "Не удалось загрузить котировки. Попробуй обновить.";
+    status.textContent = message;
+    tb.innerHTML = `<tr><td colspan="3" class="muted">${message}</td></tr>`;
+  } finally {
+    if (request === priceRequest) {
+      $("#price-refresh").disabled = false;
+      $("#price-quick").removeAttribute("aria-busy");
+    }
   }
+}
+
+function renderItemQuotes({ raw, id, q, server }) {
+  if (server !== settings.server || id !== currentItem || q !== +$("#priceQuality").value) return;
+  const en = LANG === "en";
+  const { rows, buy, sell, ageLimit } = summarizeItemQuotes(raw, {
+    id, quality: q, cities: CITIES, now: Date.now(), maxAge: settings.maxAge,
+  });
+  const locale = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 });
+  const age = quote => {
+    if (quote.age === null) return en ? "Time unknown" : "Время неизвестно";
+    const minutes = Math.floor(quote.age * 60);
+    if (minutes < 1) return en ? "Less than a minute ago" : "Меньше минуты назад";
+    const [value, unit] = minutes < 60 ? [minutes, "minute"] : quote.age < 48
+      ? [Math.floor(quote.age), "hour"] : [Math.floor(quote.age / 24), "day"];
+    return new Intl.RelativeTimeFormat(LOCALE, { style: "short" }).format(-value, unit);
+  };
+  const time = quote => {
+    if (quote.at === null) return esc(age(quote));
+    const date = new Date(quote.at);
+    return `<time datetime="${date.toISOString()}" title="${esc(date.toLocaleString(LOCALE))}">${esc(age(quote))}</time>`;
+  };
+  const card = (side, quote, heading, explanation) => `<article class="price-quote-card" data-side="${side}" data-state="${quote ? "fresh" : "unavailable"}">
+    <h4>${heading}</h4>
+    ${quote ? `<div class="price-quote-city">${esc(CITY_RU[quote.city])}</div>
+      <strong class="price-quote-value">${fmt(quote.quote.price)} <small>${en ? "silver" : "серебра"}</small></strong>
+      <span class="price-quote-time">${time(quote.quote)} <small>${esc(new Date(quote.quote.at).toLocaleString(LOCALE, { dateStyle: "short", timeStyle: "short" }))}</small></span>
+      ${RISKY.has(quote.city) ? `<small class="price-quote-risk">${en ? "Check route risk" : "Проверь риск маршрута"}</small>` : ""}`
+    : `<strong class="price-quote-empty">${en ? "No recent data" : "Нет свежих данных"}</strong>`}
+    <small class="muted">${explanation}</small>
+  </article>`;
+  const status = $("#price-quick-status");
+  const rule = en ? `Quote age limit: ${locale.format(ageLimit)} h. Same limit as the market scan.`
+    : `Лимит свежести: ${locale.format(ageLimit)} ч, как в настройках сканера.`;
+  if (status.textContent !== rule) status.textContent = rule;
+  const grid = $("#price-quick-grid");
+  grid.innerHTML = card("buy", buy, en ? "Buy now" : "Купить сразу", en ? "Lowest sell listing" : "Самый дешёвый лот") +
+    card("sell", sell, en ? "Sell now" : "Продать сразу", en ? "Highest buy order" : "Лучшая заявка на покупку");
+  grid.hidden = false;
+  $("#price-quick-note").hidden = !sell;
+  const cell = (quote, best) => {
+    if (!quote) return '<td class="num muted">—</td>';
+    const warning = quote.age === null ? "" : !quote.fresh ? (en ? " · stale" : " · устарела") : "";
+    return `<td class="num ${best ? "best" : ""}">${fmt(quote.price)}<div class="sub ${!quote.fresh ? "old" : ""}">${time(quote)}${warning}</div></td>`;
+  };
+  $("#pricesTable tbody").innerHTML = rows.length ? rows.map(row => `<tr>
+    <td><span class="price-city-dot" style="--city-color:${CITY_COLOR[row.city]}" aria-hidden="true"></span>${esc(CITY_RU[row.city])}${RISKY.has(row.city) ? ' <span class="risk">⚠️</span>' : ""}</td>
+    ${cell(row.ask, buy?.city === row.city)}${cell(row.bid, sell?.city === row.city)}</tr>`).join("")
+    : `<tr><td colspan="3" class="muted">${en ? "No quotes for this item." : "Нет данных о ценах на этот предмет."}</td></tr>`;
 }
 
 /* ---------------------------------------------------------------- график истории */

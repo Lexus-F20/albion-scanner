@@ -147,3 +147,33 @@
   header .tabs { order: 3; flex: 0 0 100%; flex-wrap: wrap; padding-bottom: 5px; }
   header .tabs .tab { font-size: .85rem; padding: .38rem .48rem; }
 }
+
+/* The price decision comes first; full quotes and the history remain below it. */
+.price-quick { margin-block: .85rem 1rem; border-radius: var(--terminal-radius); }
+.price-quick-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .45rem .8rem; }
+.price-quick-head .btn { min-height: 44px; }
+.price-quick > p { margin: .55rem 0 0; font-size: .82rem; }
+.price-quick-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .65rem; margin-top: .65rem; }
+.price-quote-card {
+  min-width: 0; display: flex; flex-direction: column; gap: .2rem; padding: .8rem;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); overflow-wrap: anywhere;
+}
+.price-quote-card h4 { margin: 0; font-size: .78rem; font-weight: 720; color: var(--text-2); }
+.price-quote-city { font-weight: 660; }
+.price-quote-value { font-size: clamp(1.05rem,4.7vw,1.52rem); line-height: 1.15; font-variant-numeric: tabular-nums; }
+.price-quote-value small { font-size: .67rem; font-weight: 550; color: var(--text-2); }
+.price-quote-time { color: var(--text-2); font-size: .8rem; }
+.price-quote-empty, .price-quote-risk { color: var(--warn); }
+.price-quote-empty { font-size: .91rem; }
+.price-city-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-inline-end: .4rem; background: var(--city-color); }
+#price-cities-heading { margin-top: 1.15rem; }
+@media (max-width: 420px) {
+  .price-quick { padding: .75rem; }
+  .price-quote-card { padding: .58rem; }
+  #tab-prices .item-card { gap: .5rem; }
+  #tab-prices .item-card img { width: 48px; height: 48px; }
+  #tab-prices .item-card .btn { min-height: 44px; }
+}
+.price-item-actions { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: .85rem; }
+.price-item-actions .btn { min-height: 44px; margin: 0; }
+.price-quote-time small { display: block; opacity: .9; font-size: .73rem; }
