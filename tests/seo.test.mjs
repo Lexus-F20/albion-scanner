@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {readFile, readdir} from 'node:fs/promises';
 const read = p => readFile(new URL('../'+p,import.meta.url),'utf8');
 const origin = 'https://albion-scanner.alexromanov432.workers.dev';
 const pages = [["market","prices"],["craft","craft"],["routes","route"],["black-market","deals"],["farming","craft"],["enchanting","craft"],["pvp","pvp"],["guides","help"]];
@@ -11,7 +11,8 @@ test('sitemap lists canonical landing pages and robots permits indexing', async 
   const urls = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1].split("?")[0]);
   assert.deepEqual(urls.slice(0, 1 + pages.length), [origin+'/',...pages.map(([slug])=>origin+'/'+slug+'/')]);
   const articles = urls.filter(url => new URL(url).pathname.startsWith('/guides/')).filter(url => !url.endsWith('/guides/'));
-  assert.equal(articles.length, 3);
+  const dirs = await readdir(new URL('../site/guides/', import.meta.url), {withFileTypes:true});
+  assert.deepEqual(articles.slice().sort(), dirs.filter(d => d.isDirectory()).map(d => origin+'/guides/'+d.name+'/').sort());
   const hub = await read('site/guides/index.html');
   for (const url of articles) {
     const path = new URL(url).pathname;
