@@ -107,6 +107,16 @@ const { chromium } = require("playwright");
     assert.equal(await ideas.count(), 2);
     assert.match(await ideas.last().innerText(), /Чёрный рынок/i);
     assert.match(await ideas.last().innerText(), /ROI/);
+    for (const width of [360, 768, 1440]) {
+      await page.setViewportSize({width, height:900});
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+        assert.ok(await ideas.first().evaluate(card => card.scrollWidth <= card.clientWidth &&
+          card.getBoundingClientRect().right <= innerWidth), "purchase card fits " + width + " " + theme);
+      }
+    }
+    await page.setViewportSize({width:390, height:844});
+
     const pagePrices = /albion-online-data\.com.*stats\/prices/;
     await page.route(pagePrices, route => {
       const now = new Date().toISOString();

@@ -326,12 +326,14 @@ async function recommendPurchases() {
         for (const d of best) {
           const card = document.createElement("article");
           card.className = "buy-idea";
-          const title = document.createElement("strong"), action = document.createElement("p"), result = document.createElement("p");
-          title.textContent = [nameOf(d.item), tierLabel(d.item), QUALITY_RU[d.quality]].join(" · ");
-          const method = d.mode === "instant" ? (en ? "sell to buy order" : "продать в заявку") : (en ? "list for sale" : "выставить лот");
-          action.textContent = (en ? "Buy" : "Купить") + ": " + CITY_RU[d.from] + " · " + fmt(d.buy) + " → " + method + ": " + CITY_RU[d.to] + " · " + fmt(d.sell);
-          result.textContent = (en ? "Net per item" : "Чистая прибыль за штуку") + ": +" + fmt(d.profit) + " · ROI " + d.roi.toFixed(1) + "% · " + (en ? "Quote age: " : "Возраст цен: ") + ago(d.age);
-          card.append(title, action, result); panel.append(card);
+          const method = d.mode === "instant" ? (en ? "Sell to order" : "Продать в заявку") : (en ? "List for sale" : "Выставить лот");
+          const leg = (label, city, price) => `<div><small>${label}</small><span>${esc(CITY_RU[city])}</span><b>${fmt(price)}</b></div>`;
+          card.innerHTML = `<header><img loading="lazy" width="48" height="48" alt="" src="${esc(icon(d.item, d.quality, 64))}">
+            <div><strong>${esc(nameOf(d.item))}</strong><small>${esc(tierLabel(d.item))} · ${esc(QUALITY_RU[d.quality])}</small></div></header>
+            <div class="idea-route">${leg(en ? "Buy" : "Купить", d.from, d.buy)}<span aria-hidden="true">→</span>${leg(method, d.to, d.sell)}</div>
+            <footer><div><small>${en ? "Net per item" : "Чистая прибыль за штуку"}</small><b>+${fmt(d.profit)}</b></div>
+            <span>ROI ${d.roi.toFixed(1)}%</span></footer>
+            <small>${en ? "Quote age" : "Возраст цен"} · ${esc(ago(d.age))}</small>`; panel.append(card);
         }
       }
       const note = document.createElement("small");
