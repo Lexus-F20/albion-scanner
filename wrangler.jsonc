@@ -9,7 +9,7 @@
     "binding": "ASSETS",
     // Route public HTML through the Worker for analytics, without routing shared assets.
     "run_worker_first": [
-      "/gi/*", "/api/*", "/", "/index.html",
+      "/gi/*", "/api/*", "/", "/index.html", "/google9438c891ad20734e.html",
       "/market", "/market/*", "/craft", "/craft/*", "/routes", "/routes/*",
       "/black-market", "/black-market/*", "/farming", "/farming/*",
       "/enchanting", "/enchanting/*", "/pvp", "/pvp/*", "/guides", "/guides/*"
