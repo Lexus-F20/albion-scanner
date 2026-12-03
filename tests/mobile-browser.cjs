@@ -356,6 +356,47 @@ const { chromium } = require("playwright");
       const y = cls => node.querySelector(cls).getBoundingClientRect().top;
       return y(".deal-item") < y(".deal-profit") && y(".deal-profit") < y(".deal-buy") && y(".deal-buy") < y(".deal-controls");
     }));
+    await page.goto(base + "/black-market/");
+    const savedScope = await page.evaluate(() => {
+      const current = JSON.parse(localStorage.getItem("settings") || "{}");
+      const next = JSON.stringify({...current, server:"west", categories:["accessories"], tiers:[4], enchants:[0],
+        qualities:[3], from:["Bridgewatch"], to:["Martlock"], modes:["order"], safeOnly:true,
+        minProfit:0, minRoi:0, maxRoi:5000, minVolume:0, maxAge:3 });
+      localStorage.setItem("settings", next);
+      return next;
+    });
+    let scopeRequest;
+    await page.route(/albion-online-data\.com.*stats\/prices/, route => {
+      const url = new URL(route.request().url()), fresh = new Date().toISOString();
+      scopeRequest = [url.searchParams.get("locations"), url.searchParams.get("qualities")];
+      return route.fulfill({ json:[
+        {item_id:"T4_BAG",quality:3,city:"Bridgewatch",sell_price_min:700,sell_price_min_date:fresh},
+        {item_id:"T4_BAG",quality:1,city:"Bridgewatch",sell_price_min:300,sell_price_min_date:fresh},
+        {item_id:"T4_BAG",quality:1,city:"Black Market",buy_price_max:11000,buy_price_max_date:fresh},
+        {item_id:"T4_BAG",quality:3,city:"Martlock",sell_price_min:12000,sell_price_min_date:fresh},
+      ] });
+    });
+    await page.setViewportSize({width:320,height:760});
+    await page.getByRole("link",{name:"Открыть сканер Чёрного рынка"}).tap();
+    const mode = page.locator("#black-market-mode");
+    await mode.waitFor();
+    assert.match(new URL(page.url()).hash,/^#deals\/black-market$/);
+    assert.ok(await page.locator("[data-preset=bm]").evaluate(el => el.classList.contains("active")));
+    assert.equal(await page.locator("#buyIdeasBtn").isVisible(),false);
+    await page.waitForFunction(() => Object.hasOwn(ITEMS,"T4_BAG"));
+    await page.locator("#scanBtn").tap();
+    const scoped = page.locator("#dealsTable tr[data-item=T4_BAG]");
+    await scoped.waitFor();
+    assert.equal(await scoped.count(),1);
+    assert.equal(await scoped.getAttribute("data-q"),"3");
+    assert.match(await scoped.locator(".deal-sell").innerText(),/Чёрный рынок/);
+    assert.deepEqual(scopeRequest,["Bridgewatch,Black Market","1,2,3"]);
+    assert.equal(await page.evaluate(() => localStorage.getItem("settings")),savedScope);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await mode.getByRole("link",{name:"Вернуться к обычному сканированию"}).tap();
+    await mode.waitFor({state:"hidden"});
+    assert.equal(new URL(page.url()).hash,"#deals");
+    assert.equal(await page.evaluate(() => localStorage.getItem("settings")),savedScope);
     assert.deepEqual(errors,[]);
     console.log("Mobile Chromium passed: scan → shopping (320px), guide → server prices → quality watch, shared deal, global search, invalid URL.");
   } finally { await browser.close(); }

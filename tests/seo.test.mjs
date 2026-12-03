@@ -73,3 +73,12 @@ test("market landing explains quote freshness and links to the existing market w
   assert.ok(guide.includes('href="/market/"'));
   assert.equal((page.match(/<h1>/g) || []).length, 1);
 });
+
+test("Black Market guide retains its canonical URL and targets the scoped scanner", async () => {
+  const page = await read("site/black-market/index.html"), guide = await read("site/guides/market-orders/index.html");
+  assert.match(page, /<h1>Чёрный рынок Albion Online: как продать в Карлеоне/);
+  assert.ok(page.includes('href="/#deals/black-market"'));
+  assert.ok(page.includes('href="' + origin + '/black-market/"'));
+  assert.match(page, /Условный пример, не котировка/);
+  assert.ok(guide.includes('href="/black-market/"'));
+});

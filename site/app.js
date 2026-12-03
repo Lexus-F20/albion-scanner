@@ -234,6 +234,8 @@ function findDeals(prices, s, now = new Date(), report = null) {
   const from = new Set(s.from), to = new Set(s.to), out = [];
   for (const [k, cities] of book) {
     const [item, q] = k.split("|");
+    // Lower qualities are fetched only to match buy orders, not as sale candidates.
+    if (s.blackMarketOnly && !s.qualities.includes(+q)) continue;
     for (const [src, sp] of Object.entries(cities)) {
       if (src === "Black Market" || !from.has(src)) continue;
       const buy = fresh(sp, "sell_price_min", "sell_price_min_date");
@@ -294,6 +296,17 @@ function findDeals(prices, s, now = new Date(), report = null) {
 /* ---------------------------------------------------------------- сканирование */
 
 let incompleteScan = null, scanDiagnostic = null;
+let blackMarketScope = false, scanScopeVersion = 0;
+const effectiveScanSettings = () => blackMarketScope
+  ? {...settings, to: ["Black Market"], modes: ["instant"], safeOnly: false, blackMarketOnly: true}
+  : settings;
+const currentScanSignature = () => JSON.stringify(effectiveScanSettings());
+const scanQualities = config => config.blackMarketOnly
+  ? Array.from({length: Math.max(...config.qualities)}, (_, index) => index + 1)
+  : config.qualities;
+const scanCities = config => config.blackMarketOnly
+  ? [...new Set([...config.from, "Black Market"])]
+  : CITIES;
 async function recommendPurchases() {
   const panel = $("#buyIdeas"), button = $("#buyIdeasBtn"), en = LANG === "en";
   const config = {...settings, to:[...new Set([...settings.to, "Black Market"])], modes:[...new Set([...settings.modes, "instant"])]};
@@ -396,20 +409,20 @@ let manualDeals = null;
 async function scan(retry = false, goToResults = false) {
   const startLocation = location.hash;
   if (scanning) return;
-  const ids = selectItems(settings);
-  const routes = settings.from.some(from => settings.to.some(to => from !== to &&
-    (!settings.safeOnly || (!RISKY.has(from) && !RISKY.has(to))) &&
-    (to !== "Black Market" || settings.modes.includes("instant"))));
-  const invalid = !ids.length ? "items" : !settings.qualities.length || !settings.modes.length ? "options" : !routes ? "routes" : null;
+  const signature = currentScanSignature();
+  const scanSettings = JSON.parse(signature), scopeVersion = scanScopeVersion;
+  const ids = selectItems(scanSettings);
+  const routes = scanSettings.from.some(from => scanSettings.to.some(to => from !== to &&
+    (!scanSettings.safeOnly || (!RISKY.has(from) && !RISKY.has(to))) &&
+    (to !== "Black Market" || scanSettings.modes.includes("instant"))));
+  const invalid = !ids.length ? "items" : !scanSettings.qualities.length || !scanSettings.modes.length ? "options" : !routes ? "routes" : null;
   if (invalid) {
-    scanDiagnostic = { invalid, field: !settings.qualities.length ? "qualChips" : "modeChips" };
+    scanDiagnostic = { invalid, field: !scanSettings.qualities.length ? "qualChips" : "modeChips" };
     renderScanEmpty(visibleDeals());
     if (goToResults && !$("#tab-deals").hidden) focusScanSection($("#scanResultsHeading"));
     return;
   }
-  const server = settings.server;
-  const signature = JSON.stringify(settings);
-  const scanSettings = JSON.parse(signature);
+  const server = scanSettings.server;
   const previous = retry === true && incompleteScan?.signature === signature ? incompleteScan : null;
   incompleteScan = null;
   scanDiagnostic = null;
@@ -432,9 +445,9 @@ async function scan(retry = false, goToResults = false) {
   setProg(0, 1);
   try {
     const failed = [];
-    const loaded = await fetchPrices(previous ? previous.failed : ids, scanSettings.qualities, setProg, CITIES, failed);
+    const loaded = await fetchPrices(previous ? previous.failed : ids, scanQualities(scanSettings), setProg, scanCities(scanSettings), failed);
     const prices = previous ? previous.prices.concat(loaded) : loaded;
-    if (server !== settings.server) return;
+    if (server !== settings.server || scopeVersion !== scanScopeVersion) return;
     renderFreshness(prices);
     const report = {budget:0, stale:0, staleSell:0, missing:0, noDestination:0, threshold:0, profit:0, roi:0, roiCap:0, nonPositive:0};
     const found = findDeals(prices, scanSettings, new Date(), report);
@@ -449,8 +462,8 @@ async function scan(retry = false, goToResults = false) {
       $(".progress-bar", prog).style.width = (d / t * 100) + "%";
       $(".progress-text", prog).textContent = `Проверяю объёмы продаж… ${d} из ${t}`;
     });
-    if (server !== settings.server) return;
-    if (signature !== JSON.stringify(settings)) {
+    if (server !== settings.server || scopeVersion !== scanScopeVersion) return;
+    if (signature !== currentScanSignature()) {
       deals = [];
       lastScanTime = null;
       incompleteScan = null;
@@ -481,7 +494,7 @@ async function scan(retry = false, goToResults = false) {
     if (!firstRun) notifyNew();
   } catch (e) {
     if (funnelSession != null) scanFunnel("failed", funnelSession);
-    if (server !== settings.server) return;
+    if (server !== settings.server || scopeVersion !== scanScopeVersion) return;
     deals = [];
     lastScanTime = null;
     scanDiagnostic = { networkError: true, signature };
@@ -515,16 +528,17 @@ const LIVE_SECONDS = 60;
 let liveTimer = null, liveNext = 0, liveBusy = false;
 
 async function liveTick() {
-  if (liveBusy || scanning || !deals.length) return;
-  const server = settings.server;
+  if (liveBusy || scanning || !deals.length || !settings.qualities.length) return;
+  const server = settings.server, scopeVersion = scanScopeVersion;
+  const signature = currentScanSignature(), config = JSON.parse(signature);
   liveBusy = true;
   $("#liveStatus").textContent = "· обновляю…";
   try {
     const items = [...new Set([...deals].sort((a, b) => b.profit - a.profit).slice(0, 400).map(d => d.item))];
-    const prices = await fetchPrices(items, settings.qualities);
-    if (server !== settings.server) return;
+    const prices = await fetchPrices(items, scanQualities(config), undefined, scanCities(config));
+    if (server !== settings.server || scopeVersion !== scanScopeVersion || signature !== currentScanSignature()) return;
     const old = new Map(deals.map(d => [d.key, d]));
-    const fresh = findDeals(prices, settings);
+    const fresh = findDeals(prices, config);
     for (const d of fresh) {  // объём продаж и предупреждения берём из прошлого скана
       const o = old.get(d.key);
       if (o) { d.vol = o.vol; d.avgDst = o.avgDst; d.warn = o.warn; }
@@ -534,7 +548,7 @@ async function liveTick() {
     const added = fresh.filter(d => !seenKeys.has(d.key));
     added.forEach(d => { seenKeys.add(d.key); newKeys.add(d.key); });
     store.set("seenDeals", [...seenKeys].slice(-5000));
-    if (!deals.length) scanDiagnostic = { report: {}, covered: prices.length, signature: JSON.stringify(settings) };
+    if (!deals.length) scanDiagnostic = { report: {}, covered: prices.length, signature: currentScanSignature() };
     renderDeals(new Date());
     if (added.length) notifyNew();
     $("#liveStatus").textContent = added.length ? `· +${added.length} новых` : "· новых нет";
@@ -637,7 +651,7 @@ function renderScanEmpty(list) {
   const result = scanEmptyDiagnosis({
     ...scanDiagnostic, visible: list.length, deals: deals.length,
     eligible: deals.filter(d => !settings.minVolume || d.vol >= settings.minVolume).length,
-    changed: scanDiagnostic?.signature && scanDiagnostic.signature !== JSON.stringify(settings),
+    changed: scanDiagnostic?.signature && scanDiagnostic.signature !== currentScanSignature(),
   }, LANG === "en");
   el.hidden = !result;
   if (!result) return;
@@ -1105,11 +1119,34 @@ window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTi
 
 /* ---------------------------------------------------------------- навигация, тема */
 
+function updateDealScope(scoped) {
+  if (blackMarketScope === scoped) return;
+  blackMarketScope = scoped;
+  scanScopeVersion++;
+  $("#black-market-mode").hidden = !scoped;
+  $("#buyIdeasBtn").hidden = scoped;
+  $("#buyIdeas").hidden = true;
+  $$("[data-standard-scan]").forEach(el => { el.hidden = scoped; });
+  incompleteScan = scanDiagnostic = manualDeals = lastScanTime = null;
+  deals = [];
+  view.search = $("#dealSearch").value = "";
+  view.shown = 100;
+  view.preset = scoped ? "bm" : "all";
+  $$(".results-head .pill").forEach(button => button.classList.toggle("active", button.dataset.preset === view.preset));
+  $("#scanRetry").hidden = true;
+  $("#scanDetails").textContent = "";
+  $("#summary").textContent = "";
+  $("#freshPanel").hidden = true;
+  $("#progress").hidden = true;
+  renderDeals();
+}
+
 function route() {
   const tab = (location.hash || "#dashboard").slice(1).split("/")[0];
   if (tab === "main-content") { document.getElementById("main-content")?.focus(); return; }
   const valid = tab === "deal" ? "prices" : document.getElementById("tab-" + tab) ? tab : "deals";
   $$(".page").forEach(p => p.hidden = p.id !== "tab-" + valid);
+  updateDealScope(valid === "deals" && location.hash === "#deals/black-market");
   document.querySelectorAll(".tab").forEach(a => {
     const active = a.dataset.tab === valid;
     a.classList.toggle("active", active);

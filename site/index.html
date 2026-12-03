@@ -17,7 +17,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23d9a33a'/%3E%3Ctext x='16' y='22' font-size='17' text-anchor='middle' font-family='Arial' font-weight='700' fill='%2317181c'%3E%24%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css?v=scan-empty-1">
-<link rel="stylesheet" href="terminal.css?v=prices-1">
+<link rel="stylesheet" href="terminal.css?v=black-market-1">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#17181c">
 <meta name="mobile-web-app-capable" content="yes">
@@ -162,6 +162,12 @@
 
     <div id="progress" class="progress" hidden><div class="progress-bar"></div><span class="progress-text"></span></div>
 
+    <aside class="panel black-market-mode" id="black-market-mode" aria-labelledby="black-market-mode-title" hidden>
+      <h2 id="black-market-mode-title">Режим «Чёрный рынок»</h2>
+      <p>Проверяем только мгновенную продажу в заявки Чёрного рынка Карлеона. Маршрут может быть опасным. Здесь фильтр безопасных маршрутов не применяется, но сохранённые настройки не меняются.</p>
+      <a class="btn ghost small" href="#deals">Вернуться к обычному сканированию</a>
+    </aside>
+
     <details class="panel shopping" id="shopping"><summary>Моя закупка <span id="shopping-count"></span></summary>
         <div id="shopping-list"></div><p id="shopping-status" role="status"></p>
         <button type="button" class="btn ghost" id="shopping-refresh" hidden>Обновить цены закупки</button>
@@ -190,11 +196,11 @@
           <span class="label">Где покупать</span>
           <div class="chips" id="fromChips"></div>
         </div>
-        <div class="field wide">
+        <div class="field wide" data-standard-scan>
           <span class="label">Где продавать</span>
           <div class="chips" id="toChips"></div>
         </div>
-        <div class="field">
+        <div class="field" data-standard-scan>
           <span class="label">Способ продажи</span>
           <div class="chips" id="modeChips"></div>
         </div>
@@ -222,7 +228,7 @@
           <span class="label">Отсекать доходность выше, %</span>
           <input type="number" id="maxRoi" min="50" step="10">
         </label>
-        <div class="field">
+        <div class="field" data-standard-scan>
           <span class="label">Маршрут</span>
           <label class="check"><input type="checkbox" id="safeOnly"> Только безопасные маршруты</label>
         </div>
@@ -255,7 +261,7 @@
       <div class="presets" role="group" aria-label="Быстрые фильтры">
         <button class="pill active" data-preset="all">Все</button>
         <button class="pill" data-preset="bm">Чёрный рынок</button>
-        <button class="pill" data-preset="safe">Без риска</button>
+        <button class="pill" data-standard-scan data-preset="safe">Без риска</button>
         <button class="pill" data-preset="instant">Продать сразу</button>
         <button class="pill" data-preset="reliable" title="Продаётся от 3 штук в день и без подозрительных цен">Надёжные</button>
         <button class="pill" data-preset="fresh" title="Обе цены обновлялись не больше часа назад">Свежие (до 1 ч)</button>
@@ -902,11 +908,11 @@
   Фанатский проект. Не связан с Sandbox Interactive. Данные — Albion Online Data Project. Сайт ничего не делает в игре.
 </footer>
 
-<script defer src="i18n.js?v=prices-1"></script>
+<script defer src="i18n.js?v=black-market-1"></script>
 <script defer src="funnel-client.js?v=1"></script>
 <script defer src="scan-empty.js?v=1"></script>
 <script defer src="price-summary.js?v=1"></script>
-<script defer src="app.js?v=prices-1"></script>
+<script defer src="app.js?v=black-market-1"></script>
 <script defer src="craft.js"></script>
 <script defer src="my.js"></script>
 <script defer src="pvp.js"></script>
