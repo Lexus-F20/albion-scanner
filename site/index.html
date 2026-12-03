@@ -17,6 +17,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23d9a33a'/%3E%3Ctext x='16' y='22' font-size='17' text-anchor='middle' font-family='Arial' font-weight='700' fill='%2317181c'%3E%24%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css?v=scan-empty-1">
+<link rel="stylesheet" href="terminal.css?v=1">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#17181c">
 <meta name="mobile-web-app-capable" content="yes">
@@ -26,11 +27,11 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 </head>
 <body>
+<svg class="terminal-symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><symbol id="terminal-brand" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M8 16v-3m4 3v-6m4 6V7"/></symbol><symbol id="terminal-overview" viewBox="0 0 24 24"><path d="M4 20V12h4v8m2 0V7h4v13m2 0V4h4v16"/></symbol><symbol id="terminal-deals" viewBox="0 0 24 24"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"/></symbol><symbol id="terminal-prices" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M9 10h6m-6 4h6"/></symbol><symbol id="terminal-market" viewBox="0 0 24 24"><path d="M4 11h16l-2-6H6l-2 6Zm1 0v9h14v-9M9 20v-5h6v5"/></symbol><symbol id="terminal-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol><symbol id="terminal-craft" viewBox="0 0 24 24"><path d="M3 8h6l2 3h7a3 3 0 0 0 3-3v4a5 5 0 0 1-5 5H8a4 4 0 0 1-4-4V8m4 9v3h8v-3"/></symbol><symbol id="terminal-route" viewBox="0 0 24 24"><circle cx="6" cy="17" r="2"/><circle cx="18" cy="7" r="2"/><path d="M8 17h7a3 3 0 0 0 0-6H9a2 2 0 1 1 0-4h7"/></symbol><symbol id="terminal-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-3-5.5 3 1-6.2L3 9.6l6.2-.9L12 3Z"/></symbol><symbol id="terminal-item" viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v9l-8 4-8-4V8Zm0 0 8 4 8-4m-8 4v9m-4-15 8 4"/></symbol><symbol id="terminal-scan" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5M4 12h16"/></symbol></defs></svg>
 <header class="topbar">
   <div class="wrap topbar-inner">
     <a class="brand" href="#dashboard">
-      <span class="brand-coin" aria-hidden="true">$</span>
-      <span><span class="brand-long">Торговый сканер </span><b>Albion</b></span>
+      <svg class="terminal-icon" aria-hidden="true" focusable="false"><use href="#terminal-brand"></use></svg><span class="brand-wordmark">Albion <strong>Scanner</strong></span>
     </a>
     <nav class="tabs" aria-label="Разделы сканера">
       <a href="#dashboard" class="tab" data-tab="dashboard">Обзор</a>
@@ -59,28 +60,47 @@
     </div>
   </div>
 </header>
+<nav class="mobile-terminal-nav" aria-label="Быстрая навигация">
+  <a class="tab terminal-tab" data-tab="dashboard" href="#dashboard"><svg class="terminal-icon" aria-hidden="true" focusable="false"><use href="#terminal-overview"></use></svg><span>Обзор</span></a>
+  <a class="tab terminal-tab" data-tab="deals" href="#deals"><svg class="terminal-icon" aria-hidden="true" focusable="false"><use href="#terminal-deals"></use></svg><span>Сделки</span></a>
+  <a class="tab terminal-tab" data-tab="prices" href="#prices"><svg class="terminal-icon" aria-hidden="true" focusable="false"><use href="#terminal-prices"></use></svg><span>Цены</span></a>
+  <a class="tab terminal-tab" data-tab="my" href="#my"><svg class="terminal-icon" aria-hidden="true" focusable="false"><use href="#terminal-market"></use></svg><span>Мой рынок</span></a>
+  <details id="mobile-more" class="terminal-more">
+    <summary class="terminal-tab"><svg class="terminal-icon" aria-hidden="true" focusable="false"><use href="#terminal-more"></use></svg><span>Ещё</span></summary>
+    <div class="terminal-more-links">
+      <a class="tab" data-tab="route" href="#route">Рейс</a>
+      <a class="tab" data-tab="craft" href="#craft">Крафт</a>
+      <a class="tab" data-tab="analytics" href="#analytics">Аналитика</a>
+      <a class="tab" data-tab="pvp" href="#pvp">PvP</a>
+      <a class="tab" data-tab="inventory" href="#inventory">Инвентарь</a>
+      <a class="tab" data-tab="help" href="#help">Помощь</a>
+    </div>
+  </details>
+</nav>
 
 <a class="skip-link" href="#main-content">К содержимому</a>
 <main class="wrap" id="main-content" tabindex="-1">
   <section id="tab-dashboard" class="page">
     <div class="dashboard-head panel">
-      <div>
+      <div class="terminal-hero-copy">
+        <div class="terminal-eyebrow">ALBION ONLINE</div>
         <h1>Торговый обзор</h1>
         <p>Рынок, производство и личный капитал в одном месте.</p>
+        <a id="dashboard-scan" class="btn primary terminal-scan" href="#deals"><svg class="terminal-icon" aria-hidden="true" focusable="false"><use href="#terminal-scan"></use></svg><span>Сканировать рынок</span></a>
       </div>
+    </div>
+    <nav class="dashboard-shortcuts" aria-label="Быстрые действия">
+      <a class="panel" href="#craft"><svg class="terminal-icon" aria-hidden="true" focusable="false"><use href="#terminal-craft"></use></svg><span>Крафт</span></a>
+      <a class="panel" href="#route"><svg class="terminal-icon" aria-hidden="true" focusable="false"><use href="#terminal-route"></use></svg><span>Рейсы</span></a>
+      <a class="panel" href="#my/favorites"><svg class="terminal-icon" aria-hidden="true" focusable="false"><use href="#terminal-star"></use></svg><span>Избранное</span></a>
+    </nav>
+    <div class="terminal-overview-head">
+      <h2>Обзор рынка</h2>
       <details class="dashboard-settings">
         <summary>Настроить виджеты</summary>
         <fieldset><legend>Показывать на главной</legend><div id="dashboard-controls"></div></fieldset>
       </details>
     </div>
-    <details class="panel tool-details"><summary>Подобрать торговый рейс</summary>
-      <form class="watch-form" id="advisor-form"><label>Капитал <input id="advisor-budget" type="number" min="1" required></label>
-        <label>Доступное время, мин <input id="advisor-minutes" type="number" min="1" required></label>
-        <label>Город отправления <select id="advisor-city"></select></label>
-        <label><input id="advisor-safe" type="checkbox" checked> Только безопасные маршруты</label>
-        <button class="btn primary">Сравнить</button></form>
-      <p id="advisor-output" role="status"></p><a href="#route">Открыть планировщик</a>
-    </details>
     <div class="dashboard-grid">
       <article class="panel dashboard-card" data-widget="deals">
         <h2>Лучшие сделки</h2><p id="dashboard-deals" class="dashboard-value">—</p>
@@ -92,7 +112,10 @@
       </article>
       <article class="panel dashboard-card" data-widget="gold">
         <h2>Курс золота</h2><p id="dashboard-gold" class="dashboard-value">—</p>
-        <a href="#my">Открыть график</a>
+        <svg id="dashboard-gold-trend" class="dashboard-trend" viewBox="0 0 320 66" preserveAspectRatio="none" aria-hidden="true" hidden>
+          <path class="dashboard-trend-baseline" d="M0 64H320"></path><path class="dashboard-trend-line"></path>
+        </svg>
+        <a href="#my/gold">Открыть график</a>
       </article>
       <article class="panel dashboard-card" data-widget="route">
         <h2>Торговый маршрут</h2><p id="dashboard-route" class="dashboard-value">—</p>
@@ -100,7 +123,7 @@
       </article>
       <article class="panel dashboard-card" data-widget="favorites">
         <h2>Избранное</h2><p id="dashboard-favorites" class="dashboard-value">—</p>
-        <a href="#my">Открыть избранное</a>
+        <a href="#my/favorites">Открыть избранное</a>
       </article>
       <article class="panel dashboard-card" data-widget="goal">
         <h2>Финансовая цель</h2><p id="dashboard-goal" class="dashboard-value">—</p>
@@ -111,6 +134,14 @@
         <a href="#my">Открыть отслеживание</a>
       </article>
     </div>
+    <details class="panel tool-details"><summary>Подобрать торговый рейс</summary>
+      <form class="watch-form" id="advisor-form"><label>Капитал <input id="advisor-budget" type="number" min="1" required></label>
+        <label>Доступное время, мин <input id="advisor-minutes" type="number" min="1" required></label>
+        <label>Город отправления <select id="advisor-city"></select></label>
+        <label><input id="advisor-safe" type="checkbox" checked> Только безопасные маршруты</label>
+        <button class="btn primary">Сравнить</button></form>
+      <p id="advisor-output" role="status"></p><a href="#route">Открыть планировщик</a>
+    </details>
   </section>
   <!-- ===================== СДЕЛКИ ===================== -->
   <section id="tab-deals" class="page" hidden>
@@ -120,7 +151,7 @@
         <p class="muted">Купи дешевле в одном городе — продай дороже в другом или на Чёрном рынке. Налоги уже учтены.</p>
       </div>
       <div class="scan-box">
-        <button id="buyIdeasBtn" class="btn primary" type="button">Что выгодно купить?</button>
+        <button id="buyIdeasBtn" class="btn ghost" type="button">Что выгодно купить?</button>
         <button id="scanBtn" class="btn primary">Сканировать рынок</button>
         <label class="check"><input type="checkbox" id="autoScan"> Автообновление каждые
           <select id="autoMinutes"><option>5</option><option selected>10</option><option>15</option><option>30</option></select> мин</label>
@@ -231,9 +262,13 @@
       </div>
       <input type="search" id="dealSearch" placeholder="Поиск по названию…">
     </div>
-    <p class="muted small-note" id="scanDetails" role="status"></p><button class="btn ghost small" hidden id="scanRetry">Повторить незагруженные запросы</button>
-    <div id="summary" class="summary"></div>
-    <div class="table-wrap">
+    <div id="summary" class="summary" role="status"></div>
+    <details id="scan-report" class="terminal-diagnostics" hidden>
+      <summary>Подробности сканирования</summary>
+      <p class="muted small-note" id="scanDetails"></p>
+    </details>
+    <button class="btn ghost small" hidden id="scanRetry">Повторить незагруженные запросы</button>
+    <div class="table-wrap terminal-deals-wrap">
       <table class="deals" id="dealsTable">
         <thead>
           <tr>
@@ -244,6 +279,7 @@
             <th data-sort="roi" class="num">%</th>
             <th data-sort="vol" class="num" title="Сколько штук в день продаётся в городе продажи (среднее за 7 дней)">Продаж/день</th>
             <th data-sort="age" class="num">Данные</th>
+            <th>Действия</th>
           </tr>
         </thead>
         <tbody></tbody>
@@ -623,7 +659,7 @@
         <h3>☁️ Синхронизация между устройствами</h3>
         <div id="syncBox"></div>
       </div>
-      <div class="panel">
+      <div class="panel" id="my-favorites" tabindex="-1">
         <h3>⭐ Избранное</h3>
         <p class="muted small-note">Добавляй предметы звёздочкой на вкладке «Цены».</p>
         <div class="table-wrap flat"><table class="prices" id="favTable"></table></div>
@@ -686,7 +722,7 @@
         <textarea id="journalCsv" class="csv-box" rows="4" hidden aria-label="Таблица для копирования"></textarea>
         <div class="muted small" id="journalCopied"></div>
       </div>
-      <div class="panel wide-panel">
+      <div class="panel wide-panel" id="my-gold" tabindex="-1">
         <div class="chart-head"><h3>🪙 Курс золота</h3><span class="muted" id="goldNow"></span></div>
         <div id="goldChart" class="chart small"></div>
         <div id="goldTip" class="tooltip" hidden></div>
@@ -854,10 +890,10 @@
   Фанатский проект. Не связан с Sandbox Interactive. Данные — Albion Online Data Project. Сайт ничего не делает в игре.
 </footer>
 
-<script defer src="i18n.js?v=scan-funnel-1"></script>
+<script defer src="i18n.js?v=terminal-1"></script>
 <script defer src="funnel-client.js?v=1"></script>
 <script defer src="scan-empty.js?v=1"></script>
-<script defer src="app.js?v=scan-empty-1"></script>
+<script defer src="app.js?v=terminal-1"></script>
 <script defer src="craft.js"></script>
 <script defer src="my.js"></script>
 <script defer src="pvp.js"></script>
@@ -868,7 +904,7 @@
 <script defer src="market.js"></script>
 <script defer src="ideas.js"></script>
 <script defer src="account.js"></script>
-<script defer src="dashboard.js"></script>
+<script defer src="dashboard.js?v=terminal-1"></script>
 <script defer src="inventory.js"></script>
 </body>
 </html>

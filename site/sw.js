@@ -1,7 +1,7 @@
 /* Сервис-воркер: приложение открывается мгновенно и без интернета (цены, конечно, нужны свежие из сети). */
-const VERSION = "v31-scan-empty";
+const VERSION = "v32-terminal";
 const SHELL = [
-  "./", "index.html", "style.css?v=scan-empty-1", "i18n.js?v=scan-funnel-1", "funnel-client.js?v=1", "scan-empty.js?v=1", "app.js?v=scan-empty-1", "craft.js", "my.js", "pvp.js", "route.js?v=mobile-scan-1", "analytics.js", "market.js", "ideas.js", "account.js", "journal.js", "earn.js", "dashboard.js", "inventory.js", "fishing.json",
+  "./", "index.html", "style.css?v=scan-empty-1", "terminal.css?v=1", "img/terminal-hero.webp", "i18n.js?v=terminal-1", "funnel-client.js?v=1", "scan-empty.js?v=1", "app.js?v=terminal-1", "craft.js", "my.js", "pvp.js", "route.js?v=mobile-scan-1", "analytics.js", "market.js", "ideas.js", "account.js", "journal.js", "earn.js", "dashboard.js?v=terminal-1", "inventory.js", "fishing.json",
   "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png",
 ];
 

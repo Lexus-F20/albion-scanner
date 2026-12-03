@@ -8,6 +8,19 @@ function renderDashboard() {
     row.calc.profit > 0 && !row.unreal && (!best || row.calc.profit > best.calc.profit) ? row : best, null);
   const trip = routeData?.key === dataKey() ? bestRoutes()[0] : null;
   const gold = goldData.at(-1);
+  const trend = $("#dashboard-gold-trend");
+  const series = goldData.slice(-336);
+  trend.toggleAttribute("hidden", series.length < 2);
+  if (series.length >= 2) {
+    const min = Math.min(...series.map(point => point.v)), max = Math.max(...series.map(point => point.v));
+    const start = series[0].t, span = series.at(-1).t - start;
+    const coordinates = series.map((point, index) => {
+      const x = (span ? (point.t - start) / span : index / (series.length - 1)) * 320;
+      const y = max === min ? 33 : 60 - (point.v - min) / (max - min) * 54;
+      return (index ? "L" : "M") + x.toFixed(1) + "," + y.toFixed(1);
+    });
+    $(".dashboard-trend-line", trend).setAttribute("d", coordinates.join(" "));
+  }
   const date = value => new Date(value).toLocaleString(LOCALE, { dateStyle: "short", timeStyle: "short" });
   const result = {
     deals: trade ? `${nameOf(trade.item)} · +${fmt(trade.profit)} · ${date(lastScanTime || Date.now())}` : empty,
@@ -25,6 +38,14 @@ function renderDashboard() {
 }
 
 document.addEventListener("itemsready", () => {
+  $("#dashboard-scan").addEventListener("click", event => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    location.hash = "#deals";
+    route();
+    window.scrollTo(0, 0);
+    void scan(false, true);
+  });
   const city = $("#advisor-city");
   city.replaceChildren(...CITIES.filter(c => c !== "Black Market").map(c => new Option(CITY_RU[c], c)));
   $("#advisor-form").addEventListener("submit", event => {
