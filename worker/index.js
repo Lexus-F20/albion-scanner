@@ -45,15 +45,16 @@ async function gameinfo(request, url, ctx) {
   return res;
 }
 
+const PRODUCTION_HOST = "albion-scanner.alexromanov432.workers.dev";
+const GOOGLE_VERIFICATION_FILE = "google9438c891ad20734e.html";
 // The Cloudflare Web Analytics site token is a public identifier, not an API key.
-const ANALYTICS_HOST = "albion-scanner.alexromanov432.workers.dev";
 const PUBLIC_BEACON_TOKEN = "84a613c7b4894f2d92ffcc81a3b5350b";
 
 function decorate(res, url, env) {
   const ct = res.headers.get("content-type") || "";
   if (res.status !== 200 || !ct.includes("text/html")) return res;
   const isHome = url.pathname === "/" || url.pathname === "/index.html";
-  const isProduction = url.protocol === "https:" && url.hostname === ANALYTICS_HOST;
+  const isProduction = url.protocol === "https:" && url.hostname === PRODUCTION_HOST;
   if (!isHome && !isProduction) return res;
 
   const rewriter = new HTMLRewriter();
@@ -77,6 +78,16 @@ function decorate(res, url, env) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    // Serve Google's exact .html URL before static-asset canonical redirects.
+    if (url.pathname === "/" + GOOGLE_VERIFICATION_FILE) {
+      if (url.protocol !== "https:" || url.hostname !== PRODUCTION_HOST) return new Response("Not found", { status: 404 });
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
+      }
+      return new Response(request.method === "HEAD" ? null : "google-site-verification: " + GOOGLE_VERIFICATION_FILE, {
+        headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+      });
+    }
     if (url.pathname.startsWith("/gi/")) return gameinfo(request, url, ctx);
     if (url.pathname.startsWith("/api/")) {
       const response = await handleApi(request, env, url);
