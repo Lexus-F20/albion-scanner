@@ -10,7 +10,15 @@ test('sitemap lists canonical landing pages and robots permits indexing', async 
   assert.ok(robots.includes('Disallow: /api/'));
   const urls = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1].split("?")[0]);
   assert.deepEqual(urls.slice(0, 1 + pages.length), [origin+'/',...pages.map(([slug])=>origin+'/'+slug+'/')]);
-  const guides = urls.slice(1 + pages.length);
+  const articles = urls.filter(url => new URL(url).pathname.startsWith('/guides/')).filter(url => !url.endsWith('/guides/'));
+  assert.equal(articles.length, 3);
+  const hub = await read('site/guides/index.html');
+  for (const url of articles) {
+    const path = new URL(url).pathname;
+    assert.ok(hub.includes('href="'+path+'"'));
+    assert.ok((await read('site'+path+'index.html')).includes('rel="canonical" href="'+url+'"'));
+  }
+  const guides = urls.slice(1 + pages.length).filter(url => !articles.includes(url));
   assert.equal(new Set(guides).size, 10);
   const items = JSON.parse(await read('site/items.json'));
   const market = await read('site/market/index.html');
