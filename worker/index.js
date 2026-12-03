@@ -45,19 +45,33 @@ async function gameinfo(request, url, ctx) {
   return res;
 }
 
-/* В HTML-страницу дописываем то, что зависит от адреса сайта:
-   полный адрес картинки превью (Discord/Telegram требуют абсолютный) и, если задан токен, счётчик Cloudflare Web Analytics. */
+// The Cloudflare Web Analytics site token is a public identifier, not an API key.
+const ANALYTICS_HOST = "albion-scanner.alexromanov432.workers.dev";
+const PUBLIC_BEACON_TOKEN = "84a613c7b4894f2d92ffcc81a3b5350b";
+
 function decorate(res, url, env) {
   const ct = res.headers.get("content-type") || "";
-  if (!ct.includes("text/html")) return res;
-  const token = /^[a-f0-9]{32}$/i.test(env.CF_BEACON_TOKEN || "") ? env.CF_BEACON_TOKEN : "";
-  return new HTMLRewriter().on("head", {
+  if (res.status !== 200 || !ct.includes("text/html")) return res;
+  const isHome = url.pathname === "/" || url.pathname === "/index.html";
+  const isProduction = url.protocol === "https:" && url.hostname === ANALYTICS_HOST;
+  if (!isHome && !isProduction) return res;
+
+  const rewriter = new HTMLRewriter();
+  if (isHome) rewriter.on("head", {
     element(el) {
       el.append(`<meta property="og:url" content="${url.origin}/"><meta property="og:image" content="${url.origin}/og.png">` +
                 `<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:image" content="${url.origin}/og.png">`, { html: true });
-      if (token) el.append(`<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"${token}"}'></script>`, { html: true });
     },
-  }).transform(res);
+  });
+  if (isProduction) {
+    const token = /^[a-f0-9]{32}$/i.test(env.CF_BEACON_TOKEN || "") ? env.CF_BEACON_TOKEN : PUBLIC_BEACON_TOKEN;
+    rewriter.on("body", {
+      element(el) {
+        el.append(`<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"${token}"}'></script>`, { html: true });
+      },
+    });
+  }
+  return rewriter.transform(res);
 }
 
 export default {
