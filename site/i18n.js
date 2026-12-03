@@ -52,6 +52,8 @@ const I18N = {
   "Нет города с ценами для всех позиций.": "No city has quotes for every line.",
   "Не удалось загрузить цены. Попробуй ещё раз.": "Could not load prices. Try again.",
   "Обзор": "Overview", "Торговый обзор": "Trading overview",
+  "Обзор рынка": "Market overview", "Быстрая навигация": "Quick navigation", "Быстрые действия": "Shortcuts",
+  "Рейсы": "Trips", "Ещё": "More", "Действия": "Actions", "Подробности сканирования": "Scan details",
   "Рынок, производство и личный капитал в одном месте.": "Market, crafting and personal finances in one place.",
   "Настроить виджеты": "Customize widgets", "Показывать на главной": "Show on the home page",
   "Лучшие сделки": "Top deals", "Прибыльный крафт": "Profitable crafting", "Рассчитать крафт": "Calculate crafting",

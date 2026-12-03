@@ -416,6 +416,8 @@ async function scan(retry = false, goToResults = false) {
   $("#emptyState").hidden = true;
   $("#scanRetry").hidden = true;
   $("#scanDetails").textContent = "";
+  $("#scan-report").hidden = true;
+  $("#scan-report").open = false;
   if (goToResults) scanFunnel("opened");
   const funnelSession = goToResults ? scanFunnel("started") : undefined;
   if (goToResults) manualDeals = null;
@@ -675,30 +677,37 @@ function renderDeals(scanTime) {
   const list = visibleDeals();
   document.dispatchEvent(new Event("dashboardchange"));
   const tb = $("#dealsTable tbody");
+  $("#scan-report").hidden = !$("#scanDetails").textContent;
   renderScanEmpty(list);
   tb.innerHTML = list.slice(0, view.shown).map(d => {
     const confidence = dealConfidence(d);
     const share = [d.item, d.quality, settings.server, d.from, d.to, d.mode, d.buy, d.sell, Math.round(d.profit)].map(encodeURIComponent).join("/");
     const mode = d.mode === "instant" ? "сразу в заказ" : "своим лотом";
+    const en = LANG === "en";
+    const money = n => (n >= 0 ? "+" : "") + fmt(n);
     return `<tr data-item="${esc(d.item)}" data-q="${d.quality}">
-      <td><div class="item-cell"><img loading="lazy" src="${icon(d.item, d.quality)}" alt="">
+      <td class="deal-item"><div class="item-cell"><span class="deal-icon" aria-hidden="true">
+        <svg class="terminal-icon" focusable="false"><use href="#terminal-item"></use></svg>
+        <img loading="lazy" width="44" height="44" src="${icon(d.item, d.quality)}" alt="">
+        </span>
         <div><div class="item-name">${esc(nameOf(d.item))} ${newKeys.has(d.key) && lastScanTime ? '<span class="tag new">новая</span>' : ""}</div>
         <div class="sub">${tierLabel(d.item)} · ${QUALITY_RU[d.quality]}</div></div></div></td>
-      <td data-label="Купить">${CITY_RU[d.from]}<div class="price">${fmt(d.buy)}</div><div class="deal-actions">
-        <button type="button" class="btn ghost small deal-shopping" data-shopping-deal="${esc(d.key)}">${LANG === "en" ? "Add to shopping list" : "В закупку"}</button>
-        <button type="button" class="btn ghost small" data-route-deal="${esc(d.key)}">${LANG === "en" ? "Add to trip" : "В рейс"}</button>
-        <button type="button" class="btn ghost small" data-share-deal="${esc(share)}">Поделиться</button>
-      </div></td>
-      <td data-label="Продать">${CITY_RU[d.to]}<div class="price">${fmt(d.sell)}</div><div class="sub">${mode}${d.bmQ ? ` на «${QUALITY_RU[d.bmQ]}»` : ""}</div></td>
-      <td data-label="Прибыль" class="num"><span class="profit">+${fmt(d.profit)}</span>${altProfitLine(d.profitAlt)}${d.risky ? '<div class="risk">⚠️ опасный путь</div>' : ""}${d.warn && d.warn.length ? `<div class="risk" title="${esc(d.warn.join("\n"))}">❗ ${esc(d.warn[0].split(" — ")[0])}</div>` : ""}</td>
-      <td data-label="Доходность" class="num">${Math.round(d.roi)}%</td>
-      <td data-label="Продаж в день" class="num">${d.vol == null ? '<span class="muted">—</span>' : d.vol >= 10 ? Math.round(d.vol) : d.vol.toFixed(1).replace(".", ",")}</td>
-      <td data-label="Данные" class="num ${d.age > 2 ? "old" : ""}">${ago(d.age)}
+      <td class="deal-buy" data-label="${en ? "Buy" : "Купить"}">${CITY_RU[d.from]}<div class="price">${fmt(d.buy)}</div></td>
+      <td class="deal-sell" data-label="${en ? "Sell" : "Продать"}">${CITY_RU[d.to]}<div class="price">${fmt(d.sell)}</div><div class="sub">${mode}${d.bmQ ? ` на «${QUALITY_RU[d.bmQ]}»` : ""}</div></td>
+      <td class="deal-profit num" data-label="${en ? "Net profit" : "Чистая прибыль"}"><span class="profit${d.profit < 0 ? " negative" : ""}">${money(d.profit)}</span>${altProfitLine(d.profitAlt)}${d.risky ? '<div class="risk">⚠️ опасный путь</div>' : ""}${d.warn && d.warn.length ? `<div class="risk" title="${esc(d.warn.join("\n"))}">❗ ${esc(d.warn[0].split(" — ")[0])}</div>` : ""}</td>
+      <td class="deal-roi num" data-label="${en ? "ROI" : "Доходность"}">${Math.round(d.roi)}%</td>
+      <td class="deal-volume num" data-label="${en ? "Sales/day" : "Продаж в день"}">${d.vol == null ? '<span class="muted">—</span>' : d.vol >= 10 ? Math.round(d.vol) : d.vol.toFixed(1).replace(".", ",")}</td>
+      <td class="deal-freshness num ${d.age > 2 ? "old" : ""}" data-label="${en ? "Quote age" : "Возраст цен"}">${ago(d.age)}
         <details class="deal-confidence"><summary>${confidence.score}/100</summary>
           <div class="sub">${d.buyAge == null ? "" : CITY_RU[d.from] + ": " + ago(d.buyAge) + " · " + CITY_RU[d.to] + ": " + ago(d.sellAge)}</div>
           <div class="sub">Свежесть: ${confidence.freshness}/60 · Спрос: ${confidence.liquidity}/40 · Штраф: −${confidence.warnings}</div>
           <div class="sub">${d.vol == null ? "Объём продаж не проверен" : "Оценка по данным рынка"}</div>
         </details></td>
+      <td class="deal-controls"><div class="deal-actions">
+        <button type="button" class="btn primary small deal-shopping" data-shopping-deal="${esc(d.key)}">${en ? "Add to shopping list" : "В закупку"}</button>
+        <button type="button" class="btn ghost small" data-route-deal="${esc(d.key)}">${en ? "Add to trip" : "В рейс"}</button>
+        <button type="button" class="btn ghost small" data-share-deal="${esc(share)}">Поделиться</button>
+      </div></td>
     </tr>`;
   }).join("");
   $("#moreBtn").hidden = list.length <= view.shown;
@@ -1041,9 +1050,40 @@ function route() {
     a.classList.toggle("active", active);
     if (active) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
+  const more = $("#mobile-more");
+  const moreCurrent = Boolean(more.querySelector(".tab.active"));
+  more.classList.toggle("current", moreCurrent);
+  $("summary", more).setAttribute("aria-label", moreCurrent
+    ? (LANG === "en" ? "More, contains current section" : "Ещё, здесь текущий раздел")
+    : (LANG === "en" ? "More" : "Ещё"));
   if (valid === "deals") scanFunnel("opened");
   if (valid === "prices" && historyData.length) requestAnimationFrame(drawChart);
   document.dispatchEvent(new CustomEvent("tabshown", { detail: valid }));
+  const anchor = (location.hash.split("/")[1] || "");
+  if (valid === "my" && (anchor === "favorites" || anchor === "gold")) {
+    requestAnimationFrame(() => { if (location.hash === "#my/" + anchor) focusScanSection($("#my-" + anchor)); });
+  }
+}
+
+function initCompactNavigation() {
+  const menu = $("#mobile-more"), summary = $("summary", menu);
+  document.addEventListener("click", event => {
+    const link = event.target.closest("header .tabs a, header a.brand, .mobile-terminal-nav a, .dashboard-shortcuts a");
+    if (link && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey &&
+        /^#[a-z]+$/.test(link.getAttribute("href") || "")) window.scrollTo(0, 0);
+    if (!menu.open) return;
+    if (menu.contains(event.target) && !event.target.closest(".terminal-more-links a")) return;
+    menu.open = false;
+    if (menu.contains(event.target)) summary.focus({preventScroll:true});
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || !menu.open) return;
+    menu.open = false;
+    if (menu.contains(document.activeElement)) summary.focus({preventScroll:true});
+  });
+  matchMedia("(max-width: 720px)").addEventListener("change", event => {
+    if (!event.matches) menu.open = false;
+  });
 }
 
 function initTheme() {
@@ -1089,6 +1129,9 @@ function initDealsUI() {
     renderDeals();
   }));
   $("#moreBtn").addEventListener("click", () => { view.shown += 100; renderDeals(); });
+  $("#dealsTable").addEventListener("load", event => {
+    if (event.target.matches(".deal-icon img")) event.target.parentElement.classList.add("image-ready");
+  }, true);
   $("#dealsTable tbody").addEventListener("click", e => {
     const shoppingButton = e.target.closest("[data-shopping-deal]");
     if (shoppingButton) {
@@ -1150,6 +1193,7 @@ function initPwa() {
 
 (async function init() {
   initTheme();
+  initCompactNavigation();
   initPwa();
   window.addEventListener("hashchange", route);
   route();
