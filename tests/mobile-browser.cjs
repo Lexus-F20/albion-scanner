@@ -124,6 +124,27 @@ const { chromium } = require("playwright");
     await page.getByRole("link",{name:"Цены в Азии"}).tap();
     await page.locator("#pricesTable tbody").getByText("Бриджуотч").waitFor();
     assert.equal(await page.locator("#server").inputValue(),"east");
+    await page.setViewportSize({width:320,height:760});
+    const quote = side => page.locator(`#price-quick-grid [data-side="${side}"]`);
+    await quote("buy").getByText("Бриджуотч").waitFor();
+    await quote("sell").getByText("Чёрный рынок").waitFor();
+    assert.ok(await quote("buy").locator("time").getAttribute("datetime"));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    const refreshPrices = /east\.albion-online-data\.com.*stats\/prices\/T4_BAG\.json/;
+    await page.route(refreshPrices, route => {
+      const now = new Date().toISOString(), old = new Date(Date.now() - 12 * 3600000).toISOString();
+      return route.fulfill({ json:[
+        { item_id:"T4_BAG",quality:1,city:"Bridgewatch",sell_price_min:500,sell_price_min_date:old,buy_price_max:15000,buy_price_max_date:old },
+        { item_id:"T4_BAG",quality:1,city:"Martlock",sell_price_min:800,sell_price_min_date:now },
+      ]});
+    });
+    await page.locator("#price-refresh").tap();
+    await quote("buy").getByText("Мартлок").waitFor();
+    await quote("sell").getByText("Нет свежих данных").waitFor();
+    assert.ok(await page.locator("#pricesTable td.old, #pricesTable .old").count());
+    assert.equal(await page.locator("#pricesTable tr").filter({hasText:"Бриджуотч"}).locator(".best").count(),0);
+    await page.unroute(refreshPrices);
+    await page.setViewportSize({width:390,height:844});
     await page.locator("#priceQuality").selectOption("3");
     await page.locator("#watchItem").tap();
     assert.equal(await page.locator("#watchQuality").inputValue(),"3");
