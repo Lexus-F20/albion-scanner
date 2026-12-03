@@ -31,7 +31,7 @@ Workers & Pages → Create → **Import a repository** → этот репози
 
 ## Переменные в Cloudflare (необязательно)
 Workers & Pages → albion-scanner → Settings → Variables and Secrets:
-- `CF_BEACON_TOKEN` — токен Cloudflare Web Analytics (счётчик посещений);
+- `CF_BEACON_TOKEN` — необязательная замена публичного токена Cloudflare Web Analytics для текущего production-хоста. Счётчик на сайте добавляет Worker; в превью и Android-приложении его нет. Статистика находится в Cloudflare → Web Analytics; метрика Visits считает визиты, а не уникальных людей.
 - `ADMIN_KEY` — любой длинный пароль: с ним по адресу `…/#feedback-admin` можно читать отзывы.
 
 Хранилище для синхронизации, банка гильдии и отзывов — Durable Objects (бесплатный тариф), создаётся само при деплое.

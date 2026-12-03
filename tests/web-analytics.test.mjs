@@ -1,0 +1,70 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
+const src = (await read('worker/index.js')).replace(
+  'import { handleApi, Store } from "./store.js";',
+  'const handleApi = () => Response.json({ok:true}); const Store = class {};',
+);
+const { default: worker } = await import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
+const origin = 'https://albion-scanner.alexromanov432.workers.dev';
+const beacon = /https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js/g;
+const html = '<html><head><title>Test</title></head><body>Content</body></html>';
+
+test('production pages receive exactly one beacon, unlike previews or assets', async t => {
+  const original = globalThis.HTMLRewriter;
+  t.after(() => { if (original) globalThis.HTMLRewriter = original; else delete globalThis.HTMLRewriter; });
+  globalThis.HTMLRewriter = class {
+    handlers = new Map();
+    on(tag, handler) { this.handlers.set(tag, handler); return this; }
+    transform(res) {
+      return new Response(new ReadableStream({
+        start: async controller => {
+          let body = await res.text();
+          for (const [tag, handler] of this.handlers) {
+            handler.element({ append(value, opts) {
+              assert.equal(opts.html, true);
+              body = body.replace('</' + tag + '>', value + '</' + tag + '>');
+            } });
+          }
+          controller.enqueue(new TextEncoder().encode(body));
+          controller.close();
+        },
+      }), {status: res.status, headers: res.headers});
+    }
+  };
+  const fetchSite = (url, {status = 200, content = html, type = 'text/html', token} = {}) => worker.fetch(
+    new Request(url),
+    { CF_BEACON_TOKEN: token, ASSETS: { fetch: () => new Response(content, {status, headers: {'Content-Type': type}}) } },
+    {},
+  );
+  for (const path of ['/', '/index.html', '/craft/', '/market/t4_bag/', '/guides/refining/']) {
+    const body = await (await fetchSite(origin + path)).text();
+    assert.equal([...body.matchAll(beacon)].length, 1, path);
+    assert.match(body, /data-cf-beacon='\{"token":"[a-f0-9]{32}"\}'><\/script><\/body>/);
+    assert.equal(body.includes('property="og:url"'), path === '/' || path === '/index.html');
+  }
+  const override = 'a'.repeat(32);
+  assert.ok((await (await fetchSite(origin + '/', {token: override})).text()).includes(override));
+  assert.doesNotMatch(await (await fetchSite(origin + '/', {token: '<unsafe>'})).text(), /<unsafe>/);
+  for (const [url, options] of [
+    ['https://preview-' + new URL(origin).hostname + '/', {}],
+    [origin + '/missing/', {status: 404}],
+    [origin + '/api/test', {}],
+    [origin + '/style.css', {type: 'text/css'}],
+  ]) assert.equal([...(await (await fetchSite(url, options)).text()).matchAll(beacon)].length, 0, url);
+});
+
+test('every page in the sitemap uses Worker routing, and the Android web bundle has no beacon', async () => {
+  const config = await read('wrangler.jsonc');
+  const routes = JSON.parse(config.match(/"run_worker_first":\s*(\[[^\]]+\])/)[1]);
+  const sitemap = await read('site/sitemap.xml');
+  const paths = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(match => new URL(match[1]).pathname);
+  assert.ok(paths.length > 10);
+  for (const path of paths) {
+    assert.ok(routes.some(route => route === path || (route.endsWith('*') && path.startsWith(route.slice(0, -1)))), path);
+    assert.equal([...(await read('site' + path + 'index.html')).matchAll(beacon)].length, 0, path);
+  }
+  assert.ok(!routes.includes('/*'));
+});
