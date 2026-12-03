@@ -437,5 +437,28 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
   #journalBox .sell-form { display: grid; gap: .5rem; }
 }
 
-.buy-idea { border-top: 1px solid var(--border); padding-block: .75rem; }
-.buy-idea p { margin: .25rem 0; }
+#buyIdeas .buy-idea {
+  display: grid;
+  gap: .75rem;
+  padding: clamp(.85rem, 2vw, 1.25rem);
+  margin-block: .7rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.buy-idea header, .buy-idea footer { display: flex; align-items: center; gap: .75rem; }
+.buy-idea header img { background: var(--surface-2); border-radius: 9px; }
+.buy-idea small { display: block; color: var(--text-2); font-size: .8rem; }
+.idea-route { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; gap: .65rem; background: var(--surface-2); padding: .8rem; border-radius: 8px; }
+.idea-route div { display: grid; gap: .15rem; overflow-wrap: anywhere; }
+.idea-route > span { color: var(--text-2); }
+.buy-idea footer { justify-content: space-between; }
+.buy-idea footer b { color: var(--good); font-size: 1.25rem; }
+.buy-idea footer > span { background: var(--accent-soft); color: var(--text); border-radius: 6px; padding: .25rem .55rem; }
+#buyIdeas > button { min-height: 44px; margin: .4rem; }
+@media (min-width: 760px) {
+  #buyIdeas .buy-idea { grid-template-columns: minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr); align-items: center; }
+  .buy-idea > small { grid-column: 2 / -1; }
+}
