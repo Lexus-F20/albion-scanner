@@ -221,6 +221,10 @@ function findDeals(prices, s, now = new Date(), report = null) {
     if (!book.has(k)) book.set(k, {});
     book.get(k)[p.city] = p;
   }
+  const olderQuote = (p, pk, dk) => {
+    const date = p?.[pk] > 0 && parseDate(p[dk]);
+    return date && (now - date) / 36e5 > s.maxAge;
+  };
   const fresh = (p, pk, dk) => {
     const price = p[pk] || 0, d = parseDate(p[dk]);
     if (!price || !d) return null;
@@ -234,7 +238,7 @@ function findDeals(prices, s, now = new Date(), report = null) {
       if (src === "Black Market" || !from.has(src)) continue;
       const buy = fresh(sp, "sell_price_min", "sell_price_min_date");
       if (!buy || (s.maxBuy && buy.price > s.maxBuy)) {
-        if (report) report[buy ? "budget" : sp.sell_price_min > 0 ? "stale" : "missing"]++;
+        if (report) report[buy ? "budget" : olderQuote(sp, "sell_price_min", "sell_price_min_date") ? "stale" : "missing"]++;
         continue;
       }
       for (const dst of to) {
@@ -251,10 +255,32 @@ function findDeals(prices, s, now = new Date(), report = null) {
           const so = fresh(dp, "sell_price_min", "sell_price_min_date");
           if (so) opts.push({ mode: "order", sell: so.price - 1, net: (so.price - 1) * (1 - tax - SETUP_FEE), age: so.age });
         }
-        if (!opts.length && report) report.noDestination++;
+        if (!opts.length && report) {
+          report.noDestination++;
+          let staleInstant = false;
+          if (s.modes.includes("instant")) {
+            if (dst === "Black Market") {
+              for (let qq = 1; qq <= +q && !staleInstant; qq++)
+                staleInstant = olderQuote(book.get(item + "|" + qq)?.[dst], "buy_price_max", "buy_price_max_date");
+            } else staleInstant = olderQuote(dp, "buy_price_max", "buy_price_max_date");
+          }
+          if (staleInstant || (s.modes.includes("order") && dst !== "Black Market" &&
+              olderQuote(dp, "sell_price_min", "sell_price_min_date"))) report.staleSell++;
+        }
         for (const o of opts) {
           const profit = o.net - buy.price, roi = profit / buy.price * 100;
-          if (profit < s.minProfit || roi < s.minRoi || roi > s.maxRoi) { if (report) report.threshold++; continue; }
+          if (profit < s.minProfit || roi < s.minRoi || roi > s.maxRoi) {
+            if (report) {
+              report.threshold++;
+              if (profit <= 0) report.nonPositive++;
+              else {
+                if (profit < s.minProfit) report.profit++;
+                if (roi < s.minRoi) report.roi++;
+                if (roi > s.maxRoi) report.roiCap++;
+              }
+            }
+            continue;
+          }
           out.push({ item, quality: +q, from: src, to: dst, mode: o.mode, buy: buy.price, sell: o.sell,
                      profit, roi, profitAlt: netSell(o.sell, o.mode, !s.premium) - buy.price, bmQ: o.bmQ,
                      buyAge: buy.age, sellAge: o.age, age: Math.max(buy.age, o.age), risky, key: `${item}|${q}|${src}|${dst}|${o.mode}` });
@@ -267,7 +293,7 @@ function findDeals(prices, s, now = new Date(), report = null) {
 
 /* ---------------------------------------------------------------- сканирование */
 
-let incompleteScan = null;
+let incompleteScan = null, scanDiagnostic = null;
 async function recommendPurchases() {
   const panel = $("#buyIdeas"), button = $("#buyIdeasBtn"), en = LANG === "en";
   const config = {...settings, to:[...new Set([...settings.to, "Black Market"])], modes:[...new Set([...settings.modes, "instant"])]};
@@ -371,12 +397,23 @@ async function scan(retry = false, goToResults = false) {
   const startLocation = location.hash;
   if (scanning) return;
   const ids = selectItems(settings);
-  if (!ids.length) { alert("По настройкам не выбран ни один предмет."); return; }
-  if (!settings.qualities.length || !settings.modes.length) { alert("Выбери хотя бы одно качество и способ продажи."); return; }
+  const routes = settings.from.some(from => settings.to.some(to => from !== to &&
+    (!settings.safeOnly || (!RISKY.has(from) && !RISKY.has(to))) &&
+    (to !== "Black Market" || settings.modes.includes("instant"))));
+  const invalid = !ids.length ? "items" : !settings.qualities.length || !settings.modes.length ? "options" : !routes ? "routes" : null;
+  if (invalid) {
+    scanDiagnostic = { invalid, field: !settings.qualities.length ? "qualChips" : "modeChips" };
+    renderScanEmpty(visibleDeals());
+    if (goToResults && !$("#tab-deals").hidden) focusScanSection($("#scanResultsHeading"));
+    return;
+  }
   const server = settings.server;
   const signature = JSON.stringify(settings);
+  const scanSettings = JSON.parse(signature);
   const previous = retry === true && incompleteScan?.signature === signature ? incompleteScan : null;
   incompleteScan = null;
+  scanDiagnostic = null;
+  $("#emptyState").hidden = true;
   $("#scanRetry").hidden = true;
   $("#scanDetails").textContent = "";
   if (goToResults) scanFunnel("opened");
@@ -393,14 +430,14 @@ async function scan(retry = false, goToResults = false) {
   setProg(0, 1);
   try {
     const failed = [];
-    const loaded = await fetchPrices(previous ? previous.failed : ids, settings.qualities, setProg, CITIES, failed);
+    const loaded = await fetchPrices(previous ? previous.failed : ids, scanSettings.qualities, setProg, CITIES, failed);
     const prices = previous ? previous.prices.concat(loaded) : loaded;
     if (server !== settings.server) return;
     renderFreshness(prices);
-    const report = {budget:0, stale:0, missing:0, noDestination:0, threshold:0};
-    const found = findDeals(prices, settings, new Date(), report);
+    const report = {budget:0, stale:0, staleSell:0, missing:0, noDestination:0, threshold:0, profit:0, roi:0, roiCap:0, nonPositive:0};
+    const found = findDeals(prices, scanSettings, new Date(), report);
     if (failed.length) incompleteScan = {signature, failed, prices};
-    $("#scanRetry").hidden = !failed.length;
+    $("#scanRetry").hidden = !failed.length || !found.length;
     const covered = new Set(prices.map(p => p.item_id)).size;
     $("#scanDetails").textContent = LANG === "en"
       ? `Items returned: ${covered}/${ids.length}. Failed to load: ${failed.length}. Buy quotes missing / stale / over budget: ${report.missing} / ${report.stale} / ${report.budget}. Routes without a fresh selling price: ${report.noDestination}. Offers outside profit filters: ${report.threshold}.`
@@ -411,7 +448,19 @@ async function scan(retry = false, goToResults = false) {
       $(".progress-text", prog).textContent = `Проверяю объёмы продаж… ${d} из ${t}`;
     });
     if (server !== settings.server) return;
+    if (signature !== JSON.stringify(settings)) {
+      deals = [];
+      lastScanTime = null;
+      incompleteScan = null;
+      scanDiagnostic = { signature };
+      $("#scanRetry").hidden = true;
+      $("#scanDetails").textContent = "";
+      $("#summary").textContent = "";
+      renderDeals();
+      return;
+    }
     deals = found;
+    scanDiagnostic = { report, covered, failed: failed.length, signature };
     if (funnelSession != null) {
       const outcome = found.length ? "found" : failed.length || !prices.length ? "failed" : "empty";
       if (scanFunnel(outcome, funnelSession) != null && outcome === "found") {
@@ -430,11 +479,19 @@ async function scan(retry = false, goToResults = false) {
     if (!firstRun) notifyNew();
   } catch (e) {
     if (funnelSession != null) scanFunnel("failed", funnelSession);
-    $("#summary").textContent = "Ошибка загрузки цен: " + e.message + ". Попробуй ещё раз через минуту.";
+    if (server !== settings.server) return;
+    deals = [];
+    lastScanTime = null;
+    scanDiagnostic = { networkError: true, signature };
+    $("#summary").textContent = "";
+    renderDeals();
+    if (goToResults && location.hash === startLocation && !$("#tab-deals").hidden) focusScanSection($("#scanResultsHeading"));
   } finally {
     scanning = false;
     btn.disabled = false; btn.textContent = "Сканировать рынок";
     prog.hidden = true;
+    const action = $("#emptyState button");
+    if (action) action.disabled = false;
   }
 }
 
@@ -475,6 +532,7 @@ async function liveTick() {
     const added = fresh.filter(d => !seenKeys.has(d.key));
     added.forEach(d => { seenKeys.add(d.key); newKeys.add(d.key); });
     store.set("seenDeals", [...seenKeys].slice(-5000));
+    if (!deals.length) scanDiagnostic = { report: {}, covered: prices.length, signature: JSON.stringify(settings) };
     renderDeals(new Date());
     if (added.length) notifyNew();
     $("#liveStatus").textContent = added.length ? `· +${added.length} новых` : "· новых нет";
@@ -572,14 +630,52 @@ function dealConfidence(deal) {
   return { score: Math.max(0, freshness + liquidity - warnings), freshness, liquidity, warnings };
 }
 
+function renderScanEmpty(list) {
+  const el = $("#emptyState");
+  const result = scanEmptyDiagnosis({
+    ...scanDiagnostic, visible: list.length, deals: deals.length,
+    eligible: deals.filter(d => !settings.minVolume || d.vol >= settings.minVolume).length,
+    changed: scanDiagnostic?.signature && scanDiagnostic.signature !== JSON.stringify(settings),
+  }, LANG === "en");
+  el.hidden = !result;
+  if (!result) return;
+  el.dataset.reason = result.code;
+  const heading = document.createElement("h3");
+  const note = document.createElement("p");
+  const action = document.createElement("button");
+  heading.textContent = result.title;
+  note.textContent = result.note;
+  action.type = "button";
+  action.className = "btn primary";
+  action.textContent = ({
+    settings: LANG === "en" ? "Open this setting" : "Открыть настройку",
+    clear: LANG === "en" ? "Show all deals" : "Показать все сделки",
+    retry: LANG === "en" ? "Retry missing requests" : "Повторить незагруженные запросы",
+    scan: LANG === "en" ? "Scan market" : "Сканировать рынок",
+  })[result.action.type];
+  action.disabled = scanning;
+  action.onclick = () => {
+    const { type, field } = result.action;
+    if (type === "settings") {
+      const fieldEl = document.getElementById(field);
+      $("#settingsPanel").open = true;
+      focusScanSection(fieldEl.querySelector("button") || (fieldEl.matches("input") ? fieldEl : $("#settingsPanel summary")));
+    } else if (type === "clear") {
+      $("#dealSearch").value = "";
+      $("#dealSearch").dispatchEvent(new Event("input"));
+      $(".results-head [data-preset='all']").click();
+      focusScanSection($("#scanResultsHeading"));
+    } else scan(type === "retry", true);
+  };
+  el.replaceChildren(heading, note, action);
+}
+
 function renderDeals(scanTime) {
   if (scanTime) lastScanTime = scanTime;
   const list = visibleDeals();
   document.dispatchEvent(new Event("dashboardchange"));
   const tb = $("#dealsTable tbody");
-  $("#emptyState").hidden = deals.length > 0 && list.length > 0;
-  if (deals.length && !list.length) $("#emptyState").innerHTML = "<p>По этому фильтру сделок нет.</p>";
-  if (!deals.length && lastScanTime) $("#emptyState").innerHTML = "<p>Подходящих сделок не нашлось. Попробуй снизить мин. прибыль или увеличить «Не старше, часов».</p>";
+  renderScanEmpty(list);
   tb.innerHTML = list.slice(0, view.shown).map(d => {
     const confidence = dealConfidence(d);
     const share = [d.item, d.quality, settings.server, d.from, d.to, d.mode, d.buy, d.sell, Math.round(d.profit)].map(encodeURIComponent).join("/");
@@ -633,7 +729,10 @@ function chipGroup(el, options, key, onChange) {
   });
 }
 
-function saveSettings() { store.set("settings", settings); }
+function saveSettings() {
+  store.set("settings", settings);
+  if (scanDiagnostic && !scanning && !deals.length) renderScanEmpty([]);
+}
 
 /* Переключатель премиума: меняет расчёт прибыли везде — в сделках, крафте и рейсе */
 function setPremium(on) {
@@ -673,6 +772,13 @@ function initSettings() {
     saveSettings();
     seenKeys.clear();
     deals = [];
+    scanDiagnostic = null;
+    incompleteScan = null;
+    lastScanTime = null;
+    $("#scanRetry").hidden = true;
+    $("#scanDetails").textContent = "";
+    $("#summary").textContent = "";
+    $("#freshPanel").hidden = true;
     renderDeals();
     if (currentItem && !event.detail?.sharedItem) openItem(currentItem, undefined, false);
   });
@@ -1049,6 +1155,7 @@ function initPwa() {
   route();
   initSettings();
   initDealsUI();
+  renderScanEmpty([]);
   try {
     await loadItems();
   } catch {
