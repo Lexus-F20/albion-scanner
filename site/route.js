@@ -280,8 +280,9 @@ function drawRoute(recheckedAt) {
     : routeData ? "<p>Выгодных сделок на этом маршруте сейчас нет. Нажми «🔍 Лучшие маршруты» — сайт подскажет, куда ехать.</p>"
     : "<p>Выбери маршрут и нажми <b>«Собрать рейс»</b> или <b>«🔍 Лучшие маршруты»</b>.</p>";
   $("#routeStats").innerHTML = plan.length ? `
+    <h2 class="trip-heading">${CITY_RU[rs.from]} → ${CITY_RU[rs.to]}</h2>
     <div class="stat"><div class="k">Потратишь</div><div class="v">${fmt(cost)}</div><div class="sub">${LANG === "en" ? "Remaining" : "Остаток"}: ${fmt(rs.budget - cost)} · ${kg(rs.capacity - weight)}</div></div>
-    <div class="stat"><div class="k">Чистая прибыль ${settings.premium ? "с премом" : "без према"}</div><div class="v good">+${fmt(profit)}</div><div class="sub">${settings.premium ? "без према" : "с премом"}: +${fmt(plan.reduce((a, p) => a + p.qty * p.profitAlt, 0))}</div></div>
+    <div class="stat trip-profit"><div class="k">Чистая прибыль ${settings.premium ? "с премом" : "без према"}</div><div class="v good">+${fmt(profit)}</div><div class="sub">${settings.premium ? "без према" : "с премом"}: +${fmt(plan.reduce((a, p) => a + p.qty * p.profitAlt, 0))}</div></div>
     <div class="stat"><div class="k">Доходность</div><div class="v good">${Math.round(profit / cost * 100)}%</div></div>
     <div class="stat"><div class="k">Серебро в час ≈</div><div class="v">${short(perHour(profit, rs.from, rs.to))}</div>
       <div class="sub"><label class="travel-edit">в пути <input type="number" id="travelInput" min="1" max="120" value="${travelMin(rs.from, rs.to)}"> мин</label></div></div>
@@ -304,7 +305,7 @@ function drawRoute(recheckedAt) {
     <td data-label="Продаж/день" class="num">${p.vol == null ? "—" : p.vol >= 10 ? Math.round(p.vol) : p.vol.toFixed(1).replace(".", ",")}</td>
     <td data-label="Прибыль" class="num"><span class="profit">+${fmt(p.qty * p.profit)}</span>${altProfitLine(p.qty * p.profitAlt)}<div class="sub">${Math.round(p.roi)}%</div></td>
     <td data-label="Купил" class="num route-actions">
-      <input type="number" class="qty-input" min="1" value="${p.qty}" aria-label="Сколько купил" title="Сколько штук реально купил">
+      <label>${LANG === "en" ? "Quantity" : "Количество"} <input type="number" class="qty-input" min="1" value="${p.qty}" aria-label="Сколько купил" title="Сколько штук реально купил"></label>
       <label>${LANG === "en" ? "Paid per unit" : "Цена покупки"} <input class="actual-buy" type="number" min="1" step="any" value="${routeBought[k] ? journal.find(e => e.id === routeBought[k])?.buy ?? p.buy : p.buy}" ${isBought ? "readonly" : ""} required></label>
       <label class="buy-check" title="Отметь, когда купишь — запишется в «Мои сделки»"><input type="checkbox" data-bought ${isBought ? "checked" : ""}> купил</label>
       ${isBought ? "" : `<button class="icon-del" data-remove title="Убрать из рейса — подберётся замена" aria-label="Убрать из рейса">✕</button>`}

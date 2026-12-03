@@ -137,7 +137,7 @@ document.addEventListener("itemsready", () => {
   };
   function renderLines() {
     $("#inventory-lines").innerHTML = lines.length ? lines.map(({ id, quality, quantity }, index) =>
-      `<tr><td>${esc(nameOf(id))} ${tierLabel(id)}</td><td>${QUALITY_RU[quality]}</td><td class="num">${fmt(quantity)}</td>
+      `<tr><td><span class="stock-item"><img src="${icon(id, quality, 48)}" loading="lazy" width="36" height="36" alt=""><span>${esc(nameOf(id))}<small>${tierLabel(id)}</small></span></span></td><td>${QUALITY_RU[quality]}</td><td class="num">${fmt(quantity)}</td>
       <td><button class="btn ghost small" type="button" data-inventory-remove="${index}">Убрать</button></td></tr>`).join("")
       : '<tr><td colspan="4" class="muted">Список пуст.</td></tr>';
   }
