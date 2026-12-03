@@ -52,6 +52,10 @@ const I18N = {
   "Нет города с ценами для всех позиций.": "No city has quotes for every line.",
   "Не удалось загрузить цены. Попробуй ещё раз.": "Could not load prices. Try again.",
   "Обзор": "Overview", "Торговый обзор": "Trading overview",
+  "Режим «Чёрный рынок»": "Black Market mode",
+  "Проверяем только мгновенную продажу в заявки Чёрного рынка Карлеона. Маршрут может быть опасным. Здесь фильтр безопасных маршрутов не применяется, но сохранённые настройки не меняются.":
+    "This scan checks only instant sales to buy orders at Caerleon's Black Market. The route can be risky. The safe-routes filter is not used in this mode, but your saved settings are unchanged.",
+  "Вернуться к обычному сканированию": "Return to the regular scanner",
   "Лучшие свежие цены": "Best recent quotes", "Обновить котировки": "Refresh quotes", "Цены по городам": "Prices by city",
   "Котировки показаны отдельно. Цена продажи указана до налогов, это не чистая прибыль.": "Quotes are shown separately. The sale price is before tax, not net profit.",
   "Обзор рынка": "Market overview", "Быстрая навигация": "Quick navigation", "Быстрые действия": "Shortcuts",
