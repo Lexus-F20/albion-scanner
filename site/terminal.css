@@ -5,7 +5,9 @@
   width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor;
   stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round;
 }
-.brand > .terminal-icon { width: 34px; height: 34px; color: var(--accent); }
+.brand-mark { width: 36px; height: 36px; flex: none; }
+.brand-lockup { display: grid; gap: .16rem; line-height: 1.05; }
+.brand-domain { color: var(--text-2); font-size: .68rem; letter-spacing: .035em; }
 .brand-wordmark { font-weight: 650; letter-spacing: -.025em; }
 .brand-wordmark strong { font-weight: 750; }
 .mobile-terminal-nav { display: none; }
@@ -22,10 +24,14 @@
 .terminal-eyebrow { color: #efc579; font-size: .73rem; font-weight: 750; letter-spacing: .19em; }
 #tab-dashboard .terminal-hero-copy h1 { margin-block: 6px; font-size: clamp(1.7rem, 4.8vw, 3rem); color: inherit; }
 #tab-dashboard .terminal-hero-copy p { margin: 0; max-width: 35ch; color: #eee3ce; }
-.terminal-scan {
-  display: inline-flex; gap: .55rem; align-items: center; justify-content: center;
-  min-height: 48px; margin-top: 20px; text-decoration: none; max-width: 100%; text-align: center;
+.terminal-hero-actions { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 21px; }
+.terminal-hero-actions .btn {
+  display: inline-flex; gap: .5rem; align-items: center; justify-content: center;
+  min-height: 48px; text-decoration: none; max-width: 100%; text-align: center;
 }
+#tab-dashboard .terminal-prices-link { color: #fff3dc; background: #231d17e6; border-color: #9c805c; }
+#tab-dashboard .terminal-prices-link:hover { border-color: #e4b760; }
+.terminal-hero-actions .btn:focus-visible { outline: 2px solid #fff3dc; outline-offset: 3px; }
 #tab-dashboard .terminal-scan { background: var(--terminal-brass); color: #21170d; }
 .dashboard-shortcuts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .6rem; margin-block: .85rem 1.15rem; }
 .dashboard-shortcuts a {
@@ -56,7 +62,7 @@
   header .tabs { display: none; }
   .topbar-inner { justify-content: space-between; }
   .brand { gap: .4rem; }
-  .brand > .terminal-icon { width: 29px; height: 29px; }
+  .brand-mark { width: 34px; height: 34px; }
   .brand-wordmark { font-size: .95rem; }
   .topbar-right { gap: 4px; }
   .mobile-terminal-nav {
@@ -93,7 +99,7 @@
     background-image: linear-gradient(90deg,#1b1916ee 4%,#1b1916bd 48%,#1b191640 100%),url("img/terminal-hero.webp");
     background-size: cover, auto 118%; background-position: center,right center;
   }
-  .terminal-scan { margin-top: 16px; }
+  .terminal-hero-actions { margin-top: 16px; }
   .dashboard-shortcuts a { flex-direction: column; gap: .3rem; font-size: clamp(.72rem,3.2vw,.9rem); }
   .dashboard-shortcuts a .terminal-icon { width: 21px; height: 21px; }
 
@@ -181,3 +187,11 @@
 .black-market-mode h2 { font-size: 1.05rem; }
 .black-market-mode p { margin: .35rem 0 .65rem; }
 .black-market-mode .btn { display: inline-flex; min-height: 44px; align-items: center; text-decoration: none; }
+
+@media (max-width: 440px) {
+  #tab-dashboard .dashboard-head {
+    min-height: 0;
+    background-image: linear-gradient(90deg, #1b1916f7 4%, #1b1916c9 62%, #1b191670 100%), url("img/terminal-hero.webp");
+  }
+  .terminal-hero-actions .btn { flex: 1 1 11rem; }
+}

@@ -45,7 +45,11 @@ test('production pages receive exactly one beacon, unlike previews or assets', a
     assert.equal([...body.matchAll(beacon)].length, 1, path);
     assert.match(body, /data-cf-beacon='\{"token":"[a-f0-9]{32}"\}'><\/script><\/body>/);
     assert.equal(body.includes('property="og:url"'), path === '/' || path === '/index.html');
-    if (path === '/' || path === '/index.html') assert.ok(body.includes('property="og:url" content="' + publicOrigin + '/"'));
+    if (path === '/' || path === '/index.html') {
+      assert.ok(body.includes('property="og:url" content="' + publicOrigin + '/"'));
+      assert.deepEqual([...body.matchAll(/<meta property="og:image" content="([^"]+)"/g)].map(m => m[1]), [publicOrigin + '/og-albionscan.jpg']);
+      assert.ok(body.includes('property="og:image:alt"'));
+    }
   }
   const override = 'a'.repeat(32);
   assert.ok((await (await fetchSite(origin + '/', {token: override})).text()).includes(override));
