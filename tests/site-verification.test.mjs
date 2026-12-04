@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const workerSource = await readFile(new URL("../worker/index.js", import.meta.url), "utf8");
-const runnable = workerSource.replace('import { handleApi, Store } from "./store.js";', "const Store = class {}; const handleApi = () => {};");
+const runnable = workerSource.replace('import { handleApi, Store } from "./store.js";', "const Store = class {}; const handleApi = () => {};").replace('import { handleAccount } from "./accounts.js";', 'const handleAccount = () => Response.json({configured:false});')
+  .replace('import { AccountSession } from "./account-session.js";', 'const AccountSession = class {};');
 const { default: worker } = await import("data:text/javascript;base64," + Buffer.from(runnable).toString("base64"));
 const file = "google9438c891ad20734e.html", url = "https://albion-scanner.alexromanov432.workers.dev/" + file;
 

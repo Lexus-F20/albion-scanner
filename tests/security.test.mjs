@@ -17,7 +17,7 @@ function serviceWorker(responseHeaders = {}) {
 }
 test('private and game APIs bypass the service worker', () => {
   const s = serviceWorker();
-  for (const p of ['/api/sync/example', '/api/feedback', '/api/guild/example', '/api', '/gi/europe/search']) assert.equal(s.dispatch(p), undefined);
+  for (const p of ['/api/sync/example', '/api/feedback', '/api/account/callback', '/account/', '/api/guild/example', '/api', '/gi/europe/search']) assert.equal(s.dispatch(p), undefined);
 });
 test('no-store and private responses never enter Cache Storage', async () => {
   for (const value of ['no-store', 'private, max-age=0', 'max-age=10, no-store']) {
@@ -37,7 +37,9 @@ test('activation removes the old potentially private cache', async () => {
   assert.deepEqual(s.removed, ['v18']);
 });
 const importSource = async (path, old, stub) => {
-  const src = (await readFile(new URL(path, import.meta.url), 'utf8')).replace(old, stub);
+  const src = (await readFile(new URL(path, import.meta.url), 'utf8')).replace(old, stub)
+    .replace('import { handleAccount } from "./accounts.js";', 'const handleAccount = () => Response.json({configured:false});')
+    .replace('import { AccountSession } from "./account-session.js";', 'const AccountSession = class {};');
   return import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
 };
 const worker = (await importSource('../worker/index.js', 'import { handleApi, Store } from "./store.js";', 'const handleApi = () => {}; const Store = class {};')).default;

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Аккаунт | Albion Scanner</title>
+  <link rel="icon" href="/icons/albion-mark.svg">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/account/portal.css?v=1">
+  <script defer src="/account/portal.js?v=1"></script>
+</head>
+<body>
+  <header class="portal-top">
+    <div class="portal-wrap">
+      <a class="portal-brand" href="/">
+        <img src="/icons/albion-mark.svg" width="36" height="36" alt="">
+        <span>Albion <strong>Scanner</strong></span>
+      </a>
+    </div>
+  </header>
+  <main class="portal-wrap portal-main">
+    <section class="panel portal-panel" aria-labelledby="account-heading">
+      <div class="portal-kicker">ALBIONSCAN.ONLINE</div>
+      <h1 id="account-heading">Аккаунт Albion Scanner</h1>
+      <p class="portal-lead">Вход не нужен, чтобы пользоваться сканером.</p>
+      <p id="account-status" class="portal-notice" role="status" hidden></p>
+      <noscript>
+        <p class="portal-notice">Для входа нужен JavaScript. Можно <a href="/">вернуться в сканер</a>.</p>
+      </noscript>
+      <div id="account-anonymous" hidden>
+        <div class="portal-actions">
+          <a class="btn primary portal-action" href="/api/account/start?mode=login">Войти по почте</a>
+          <a class="btn ghost portal-action" id="account-google" href="/api/account/start?mode=google" hidden>Войти через Google</a>
+        </div>
+        <div class="portal-links">
+          <a href="/api/account/start?mode=signup">Создать аккаунт</a>
+          <a href="/api/account/start?mode=reset">Восстановить пароль</a>
+        </div>
+        <p class="portal-hint">Подтверди почту после регистрации. Для восстановления выбери «Forgot password?» на странице входа.</p>
+        <p class="portal-hint">Почта используется только для входа. Пароль вводится на странице службы входа, не в Albion Scanner.</p>
+      </div>
+      <div id="account-signed-in" hidden>
+        <p class="portal-user"><span>Вы вошли как</span> <strong id="account-email"></strong></p>
+        <div class="portal-actions">
+          <a class="btn primary portal-action" href="/#my">Открыть «Мой рынок»</a>
+          <button type="button" class="btn ghost portal-action" id="account-logout">Выйти из аккаунта</button>
+        </div>
+      </div>
+      <section class="portal-guest" aria-labelledby="account-guest-heading">
+        <h2 id="account-guest-heading">Закупки и синхронизация</h2>
+        <p>Вход не меняет сохранённые в браузере списки. Синхронизация по коду остаётся в разделе «Мой рынок», в том числе в Android.</p>
+        <a href="/#my">Перейти в «Мой рынок»</a>
+      </section>
+      <a class="portal-back" href="/">Вернуться в сканер</a>
+    </section>
+  </main>
+</body>
+</html>

@@ -9,6 +9,7 @@ const LANG = (() => {
 const LOCALE = LANG === "en" ? "en-US" : "ru-RU";
 
 const I18N = {
+  "Вход в аккаунт Albion Scanner": "Sign in to Albion Scanner",
   "Торговый сканер Albion Online": "Albion Online trading scanner",
   "РЫНОК ALBION ONLINE": "ALBION ONLINE MARKET",
   "Сравни цены по городам и на Чёрном рынке. Узнай, сколько принесёт рейс после комиссий и расходов.": "Compare city and Black Market prices. See what a haul earns after fees and travel costs.",
