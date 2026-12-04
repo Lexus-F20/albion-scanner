@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile, readdir} from 'node:fs/promises';
 const read = p => readFile(new URL('../'+p,import.meta.url),'utf8');
 const origin = 'https://albion-scanner.alexromanov432.workers.dev';
-const pages = [["market","prices"],["craft","craft"],["routes","route"],["black-market","deals"],["farming","craft"],["enchanting","craft"],["pvp","pvp"],["guides","help"]];
+const pages = [["market","prices"],["craft","craft/craft"],["routes","route"],["black-market","deals"],["farming","craft/farm"],["enchanting","craft/enchant"],["pvp","pvp"],["guides","help"]];
 test('sitemap lists canonical landing pages and robots permits indexing', async () => {
   const sitemap = await read('site/sitemap.xml'), robots = await read('site/robots.txt');
   assert.ok(robots.includes('Sitemap: '+origin+'/sitemap.xml'));
@@ -81,4 +81,29 @@ test("Black Market guide retains its canonical URL and targets the scoped scanne
   assert.ok(page.includes('href="' + origin + '/black-market/"'));
   assert.match(page, /Условный пример, не котировка/);
   assert.ok(guide.includes('href="/black-market/"'));
+});
+
+test('all sitemap pages have distinct metadata and are reachable from ordinary links', async () => {
+  const xml = await read('site/sitemap.xml');
+  const urls = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, raw]) => raw);
+  const known = new Set(urls.map(url => new URL(url).pathname));
+  assert.equal(known.size, urls.length);
+  const titles = new Set(), descriptions = new Set(), edges = new Map();
+  for (const url of urls) {
+    const path = new URL(url).pathname;
+    const html = await read('site' + path + 'index.html');
+    const title = html.match(/<title>([^<]+)<\/title>/)?.[1];
+    const description = html.match(/<meta name="description" content="([^"]+)"/)?.[1];
+    assert.ok(title && description, path);
+    assert.ok(!titles.has(title) && !descriptions.has(description), path);
+    titles.add(title); descriptions.add(description);
+    assert.deepEqual([...html.matchAll(/<link rel="canonical" href="([^"]+)"/g)].map(m=>m[1]), [url], path);
+    assert.doesNotMatch(html, /<meta name="(?:robots|googlebot)" content="[^"]*noindex/i, path);
+    if (path !== '/') assert.equal((html.match(/<h1(?:\s[^>]*)?>/g) || []).length, 1, path);
+    const links = [...html.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)].map(m => new URL(m[1], url));
+    edges.set(path, links.filter(h => h.origin === origin && !h.hash && !h.search && known.has(h.pathname)).map(h => h.pathname));
+  }
+  const reachable = new Set(['/']);
+  for (const path of reachable) for (const next of edges.get(path)) reachable.add(next);
+  assert.deepEqual([...reachable].sort(), [...known].sort());
 });

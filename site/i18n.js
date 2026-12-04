@@ -9,6 +9,19 @@ const LANG = (() => {
 const LOCALE = LANG === "en" ? "en-US" : "ru-RU";
 
 const I18N = {
+  "Торговый сканер Albion Online": "Albion Online trading scanner",
+  "Сравни цены по городам, найди сделки и оцени чистую прибыль рейса. Рынки Европы, Америки и Азии.": "Compare city prices, find deals and estimate net trip profit. Europe, Americas and Asia markets.",
+  "С чего начать торговлю в Albion Online": "Getting started with trading in Albion Online",
+  "Сравни цены по городам": "Compare city prices",
+  "на своём сервере. Проверь, что тир, зачарование и качество совпадают, а обе цены свежие.": "on your server. Match tier, enchantment and quality, and check that both quotes are fresh.",
+  "Посчитай прибыль за рейс": "Estimate profit per trip",
+  "после налогов и расходов. Используй свободный вес из окна персонажа, а не вес маунта отдельно.": "after taxes and costs. Enter the spare carrying capacity shown in your character window.",
+  "Проверь заявки Чёрного рынка Карлеона": "Check Caerleon Black Market buy orders",
+  "если собираешься продать экипировку NPC. Учитывай объём заявки и риск пути.": "if you plan to sell equipment to the NPC. Consider the order size and route risk.",
+  "Не знаешь, что взять для первого рейса?": "Not sure what to bring on your first trip?",
+  "Пройди первую сделку на небольшую сумму": "Start with a small first trade",
+  "Цены присылают игроки, поэтому перед покупкой сверяй их в игре.": "Prices come from players, so verify them in-game before buying.",
+
   "Избранные маршруты": "Favorite routes", "Сохранить маршрут": "Save route",
   "Сканируются только эти два рынка. Остальные настройки поиска сохранены.": "Only these two markets are scanned. Other search settings stay unchanged.",
   "Опасный маршрут. Если включён фильтр безопасных маршрутов, сделок не будет.": "Risky route. The safe-routes filter excludes it when enabled.",

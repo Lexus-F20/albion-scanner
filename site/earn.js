@@ -248,14 +248,31 @@ async function farmScan() {
 /* ---------------------------------------------------------------- интерфейс */
 function initEarn() {
   // подвкладки внутри «Крафта»
-  const show = t => {
-    $$("[data-ctab]").forEach(b => b.classList.toggle("active", b.dataset.ctab === t));
+  const tabs = $$("[data-ctab]");
+  const valid = new Set(tabs.map(b => b.dataset.ctab));
+  const getLinkedTab = () => /^#craft\/([a-z]+)$/.exec(location.hash)?.[1];
+  const show = tab => {
+    const t = valid.has(tab) ? tab : "craft";
+    tabs.forEach(b => {
+      const active = b.dataset.ctab === t;
+      b.classList.toggle("active", active);
+      b.setAttribute("aria-pressed", String(active));
+    });
     $$(".ctab").forEach(s => { s.hidden = s.id !== "ctab-" + t; });
     $("#craftScanBtn").hidden = t !== "craft";
-    store.set("craftSubtab", t);
   };
-  $$("[data-ctab]").forEach(b => b.addEventListener("click", () => show(b.dataset.ctab)));
-  show(store.get("craftSubtab", "craft"));
+  const showFromLocation = () => {
+    const linked = getLinkedTab();
+    show(valid.has(linked) ? linked : store.get("craftSubtab", "craft"));
+  };
+  tabs.forEach(b => b.addEventListener("click", () => {
+    const t = b.dataset.ctab;
+    store.set("craftSubtab", t);
+    if (valid.has(getLinkedTab()) && location.hash !== "#craft/" + t) location.hash = "#craft/" + t;
+    show(t);
+  }));
+  document.addEventListener("tabshown", e => { if (e.detail === "craft") showFromLocation(); });
+  showFromLocation();
 
   const chips = (el, options, key) => {
     el.innerHTML = options.map(([v, l]) => `<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="${en[key].includes(v)}">${esc(l)}</button>`).join("");

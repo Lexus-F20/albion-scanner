@@ -5,18 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Albion Scanner — цены, торговля и калькуляторы Albion Online</title>
 <link rel="canonical" href="https://albion-scanner.alexromanov432.workers.dev/">
-<meta name="description" content="Выгодные сделки, рейсы, крафт, зачарование, ферма и PvP-топы для Albion Online — бесплатно, прямо в браузере.">
+<meta name="description" content="Цены Albion Online по городам на трёх серверах, торговые сделки и Чёрный рынок. Рассчитай рейс, крафт и чистую прибыль в Albion Scanner.">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Торговый сканер Albion">
-<meta property="og:title" content="Торговый сканер Albion">
-<meta property="og:description" content="Выгодные сделки между городами и на Чёрном рынке, планировщик рейса, крафт, зачарование, ферма, регир и топы гильдии. Бесплатно.">
+<meta property="og:site_name" content="Albion Scanner">
+<meta property="og:title" content="Albion Scanner">
+<meta property="og:description" content="Сравни цены по городам, проверь Чёрный рынок и посчитай прибыль рейса с учётом комиссии, веса и расходов.">
 <meta property="og:locale" content="ru_RU">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23d9a33a'/%3E%3Ctext x='16' y='22' font-size='17' text-anchor='middle' font-family='Arial' font-weight='700' fill='%2317181c'%3E%24%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=trade-tools-1">
+<link rel="stylesheet" href="style.css?v=search-pages-1">
 <link rel="stylesheet" href="terminal.css?v=black-market-1">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#17181c">
@@ -84,8 +84,8 @@
     <div class="dashboard-head panel">
       <div class="terminal-hero-copy">
         <div class="terminal-eyebrow">ALBION ONLINE</div>
-        <h1>Торговый обзор</h1>
-        <p>Рынок, производство и личный капитал в одном месте.</p>
+        <h1>Торговый сканер Albion Online</h1>
+        <p>Сравни цены по городам, найди сделки и оцени чистую прибыль рейса. Рынки Европы, Америки и Азии.</p>
         <a id="dashboard-scan" class="btn primary terminal-scan" href="#deals"><svg class="terminal-icon" aria-hidden="true" focusable="false"><use href="#terminal-scan"></use></svg><span>Сканировать рынок</span></a>
       </div>
     </div>
@@ -142,6 +142,15 @@
         <button class="btn primary">Сравнить</button></form>
       <p id="advisor-output" role="status"></p><a href="#route">Открыть планировщик</a>
     </details>
+    <section class="panel home-trade-guide" aria-labelledby="home-trade-guide">
+      <h2 id="home-trade-guide">С чего начать торговлю в Albion Online</h2>
+      <ol>
+        <li><a href="/market/">Сравни цены по городам</a> на своём сервере. Проверь, что тир, зачарование и качество совпадают, а обе цены свежие.</li>
+        <li><a href="/routes/">Посчитай прибыль за рейс</a> после налогов и расходов. Используй свободный вес из окна персонажа, а не вес маунта отдельно.</li>
+        <li><a href="/black-market/">Проверь заявки Чёрного рынка Карлеона</a>, если собираешься продать экипировку NPC. Учитывай объём заявки и риск пути.</li>
+      </ol>
+      <p class="muted small-note">Не знаешь, что взять для первого рейса? <a href="/guides/first-trade/">Пройди первую сделку на небольшую сумму</a>. Цены присылают игроки, поэтому перед покупкой сверяй их в игре.</p>
+    </section>
   </section>
   <!-- ===================== СДЕЛКИ ===================== -->
   <section id="tab-deals" class="page" hidden>
@@ -938,7 +947,7 @@
   Фанатский проект. Не связан с Sandbox Interactive. Данные — Albion Online Data Project. Сайт ничего не делает в игре.
 </footer>
 
-<script defer src="i18n.js?v=trade-tools-1"></script>
+<script defer src="i18n.js?v=search-pages-1"></script>
 <script defer src="funnel-client.js?v=1"></script>
 <script defer src="scan-empty.js?v=1"></script>
 <script defer src="price-summary.js?v=1"></script>
@@ -948,7 +957,7 @@
 <script defer src="my.js"></script>
 <script defer src="pvp.js"></script>
 <script defer src="journal.js"></script>
-<script defer src="earn.js"></script>
+<script defer src="earn.js?v=craft-links-1"></script>
 <script defer src="route.js?v=trade-tools-1"></script>
 <script defer src="analytics.js"></script>
 <script defer src="market.js"></script>
