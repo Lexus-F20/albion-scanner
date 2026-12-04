@@ -37,7 +37,7 @@ const scanFunnel = createScanFunnel({
     getItem: key => { try { return sessionStorage.getItem(key); } catch { return null; } },
     setItem: (key, value) => sessionStorage.setItem(key, value),
   },
-  allowed: () => location.origin === "https://albion-scanner.alexromanov432.workers.dev" &&
+  allowed: () => ["https://albionscan.online", "https://albion-scanner.alexromanov432.workers.dev"].includes(location.origin) &&
     !window.Capacitor && !funnelOptedOut() && navigator.globalPrivacyControl !== true && navigator.doNotTrack !== "1" &&
     window.doNotTrack !== "1",
   send: data => fetch("/api/scan-funnel/event", {

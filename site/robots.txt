@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /gi/
-Sitemap: https://albion-scanner.alexromanov432.workers.dev/sitemap.xml
+Sitemap: https://albionscan.online/sitemap.xml

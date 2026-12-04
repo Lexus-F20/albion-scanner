@@ -9,6 +9,7 @@ const src = (await read('worker/index.js')).replace(
 );
 const { default: worker } = await import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
 const origin = 'https://albion-scanner.alexromanov432.workers.dev';
+const publicOrigin = 'https://albionscan.online';
 const beacon = /https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js/g;
 const html = '<html><head><title>Test</title></head><body>Content</body></html>';
 
@@ -39,11 +40,12 @@ test('production pages receive exactly one beacon, unlike previews or assets', a
     { CF_BEACON_TOKEN: token, ASSETS: { fetch: () => new Response(content, {status, headers: {'Content-Type': type}}) } },
     {},
   );
-  for (const path of ['/', '/index.html', '/craft/', '/market/t4_bag/', '/guides/refining/']) {
-    const body = await (await fetchSite(origin + path)).text();
+  for (const base of [origin, publicOrigin]) for (const path of ['/', '/index.html', '/craft/', '/market/t4_bag/', '/guides/refining/']) {
+    const body = await (await fetchSite(base + path)).text();
     assert.equal([...body.matchAll(beacon)].length, 1, path);
     assert.match(body, /data-cf-beacon='\{"token":"[a-f0-9]{32}"\}'><\/script><\/body>/);
     assert.equal(body.includes('property="og:url"'), path === '/' || path === '/index.html');
+    if (path === '/' || path === '/index.html') assert.ok(body.includes('property="og:url" content="' + publicOrigin + '/"'));
   }
   const override = 'a'.repeat(32);
   assert.ok((await (await fetchSite(origin + '/', {token: override})).text()).includes(override));

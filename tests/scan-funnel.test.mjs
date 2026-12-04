@@ -120,3 +120,26 @@ test("reports require the owner key, honor the selected period, and are not cach
   assert.deepEqual((await (await read(30)).json()).totals, { opened:7, started:5, found:3, added:2, empty:1, failed:1 });
   assert.equal((await read(40)).status, 400);
 });
+
+test("new domain tracks locally and shares the existing report without allowing cross-origin writes", async () => {
+  const base = "https://albionscan.online";
+  const browser = browserContext({ browserOrigin: base });
+  browser.track("opened");
+  assert.equal(browser.events.length, 1);
+  const optedOut = browserContext({ browserOrigin: base, optOut: true });
+  optedOut.track("opened");
+  assert.deepEqual(optedOut.events, []);
+  const { env } = memory();
+  const data = { event: "opened", day };
+  const submit = (host, source) => request(env, "event", {
+    method: "POST", data, base: host, headers: { ...eventHeaders, Origin: source },
+  });
+  assert.equal((await submit(base, origin)).status, 403);
+  assert.equal((await submit(origin, base)).status, 403);
+  assert.equal((await submit(base, base)).status, 204);
+  for (const host of [origin, base]) {
+    const report = await request(env, "report", { base: host, headers: { "X-Admin-Key": "owner-key" } });
+    assert.equal(report.status, 200);
+    assert.equal((await report.json()).totals.opened, 1);
+  }
+});

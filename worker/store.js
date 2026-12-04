@@ -10,7 +10,7 @@ import { DurableObject } from "cloudflare:workers";
 const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store",
   "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, X-Officer-Key, X-Admin-Key, X-Sync-Code" };
-const FUNNEL_ORIGIN = "https://albion-scanner.alexromanov432.workers.dev";
+const FUNNEL_ORIGINS = new Set(["https://albionscan.online", "https://albion-scanner.alexromanov432.workers.dev"]);
 const FUNNEL_OBJECT = "analytics:scan-funnel-v1";
 const FUNNEL_STAGES = ["opened", "started", "found", "added", "empty", "failed"];
 const DAY_MS = 86400000;
@@ -160,12 +160,12 @@ async function handleScanFunnel(request, env, url) {
   // Do not share a cross-origin API or write preview traffic to production counters.
   const headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
   const error = (message, status) => Response.json({ error: message }, { headers, status });
-  if (url.origin !== FUNNEL_ORIGIN) return error("Не найдено", 404);
+  if (!FUNNEL_ORIGINS.has(url.origin)) return error("Не найдено", 404);
   if (!env.STORE) return error("Хранилище не настроено", 503);
   try {
     let result;
     if (url.pathname === "/api/scan-funnel/event" && request.method === "POST") {
-      if (request.headers.get("Origin") !== FUNNEL_ORIGIN ||
+      if (request.headers.get("Origin") !== url.origin ||
           (request.headers.has("Sec-Fetch-Site") && request.headers.get("Sec-Fetch-Site") !== "same-origin")) {
         return error("Недопустимый источник", 403);
       }

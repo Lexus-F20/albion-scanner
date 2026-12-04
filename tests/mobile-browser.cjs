@@ -6,9 +6,9 @@ const { chromium } = require("playwright");
     const base = process.env.ALBION_TEST_ORIGIN || "http://127.0.0.1:8765";
     const page = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:"ru-RU",serviceWorkers:"block"});
     const errors = [], funnelEvents = [];
-    await page.route(base + "/funnel-client.js?v=1", async route => {
+    await page.route(url => url.origin === base && url.pathname === "/funnel-client.js", async route => {
       const file = await route.fetch();
-      const code = (await file.text()).replace('"https://albion-scanner.alexromanov432.workers.dev"', JSON.stringify(base));
+      const code = (await file.text()).replace('"https://albionscan.online"', JSON.stringify(base));
       await route.fulfill({ response: file, body: code });
     });
     await page.route(base + "/api/scan-funnel/event", async route => {

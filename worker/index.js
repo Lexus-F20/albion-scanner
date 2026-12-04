@@ -45,7 +45,9 @@ async function gameinfo(request, url, ctx) {
   return res;
 }
 
-const PRODUCTION_HOST = "albion-scanner.alexromanov432.workers.dev";
+const LEGACY_HOST = "albion-scanner.alexromanov432.workers.dev";
+const PUBLIC_ORIGIN = "https://albionscan.online";
+const PRODUCTION_HOSTS = new Set([LEGACY_HOST, new URL(PUBLIC_ORIGIN).hostname]);
 const GOOGLE_VERIFICATION_FILE = "google9438c891ad20734e.html";
 // The Cloudflare Web Analytics site token is a public identifier, not an API key.
 const PUBLIC_BEACON_TOKEN = "84a613c7b4894f2d92ffcc81a3b5350b";
@@ -54,14 +56,15 @@ function decorate(res, url, env) {
   const ct = res.headers.get("content-type") || "";
   if (res.status !== 200 || !ct.includes("text/html")) return res;
   const isHome = url.pathname === "/" || url.pathname === "/index.html";
-  const isProduction = url.protocol === "https:" && url.hostname === PRODUCTION_HOST;
+  const isProduction = url.protocol === "https:" && PRODUCTION_HOSTS.has(url.hostname);
   if (!isHome && !isProduction) return res;
 
   const rewriter = new HTMLRewriter();
+  const shareOrigin = isProduction ? PUBLIC_ORIGIN : url.origin;
   if (isHome) rewriter.on("head", {
     element(el) {
-      el.append(`<meta property="og:url" content="${url.origin}/"><meta property="og:image" content="${url.origin}/og.png">` +
-                `<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:image" content="${url.origin}/og.png">`, { html: true });
+      el.append(`<meta property="og:url" content="${shareOrigin}/"><meta property="og:image" content="${shareOrigin}/og.png">` +
+                `<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:image" content="${shareOrigin}/og.png">`, { html: true });
     },
   });
   if (isProduction) {
@@ -80,7 +83,7 @@ export default {
     const url = new URL(request.url);
     // Serve Google's exact .html URL before static-asset canonical redirects.
     if (url.pathname === "/" + GOOGLE_VERIFICATION_FILE) {
-      if (url.protocol !== "https:" || url.hostname !== PRODUCTION_HOST) return new Response("Not found", { status: 404 });
+      if (url.protocol !== "https:" || url.hostname !== LEGACY_HOST) return new Response("Not found", { status: 404 });
       if (request.method !== "GET" && request.method !== "HEAD") {
         return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
       }

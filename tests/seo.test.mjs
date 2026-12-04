@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile, readdir} from 'node:fs/promises';
 const read = p => readFile(new URL('../'+p,import.meta.url),'utf8');
-const origin = 'https://albion-scanner.alexromanov432.workers.dev';
+const origin = 'https://albionscan.online';
 const pages = [["market","prices"],["craft","craft/craft"],["routes","route"],["black-market","deals"],["farming","craft/farm"],["enchanting","craft/enchant"],["pvp","pvp"],["guides","help"]];
 test('sitemap lists canonical landing pages and robots permits indexing', async () => {
   const sitemap = await read('site/sitemap.xml'), robots = await read('site/robots.txt');
@@ -67,7 +67,7 @@ test("market landing explains quote freshness and links to the existing market w
   const page = await read("site/market/index.html"), guide = await read("site/guides/market-orders/index.html");
   assert.match(page, /<title>Рынок Albion Online: цены предметов по городам/);
   assert.match(page, /<h1>Рынок Albion Online: цены предметов по городам/);
-  assert.match(page, /<link rel="canonical" href="https:\/\/albion-scanner\.alexromanov432\.workers\.dev\/market\/">/);
+  assert.match(page, /<link rel="canonical" href="https:\/\/albionscan\.online\/market\/">/);
   for (const server of ["europe", "west", "east"]) assert.ok(page.includes(`href="/#prices/T4_BAG/1/${server}"`));
   assert.ok(page.includes('href="/guides/market-orders/"'));
   assert.ok(guide.includes('href="/market/"'));
@@ -86,6 +86,7 @@ test("Black Market guide retains its canonical URL and targets the scoped scanne
 test('all sitemap pages have distinct metadata and are reachable from ordinary links', async () => {
   const xml = await read('site/sitemap.xml');
   const urls = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, raw]) => raw);
+  assert.ok(urls.every(url => new URL(url).origin === origin));
   const known = new Set(urls.map(url => new URL(url).pathname));
   assert.equal(known.size, urls.length);
   const titles = new Set(), descriptions = new Set(), edges = new Map();
