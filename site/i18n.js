@@ -10,6 +10,9 @@ const LOCALE = LANG === "en" ? "en-US" : "ru-RU";
 
 const I18N = {
   "Торговый сканер Albion Online": "Albion Online trading scanner",
+  "РЫНОК ALBION ONLINE": "ALBION ONLINE MARKET",
+  "Сравни цены по городам и на Чёрном рынке. Узнай, сколько принесёт рейс после комиссий и расходов.": "Compare city and Black Market prices. See what a haul earns after fees and travel costs.",
+  "Избранное": "Favorites",
   "Сравни цены по городам, найди сделки и оцени чистую прибыль рейса. Рынки Европы, Америки и Азии.": "Compare city prices, find deals and estimate net trip profit. Europe, Americas and Asia markets.",
   "С чего начать торговлю в Albion Online": "Getting started with trading in Albion Online",
   "Сравни цены по городам": "Compare city prices",

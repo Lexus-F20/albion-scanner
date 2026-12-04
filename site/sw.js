@@ -1,8 +1,8 @@
 /* Сервис-воркер: приложение открывается мгновенно и без интернета (цены, конечно, нужны свежие из сети). */
-const VERSION = "v38-public-domain";
+const VERSION = "v39-brand";
 const SHELL = [
-  "./", "index.html", "style.css?v=route-check-1", "terminal.css?v=black-market-1", "img/terminal-hero.webp", "i18n.js?v=search-pages-1", "funnel-client.js?v=public-domain-1", "scan-empty.js?v=1", "price-summary.js?v=1", "favorite-routes.js?v=1", "app.js?v=route-check-1", "craft.js", "my.js", "pvp.js", "route.js?v=route-check-1", "analytics.js", "market.js", "ideas.js?v=trade-tools-1", "account.js", "journal.js", "earn.js?v=craft-links-1", "dashboard.js?v=terminal-1", "inventory.js", "fishing.json",
-  "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png",
+  "./", "index.html", "style.css?v=route-check-1", "terminal.css?v=brand-1", "img/terminal-hero.webp", "i18n.js?v=brand-1", "funnel-client.js?v=public-domain-1", "scan-empty.js?v=1", "price-summary.js?v=1", "favorite-routes.js?v=1", "app.js?v=route-check-1", "craft.js", "my.js", "pvp.js", "route.js?v=route-check-1", "analytics.js", "market.js", "ideas.js?v=trade-tools-1", "account.js", "journal.js", "earn.js?v=craft-links-1", "dashboard.js?v=terminal-1", "inventory.js", "fishing.json",
+  "manifest.webmanifest", "icons/albion-mark.svg", "icons/albion-96.png", "icons/albion-192.png", "icons/albion-512.png",
 ];
 
 self.addEventListener("install", e => {

@@ -108,3 +108,21 @@ test('all sitemap pages have distinct metadata and are reachable from ordinary l
   for (const path of reachable) for (const next of edges.get(path)) reachable.add(next);
   assert.deepEqual([...reachable].sort(), [...known].sort());
 });
+
+test('home branding follows the domain and PWA assets exist without changing launch', async () => {
+  const html = await read('site/index.html');
+  assert.match(html, /class="brand-domain">albionscan\.online</);
+  assert.match(html, /rel="icon"[^>]+sizes="96x96"[^>]+href="\/icons\/albion-96\.png"/);
+  assert.match(html, /id="dashboard-prices"[^>]+href="#prices"/);
+  const manifest = JSON.parse(await read('site/manifest.webmanifest'));
+  assert.equal(manifest.start_url, './#deals');
+  assert.equal(manifest.scope, './');
+  assert.ok(manifest.icons.some(icon => icon.purpose === 'maskable'));
+  for (const icon of manifest.icons) {
+    const bytes = await readFile(new URL('../site/' + icon.src, import.meta.url));
+    assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], icon.sizes.split('x').map(Number));
+  }
+  const cover = await readFile(new URL('../site/og-albionscan.jpg', import.meta.url));
+  assert.equal(cover.readUInt16BE(0), 0xffd8);
+  assert.ok(cover.length < 160_000);
+});

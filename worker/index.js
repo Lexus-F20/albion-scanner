@@ -63,8 +63,8 @@ function decorate(res, url, env) {
   const shareOrigin = isProduction ? PUBLIC_ORIGIN : url.origin;
   if (isHome) rewriter.on("head", {
     element(el) {
-      el.append(`<meta property="og:url" content="${shareOrigin}/"><meta property="og:image" content="${shareOrigin}/og.png">` +
-                `<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:image" content="${shareOrigin}/og.png">`, { html: true });
+      el.append(`<meta property="og:url" content="${shareOrigin}/"><meta property="og:image" content="${shareOrigin}/og-albionscan.jpg">` +
+                `<meta property="og:image:type" content="image/jpeg"><meta property="og:image:alt" content="Albion Scanner: цены по городам, Чёрный рынок и прибыль рейса"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:image" content="${shareOrigin}/og-albionscan.jpg">`, { html: true });
     },
   });
   if (isProduction) {
