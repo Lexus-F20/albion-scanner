@@ -567,3 +567,9 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
 .home-trade-guide h2 { margin: 0 0 10px; }
 .home-trade-guide ol { padding-inline-start: 1.25em; }
 .home-trade-guide li + li { margin-top: 8px; }
+
+.route-alternatives { margin-top: 12px; }
+.route-alternatives h2 { margin: 0; font-size: 1.15rem; }
+.route-alternative-list { display: grid; gap: 8px; list-style: none; padding: 0; }
+.route-alternative-list li { border-top: 1px solid var(--border); padding-top: 8px; }
+.route-alternative-list a { display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; }

@@ -140,8 +140,8 @@ async function fetchPrices(ids, qualities, onProgress, locations = CITIES, faile
 }
 
 /* История продаж: сколько штук в день продаётся и средняя цена за неделю */
-async function fetchHistoryStats(items, qualities, days = 7, onProgress) {
-  const base = API[settings.server], loc = encodeURIComponent(CITIES.join(","));
+async function fetchHistoryStats(items, qualities, days = 7, onProgress, cities = CITIES) {
+  const base = API[settings.server], loc = encodeURIComponent(cities.join(","));
   const since = Date.now() - days * 864e5;
   const date = new Date(since).toISOString().slice(0, 10);
   const out = new Map(), list = batches(items, 2500);
@@ -162,20 +162,20 @@ async function fetchHistoryStats(items, qualities, days = 7, onProgress) {
   return out;
 }
 
-async function enrichDeals(list, onProgress, top = 600) {
+async function enrichDeals(list, onProgress, top = 600, {cities = CITIES, unknownVolume = 0} = {}) {
   const best = [...list].sort((a, b) => b.profit - a.profit).slice(0, top);
   const items = [...new Set(best.map(d => d.item))];
   const quals = [...new Set(best.map(d => d.quality))];
   if (!items.length) return;
-  const stats = await fetchHistoryStats(items, quals, 7, onProgress);
+  const stats = await fetchHistoryStats(items, quals, 7, onProgress, cities);
   for (const d of best) {
     const dst = stats.get(`${d.item}|${d.quality}|${d.to}`), src = stats.get(`${d.item}|${d.quality}|${d.from}`);
-    d.vol = dst ? dst.perDay : 0;
+    d.vol = dst ? dst.perDay : unknownVolume;
     d.avgDst = dst ? dst.avg : 0;
     d.warn = [];
     if (d.mode === "order" && d.avgDst && d.sell > d.avgDst * 1.5)
       d.warn.push(`Цена продажи в ${(d.sell / d.avgDst).toFixed(1).replace(".", ",")} раза выше средней за неделю (${fmt(d.avgDst)}) — по такой цене могут не купить`);
-    if (d.vol < 1) d.warn.push("Продаётся реже раза в день — можно долго ждать покупателя");
+    if (d.vol != null && d.vol < 1) d.warn.push("Продаётся реже раза в день — можно долго ждать покупателя");
     if (src && src.avg && d.buy < src.avg * 0.5) d.warn.push("Подозрительно дешёвый лот — его могли уже купить");
   }
 }
