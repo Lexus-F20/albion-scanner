@@ -1,0 +1,137 @@
+.portal-wrap {
+  max-width: 676px;
+  margin-inline: auto;
+  padding-inline: clamp(14px, 4vw, 28px);
+}
+
+.portal-top {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding-block: 10px;
+}
+
+.portal-brand {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 9px;
+  color: var(--text);
+  font-size: 16px;
+  text-decoration: none;
+}
+
+.portal-main {
+  padding-block: clamp(24px, 8vw, 72px);
+}
+
+.portal-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+  padding: clamp(16px, 5vw, 38px);
+}
+
+.portal-kicker {
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  margin-bottom: 8px;
+}
+
+.portal-panel h1 {
+  font-size: clamp(24px, 5vw, 36px);
+  margin: 0;
+}
+
+.portal-lead,
+.portal-hint {
+  color: var(--text-2);
+  margin: 8px 0 0;
+}
+
+.portal-notice,
+.portal-user {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  margin: 16px 0 0;
+  overflow-wrap: anywhere;
+  padding: 10px 12px;
+}
+
+.portal-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.portal-action,
+.portal-links a,
+.portal-back,
+.portal-guest a {
+  min-height: 44px;
+}
+
+.portal-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  text-decoration: none;
+}
+
+.portal-action.primary {
+  background: #e2b360;
+  color: #20170d;
+}
+
+.portal-action:disabled {
+  cursor: wait;
+  opacity: .7;
+}
+
+.portal-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  margin-top: 6px;
+}
+
+.portal-links a,
+.portal-back,
+.portal-guest a {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+.portal-guest {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.portal-guest h2 {
+  font-size: 17px;
+}
+
+.portal-guest p {
+  margin: 6px 0 0;
+  color: var(--text-2);
+}
+
+.portal-back {
+  color: var(--text-2);
+}
+
+.portal-panel :focus-visible,
+.portal-brand:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 6px;
+}

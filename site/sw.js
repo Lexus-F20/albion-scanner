@@ -1,7 +1,7 @@
 /* Сервис-воркер: приложение открывается мгновенно и без интернета (цены, конечно, нужны свежие из сети). */
-const VERSION = "v39-brand";
+const VERSION = "v40-account";
 const SHELL = [
-  "./", "index.html", "style.css?v=route-check-1", "terminal.css?v=brand-1", "img/terminal-hero.webp", "i18n.js?v=brand-1", "funnel-client.js?v=public-domain-1", "scan-empty.js?v=1", "price-summary.js?v=1", "favorite-routes.js?v=1", "app.js?v=route-check-1", "craft.js", "my.js", "pvp.js", "route.js?v=route-check-1", "analytics.js", "market.js", "ideas.js?v=trade-tools-1", "account.js", "journal.js", "earn.js?v=craft-links-1", "dashboard.js?v=terminal-1", "inventory.js", "fishing.json",
+  "./", "index.html", "style.css?v=route-check-1", "terminal.css?v=brand-1", "img/terminal-hero.webp", "i18n.js?v=account-1", "funnel-client.js?v=public-domain-1", "scan-empty.js?v=1", "price-summary.js?v=1", "favorite-routes.js?v=1", "app.js?v=route-check-1", "craft.js", "my.js", "pvp.js", "route.js?v=route-check-1", "analytics.js", "market.js", "ideas.js?v=trade-tools-1", "account.js", "journal.js", "earn.js?v=craft-links-1", "dashboard.js?v=terminal-1", "inventory.js", "fishing.json",
   "manifest.webmanifest", "icons/albion-mark.svg", "icons/albion-96.png", "icons/albion-192.png", "icons/albion-512.png",
 ];
 
@@ -20,7 +20,7 @@ self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
   // прокси к API игры (/gi/...) и любые запросы с параметрами — только из сети, иначе вернётся чужой ответ
-  if (/^\/(?:gi|api)(?:\/|$)/.test(url.pathname) || (url.search && e.request.mode !== "navigate" && !SHELL.includes(url.pathname.slice(1) + url.search))) return;
+  if (/^\/(?:gi|api|account)(?:\/|$)/.test(url.pathname) || (url.search && e.request.mode !== "navigate" && !SHELL.includes(url.pathname.slice(1) + url.search))) return;
   const cachePromise = caches.open(VERSION).catch(() => null);
   const cachedPromise = cachePromise.then(cache => cache ? cache.match(e.request, { ignoreSearch: e.request.mode === "navigate" }).catch(() => null) : null);
   const fresh = cachedPromise.then(async cached => {

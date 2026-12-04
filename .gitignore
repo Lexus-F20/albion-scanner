@@ -23,3 +23,7 @@ app/android/app/src/main/assets/public/
 
 # локальный запуск wrangler
 .wrangler/
+
+# Local auth credentials; set production values as Worker secrets.
+.dev.vars*
+.env*

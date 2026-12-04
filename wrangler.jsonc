@@ -9,7 +9,7 @@
     "binding": "ASSETS",
     // Route public HTML through the Worker for analytics, without routing shared assets.
     "run_worker_first": [
-      "/gi/*", "/api/*", "/", "/index.html", "/google9438c891ad20734e.html",
+      "/gi/*", "/api/*", "/account", "/account/*", "/", "/index.html", "/google9438c891ad20734e.html",
       "/market", "/market/*", "/craft", "/craft/*", "/routes", "/routes/*",
       "/black-market", "/black-market/*", "/farming", "/farming/*",
       "/enchanting", "/enchanting/*", "/pvp", "/pvp/*", "/guides", "/guides/*"
@@ -17,12 +17,21 @@
   },
   // Хранилище для синхронизации, банка гильдии и отзывов (Durable Objects на SQLite — есть в бесплатном тарифе)
   "durable_objects": {
-    "bindings": [{ "name": "STORE", "class_name": "Store" }]
+    "bindings": [
+      { "name": "STORE", "class_name": "Store" },
+      { "name": "ACCOUNT_SESSIONS", "class_name": "AccountSession" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Store"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Store"] },
+    { "tag": "v2", "new_sqlite_classes": ["AccountSession"] }
+  ],
   "previews": {
     "durable_objects": {
-      "bindings": [{ "name": "STORE", "class_name": "Store" }]
+      "bindings": [
+        { "name": "STORE", "class_name": "Store" },
+        { "name": "ACCOUNT_SESSIONS", "class_name": "AccountSession" }
+      ]
     }
   }
 }

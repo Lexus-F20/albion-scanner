@@ -3,7 +3,9 @@
  * Прокси: /gi/europe/..., /gi/west/..., /gi/east/... → gameinfo API. Только GET, ответы кэшируются на минуту.
  */
 import { handleApi, Store } from "./store.js";
-export { Store };
+import { handleAccount } from "./accounts.js";
+import { AccountSession } from "./account-session.js";
+export { Store, AccountSession };
 
 const HOSTS = {
   europe: "gameinfo-ams.albiononline.com",
@@ -92,6 +94,7 @@ export default {
       });
     }
     if (url.pathname.startsWith("/gi/")) return gameinfo(request, url, ctx);
+    if (url.pathname.startsWith("/api/account/")) return handleAccount(request, env, url);
     if (url.pathname.startsWith("/api/")) {
       const response = await handleApi(request, env, url);
       const safe = new Response(response.body, response);
@@ -99,6 +102,17 @@ export default {
       safe.headers.set("Referrer-Policy", "no-referrer");
       return safe;
     }
-    return decorate(await env.ASSETS.fetch(request), url, env);
+    const asset = await env.ASSETS.fetch(request);
+    if (/^\/account(?:\/|$)/.test(url.pathname)) {
+      if (!(asset.headers.get("Content-Type") || "").includes("text/html")) return asset;
+      const response = new Response(asset.body, asset);
+      response.headers.set("Cache-Control", "no-store");
+      response.headers.set("Referrer-Policy", "no-referrer");
+      response.headers.set("X-Content-Type-Options", "nosniff");
+      response.headers.set("X-Robots-Tag", "noindex, nofollow");
+      response.headers.set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
+      return response;
+    }
+    return decorate(asset, url, env);
   },
 };
