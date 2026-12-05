@@ -29,8 +29,11 @@ jobs:
             $endpoint = $null
             for ($n = 0; $n -lt 30; $n++) {
               if (Test-Path $log) {
-                $m = [regex]::Match(([string](Get-Content -Raw $log)), 'http://127\.0\.0\.1:[0-9]+/')
-                if ($m.Success) { $endpoint = $m.Value; break }
+                $raw = Get-Content -Raw $log -ErrorAction SilentlyContinue
+                if ($raw) {
+                  $m = [regex]::Match($raw, 'http://127\.0\.0\.1:[0-9]+/')
+                  if ($m.Success) { $endpoint = $m.Value; break }
+                }
               }
               Start-Sleep -Milliseconds 500
             }
