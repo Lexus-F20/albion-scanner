@@ -50,6 +50,27 @@ const { chromium } = require("playwright");
     await page.goto(base + "/black-market/");
     await page.locator('a[href="/#deals/black-market"]').first().tap();
     await page.locator("#black-market-mode").waitFor();
+    await page.goto(base + "/market/");
+    await page.locator('a[hreflang="en"]').tap();
+    await page.waitForURL(/\/en\/market\/$/);
+    await page.locator("main h1").waitFor();
+    assert.equal(await page.locator("html").getAttribute("lang"), "en");
+    await page.evaluate(() => localStorage.setItem("lang", JSON.stringify("ru")));
+    await page.locator('a[href="/?lang=en#prices"]').tap();
+    await page.waitForURL(/\?lang=en#prices$/);
+    await page.waitForFunction(() => document.documentElement.lang === "en");
+    await page.locator("#langBtn").tap();
+    await page.waitForURL(/\/#prices$/);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.lang)), "ru");
+    await narrow("localized market scanner");
+    for (const language of ["ru", "en"]) {
+      await page.goto(base + "/?lang=" + language + "#route");
+      const source = page.locator('#rFrom option[value="Thetford"]');
+      await source.waitFor({state: "attached"});
+      assert.equal(await source.textContent(), "Thetford");
+      assert.equal(await page.locator('#rTo option[value="Caerleon"]').textContent(), "Caerleon");
+    }
+
     assert.deepEqual(errors, []);
     console.log(`Verified ${paths.length} public pages at 320px and deep links into the working tools.`);
   } finally { await browser.close(); }
