@@ -3,6 +3,7 @@
  * Прокси: /gi/europe/..., /gi/west/..., /gi/east/... → gameinfo API. Только GET, ответы кэшируются на минуту.
  */
 import { handleApi, Store } from "./store.js";
+import { handleDesktop } from "./desktop.js";
 import { handleAccount } from "./accounts.js";
 import { AccountSession } from "./account-session.js";
 export { Store, AccountSession };
@@ -94,6 +95,7 @@ export default {
       });
     }
     if (url.pathname.startsWith("/gi/")) return gameinfo(request, url, ctx);
+    if (url.pathname.startsWith("/api/desktop/")) return handleDesktop(request, env, url);
     if (url.pathname.startsWith("/api/account/")) return handleAccount(request, env, url);
     if (url.pathname.startsWith("/api/")) {
       const response = await handleApi(request, env, url);
@@ -103,7 +105,7 @@ export default {
       return safe;
     }
     const asset = await env.ASSETS.fetch(request);
-    if (/^\/account(?:\/|$)/.test(url.pathname)) {
+    if (/^\/(?:account|desktop)(?:\/|$)/.test(url.pathname)) {
       if (!(asset.headers.get("Content-Type") || "").includes("text/html")) return asset;
       const response = new Response(asset.body, asset);
       response.headers.set("Cache-Control", "no-store");

@@ -14,6 +14,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 )
 
@@ -33,20 +34,10 @@ var assets = map[string]asset{
 	"/aodp-installer": {"payload/aodp-installer.exe", "application/octet-stream", "albiondata-client-0.1.61-amd64-installer.exe"},
 }
 
-func companion(host string) http.HandlerFunc {
+func companion(host, path string, gate *gate) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if r.Host != host || r.Method != http.MethodGet {
-			http.Error(w, "Invalid request", http.StatusBadRequest)
-			return
-		}
-		file, ok := assets[r.URL.Path]
-		if !ok {
+		if r.Host != host || !strings.HasPrefix(r.URL.Path, path) {
 			http.NotFound(w, r)
-			return
-		}
-		body, err := files.ReadFile(file.path)
-		if err != nil {
-			http.Error(w, "Asset unavailable", http.StatusInternalServerError)
 			return
 		}
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'none'")
@@ -54,6 +45,48 @@ func companion(host string) http.HandlerFunc {
 		w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("Cache-Control", "no-store")
+		route := "/" + strings.TrimPrefix(r.URL.Path, path)
+		if r.Method == http.MethodPost {
+			if (route != "/draft" && route != "/logout") || r.Header.Get("Origin") != "http://"+host || r.Header.Get("Content-Type") != "application/json" {
+				http.Error(w, "Invalid request", 400)
+				return
+			}
+			if route == "/logout" {
+				gate.reset()
+				w.WriteHeader(204)
+				return
+			}
+		} else if r.Method != http.MethodGet {
+			http.Error(w, "Invalid request", 400)
+			return
+		}
+		if route == "/status" {
+			info := gate.authorize(r.Context())
+			info.Owner = ""
+			writeJSON(w, 200, info)
+			return
+		}
+		if route == "/draft" || route == "/items.json" || route == "/aodp-installer" {
+			info := gate.authorize(r.Context())
+			if info.State != "ready" {
+				http.Error(w, "Sign-in or update required", 403)
+				return
+			}
+			if route == "/draft" {
+				gate.draft(w, r, info.Owner)
+				return
+			}
+		}
+		file, ok := assets[route]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		body, err := files.ReadFile(file.path)
+		if err != nil {
+			http.Error(w, "Asset unavailable", 500)
+			return
+		}
 		w.Header().Set("Content-Type", file.mime)
 		if file.filename != "" {
 			w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", file.filename))
@@ -84,8 +117,13 @@ func main() {
 		log.Fatal(err)
 	}
 	host := listener.Addr().String()
-	srv := &http.Server{Handler: companion(host), ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 20 * time.Second}
-	url := "http://" + host + "/"
+	config, err := os.UserConfigDir()
+	if err != nil {
+		log.Fatal("Could not locate application data folder.")
+	}
+	path := "/" + nonce() + "/"
+	srv := &http.Server{Handler: companion(host, path, newGate(filepath.Join(config, "AlbionScanner", "drafts"))), ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 20 * time.Second}
+	url := "http://" + host + path
 	fmt.Printf("Albion Scanner for Windows: %s\nKeep this window open while working. Ctrl+C to exit.\n", url)
 	if !*noBrowser {
 		go launch(url)
