@@ -39,7 +39,7 @@ test('activation removes the old potentially private cache', async () => {
 const importSource = async (path, old, stub) => {
   const src = (await readFile(new URL(path, import.meta.url), 'utf8')).replace(old, stub)
     .replace('import { handleAccount } from "./accounts.js";', 'const handleAccount = () => Response.json({configured:false});')
-    .replace('import { handleDesktop } from "./desktop.js";', 'const handleDesktop = () => Response.json({});')
+    .replace('import { handleAndroid, handleDesktop } from "./desktop.js";', 'const handleDesktop = () => Response.json({}); const handleAndroid = handleDesktop;')
   .replace('import { AccountSession } from "./account-session.js";', 'const AccountSession = class {};');
   return import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
 };

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {handleDesktop, DESKTOP_ORIGIN, DESKTOP_LATEST} from "../worker/desktop.js";
+import {handleAndroid, handleDesktop, DESKTOP_ORIGIN, DESKTOP_LATEST} from "../worker/desktop.js";
 const version = DESKTOP_LATEST;
 const hash = async input => Buffer.from(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(input))).toString("hex");
 const proof = "27".repeat(32), sid = "a".repeat(64), cookie = "__Host-albion_pb=" + sid;
@@ -12,9 +12,9 @@ function setup() {
       desktopGrant: async () => values.get(x) || null, desktopSourceActive: async () => active.has(x),
     }),
   }};
-  const call = (path, body, headers = {}, origin = DESKTOP_ORIGIN) => {
-    const url = new URL("/api/desktop/"+path,origin);
-    return handleDesktop(new Request(url,body ? {method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body)} : {}),env,url,
+  const call = (path, body, headers = {}, origin = DESKTOP_ORIGIN, platform = "desktop") => {
+    const url = new URL("/api/"+platform+"/"+path,origin);
+    return (platform === "android" ? handleAndroid : handleDesktop)(new Request(url,body ? {method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body)} : {}),env,url,
       async request => Response.json({user:request.headers.get("Cookie")===cookie ? {email:"private@example.invalid"} : null}));
   };
   return {call,active,values};
@@ -39,4 +39,18 @@ test("desktop approval requires website session and digest; status revokes with 
   assert.ok(!JSON.stringify([...values.values(), ready]).includes(sid));
   active.clear();
   assert.equal((await (await call("status",{proof,version})).json()).state,"login");
+});
+
+test("Android login is separate from Windows, returns no identity or session credential", async () => {
+  const {call,active}=setup();
+  const challenge=await hash(proof);
+  active.add(await hash(sid));
+  const android=(path,body,headers={})=>call(path,body,headers,DESKTOP_ORIGIN,"android");
+  assert.equal((await android("approve",{proof:challenge},{Origin:DESKTOP_ORIGIN})).status,401);
+  assert.equal((await android("approve",{proof:challenge},{Cookie:cookie,Origin:DESKTOP_ORIGIN})).status,200);
+  assert.deepEqual(await (await android("status",{proof})).json(),{state:"ready"});
+  assert.deepEqual(await (await android("status",{proof:challenge})).json(),{state:"login"});
+  assert.equal((await (await call("status",{proof,version})).json()).state,"login");
+  active.clear();
+  assert.deepEqual(await (await android("status",{proof})).json(),{state:"login"});
 });

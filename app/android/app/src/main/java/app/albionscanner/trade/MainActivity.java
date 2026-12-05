@@ -3,6 +3,7 @@ package app.albionscanner.trade;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
 import java.net.URL;
 import java.util.Scanner;
@@ -14,6 +15,11 @@ public class MainActivity extends BridgeActivity {
     private static final String REPO = "Lexus-F20/albion-scanner";
     private long checkedAt;
 
+    @Override public void onCreate(Bundle state) {
+        registerPlugin(AlbionAccountPlugin.class);
+        super.onCreate(state);
+    }
+
     @Override public void onResume() {
         super.onResume();
         long now = android.os.SystemClock.elapsedRealtime();
@@ -23,6 +29,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void checkRelease() {
+        if (getPackageName().endsWith(".mobile")) return; // Separate signing/update channel.
         HttpsURLConnection connection = null;
         try {
             connection = (HttpsURLConnection) new URL("https://api.github.com/repos/" + REPO + "/releases/latest").openConnection();
