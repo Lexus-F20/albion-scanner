@@ -1,0 +1,9 @@
+login.albionscan.online {
+    @management path /realms/albion-scanner/clients-registrations /realms/albion-scanner/clients-registrations/*
+    @public path /realms/albion-scanner/* /resources/*
+    route {
+        respond @management 404
+        reverse_proxy @public keycloak:8080
+        respond 404
+    }
+}

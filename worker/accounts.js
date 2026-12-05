@@ -1,6 +1,10 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
 export const ACCOUNT_ORIGIN = "https://albionscan.online";
+const ISSUER = "https://login.albionscan.online/realms/albion-scanner";
+const OIDC = ISSUER + "/protocol/openid-connect/";
+const CLIENT_ID = "albion-scanner-web";
+const SESSION_REALM = ISSUER + "#" + CLIENT_ID;
 const CALLBACK = ACCOUNT_ORIGIN + "/api/account/callback";
 const TX = "__Host-albion_oidc";
 const SID = "__Host-albion_sid";
@@ -19,17 +23,13 @@ const hex = arr => Array.from(arr, byte => byte.toString(16).padStart(2, "0")).j
 const random = () => hex(crypto.getRandomValues(new Uint8Array(32)));
 const hash = async input => new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(input)));
 const b64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
-const activeKeys = new Map();
+const keySet = createRemoteJWKSet(new URL(OIDC + "certs"), { timeoutDuration: 5500 });
 
 function config(env) {
-  const d = env.AUTH0_DOMAIN || "";
-  const id = env.AUTH0_CLIENT_ID || "";
-  const secret = env.AUTH0_CLIENT_SECRET;
-  const db = env.AUTH0_DB_CONNECTION || "Username-Password-Authentication";
-  if (!/^[a-z0-9-]+(?:\.[a-z0-9-]+)?\.auth0\.com$/.test(d) ||
-      !/^[a-zA-Z0-9_-]{8,128}$/.test(id) || typeof secret !== "string" ||
-      secret.length < 16 || secret.length > 1024 || !/^[a-zA-Z0-9_-]{1,128}$/.test(db) || !env.ACCOUNT_SESSIONS) return null;
-  return { issuer: "https://" + d + "/", id, secret, db, google: env.AUTH0_GOOGLE_ENABLED === "true", sessions: env.ACCOUNT_SESSIONS };
+  const secret = env.KEYCLOAK_CLIENT_SECRET;
+  if (env.ACCOUNT_ENABLED !== "true" || typeof secret !== "string" ||
+      secret.length < 24 || secret.length > 1024 || !env.ACCOUNT_SESSIONS) return null;
+  return { secret, sessions: env.ACCOUNT_SESSIONS };
 }
 
 function cookies(request, name) {
@@ -58,47 +58,37 @@ async function clearSession(settings, sid) {
   await (await sessionStub(settings, sid)).delete();
 }
 
-function claimsKey(issuer) {
-  if (!activeKeys.has(issuer)) {
-    if (activeKeys.size >= 3) activeKeys.clear();
-    activeKeys.set(issuer, createRemoteJWKSet(new URL(".well-known/jwks.json", issuer), { timeoutDuration: 5500 }));
-  }
-  return activeKeys.get(issuer);
-}
-
-export async function handleAccount(request, env, url, { outbound = fetch, resolveKeys = claimsKey } = {}) {
+export async function handleAccount(request, env, url, { outbound = fetch, resolveKeys = () => keySet } = {}) {
   const settings = url.origin === ACCOUNT_ORIGIN ? config(env) : null;
   const path = url.pathname;
   if (path === "/api/account/session" && request.method === "GET") {
-    if (!settings) return json({ configured: false, google: false, user: null });
+    if (!settings) return json({ configured: false, user: null });
     let user = null;
     const sid = cookies(request, SID);
     if (RANDOM.test(sid)) {
       try {
-        user = await (await sessionStub(settings, sid)).read(settings.issuer + settings.id);
+        user = await (await sessionStub(settings, sid)).read(SESSION_REALM);
       } catch {
         return json({ error: "Сервис входа временно недоступен" }, 503);
       }
     }
-    return json({ configured: true, google: settings.google, user });
+    return json({ configured: true, user });
   }
   if (!settings) return json({ error: "Вход не настроен" }, 404);
 
   if (path === "/api/account/start" && request.method === "GET") {
     const mode = url.searchParams.get("mode");
-    if (!["login", "signup", "google", "reset"].includes(mode) || (mode === "google" && !settings.google)) {
+    if (!["login", "signup", "reset"].includes(mode)) {
       return json({ error: "Способ входа недоступен" }, 400);
     }
     const state = random(), nonce = random(), verifier = random();
-    const authorize = new URL("authorize", settings.issuer);
+    const authorize = new URL(OIDC + (mode === "reset" ? "forgot-credentials" : "auth"));
     authorize.search = new URLSearchParams({
-      response_type: "code", client_id: settings.id, redirect_uri: CALLBACK, scope: "openid email",
+      response_type: "code", client_id: CLIENT_ID, redirect_uri: CALLBACK, scope: "openid email",
       state, nonce, code_challenge_method: "S256", code_challenge: b64url(await hash(verifier)),
-      connection: mode === "google" ? "google-oauth2" : settings.db,
       // Do not silently restore a previous sign-in via the provider's SSO cookie after a local logout.
-      prompt: "login",
+      prompt: mode === "signup" ? "create" : "login",
     }).toString();
-    if (mode === "signup") authorize.searchParams.set("screen_hint", "signup");
     return redirect(authorize.href, [cookie(TX, [state, nonce, verifier, Date.now()].join("."), FLOW_SECONDS)]);
   }
 
@@ -109,16 +99,20 @@ export async function handleAccount(request, env, url, { outbound = fetch, resol
         url.searchParams.getAll("state").length !== 1 || url.searchParams.get("state") !== state ||
         !Number.isSafeInteger(Number(time)) || age < 0 || age > FLOW_SECONDS * 1000) return result("invalid");
 
+    const deliveredIssuer = url.searchParams.get("iss");
+    if (url.searchParams.getAll("iss").length > 1 || (deliveredIssuer !== null && deliveredIssuer !== ISSUER)) {
+      return result("invalid");
+    }
     const incomingError = url.searchParams.get("error");
     if (incomingError) return result(incomingError === "access_denied" ? "cancelled" : "failed");
     const code = url.searchParams.get("code");
     if (!code || code.length > 2048 || url.searchParams.getAll("code").length !== 1) return result("invalid");
     try {
-      const token = await outbound(new URL("oauth/token", settings.issuer), {
+      const token = await outbound(new URL(OIDC + "token"), {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json" },
         body: new URLSearchParams({
-          grant_type: "authorization_code", client_id: settings.id, client_secret: settings.secret,
+          grant_type: "authorization_code", client_id: CLIENT_ID, client_secret: settings.secret,
           code, redirect_uri: CALLBACK, code_verifier: verifier,
         }),
         signal: AbortSignal.timeout(6000),
@@ -127,15 +121,15 @@ export async function handleAccount(request, env, url, { outbound = fetch, resol
       if (!token.ok) return result("failed");
       const data = await token.json();
       if (typeof data.id_token !== "string" || data.id_token.length > 16000) return result("failed");
-      const { payload } = await jwtVerify(data.id_token, resolveKeys(settings.issuer), {
-        issuer: settings.issuer,
-        audience: settings.id,
+      const { payload } = await jwtVerify(data.id_token, resolveKeys(ISSUER), {
+        issuer: ISSUER,
+        audience: CLIENT_ID,
         algorithms: ["RS256"],
         requiredClaims: ["exp", "iat", "sub", "nonce", "email"],
         maxTokenAge: "10m",
         clockTolerance: 30,
       });
-      if (payload.nonce !== nonce || (payload.azp !== undefined && payload.azp !== settings.id) ||
+      if (payload.nonce !== nonce || (payload.azp !== undefined && payload.azp !== CLIENT_ID) ||
           (Array.isArray(payload.aud) && payload.aud.length !== 1) ||
           typeof payload.sub !== "string" || !payload.sub || payload.sub.length > 255 ||
           typeof payload.email !== "string" || payload.email.length > 254 || !/^[^\s@]+@[^\s@]+$/.test(payload.email)) {
@@ -145,7 +139,7 @@ export async function handleAccount(request, env, url, { outbound = fetch, resol
       const sid = random();
       await clearSession(settings, cookies(request, SID));
       await (await sessionStub(settings, sid)).create(
-        { realm: settings.issuer + settings.id, sub: payload.sub, email: payload.email, end: now + SESSION_SECONDS * 1000 },
+        { realm: SESSION_REALM, sub: payload.sub, email: payload.email, end: now + SESSION_SECONDS * 1000 },
       );
       return result("verified", [cookie(SID, sid, SESSION_SECONDS)]);
     } catch {

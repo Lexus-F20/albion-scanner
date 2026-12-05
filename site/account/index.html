@@ -10,7 +10,7 @@
   <link rel="icon" href="/icons/albion-mark.svg">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/account/portal.css?v=1">
-  <script defer src="/account/portal.js?v=1"></script>
+  <script defer src="/account/portal.js?v=2"></script>
 </head>
 <body>
   <header class="portal-top">
@@ -32,15 +32,14 @@
       </noscript>
       <div id="account-anonymous" hidden>
         <div class="portal-actions">
-          <a class="btn primary portal-action" href="/api/account/start?mode=login">Войти по почте</a>
-          <a class="btn ghost portal-action" id="account-google" href="/api/account/start?mode=google" hidden>Войти через Google</a>
+          <a class="btn primary portal-action" href="/api/account/start?mode=login">Войти по почте и паролю</a>
         </div>
         <div class="portal-links">
           <a href="/api/account/start?mode=signup">Создать аккаунт</a>
           <a href="/api/account/start?mode=reset">Восстановить пароль</a>
         </div>
-        <p class="portal-hint">Подтверди почту после регистрации. Для восстановления выбери «Forgot password?» на странице входа.</p>
-        <p class="portal-hint">Почта используется только для входа. Пароль вводится на странице службы входа, не в Albion Scanner.</p>
+        <p class="portal-hint">При регистрации подтверди почту по ссылке из письма, затем создай пароль. Восстановить пароль тоже можно по почте.</p>
+        <p class="portal-hint">Пароль вводится только на нашей странице входа login.albionscan.online. Аккаунт Google не нужен.</p>
       </div>
       <div id="account-signed-in" hidden>
         <p class="portal-user"><span>Вы вошли как</span> <strong id="account-email"></strong></p>

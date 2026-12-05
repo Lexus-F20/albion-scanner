@@ -12,7 +12,6 @@
   const status = get("account-status");
   const anonymous = get("account-anonymous");
   const signedIn = get("account-signed-in");
-  const google = get("account-google");
   const email = get("account-email");
   const logout = get("account-logout");
   const messages = new Map([
@@ -58,7 +57,6 @@
         setStatus(result === "verified" ? messages.get(result) : "");
         return;
       }
-      google.hidden = session.google !== true;
       anonymous.hidden = false;
       setStatus(result === "verified" ? "" : messages.get(result) ?? "");
     } catch {
