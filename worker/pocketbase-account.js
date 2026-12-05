@@ -87,11 +87,13 @@ export async function handlePocketBase(request, env, url, outbound) {
         ...extra,
       },
       body: JSON.stringify(body),
-      redirect: "error",
+      // workerd accepts "manual", not "error". Never forward auth headers to a redirect.
+      redirect: "manual",
       signal: AbortSignal.timeout(TIMEOUT),
     });
     diag("upstream-http", response.status);
     stage = "upstream-response";
+    if (response.status >= 300 && response.status < 400) throw new Error("Unexpected PocketBase redirect");
     return response;
   };
   const obj = async key => {
