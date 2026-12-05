@@ -18,7 +18,7 @@
 <link rel="icon" type="image/png" sizes="96x96" href="/icons/albion-96.png">
 <link rel="icon" type="image/svg+xml" sizes="any" href="/icons/albion-mark.svg">
 <link rel="stylesheet" href="style.css?v=route-check-1">
-<link rel="stylesheet" href="terminal.css?v=account-header-1">
+<link rel="stylesheet" href="terminal.css?v=deal-recheck-1">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#17181c">
 <meta name="mobile-web-app-capable" content="yes">
@@ -967,7 +967,7 @@
 <script defer src="scan-empty.js?v=1"></script>
 <script defer src="price-summary.js?v=1"></script>
 <script defer src="favorite-routes.js?v=1"></script>
-<script defer src="app.js?v=market-language-1"></script>
+<script defer src="app.js?v=deal-recheck-1"></script>
 <script defer src="craft.js"></script>
 <script defer src="my.js"></script>
 <script defer src="pvp.js"></script>
@@ -981,5 +981,12 @@
 <script defer src="account-nav.js?v=1"></script>
 <script defer src="dashboard.js?v=terminal-1"></script>
 <script defer src="inventory.js"></script>
+<dialog id="dealRecheck" aria-labelledby="dealRecheckTitle">
+  <h2 id="dealRecheckTitle"></h2>
+  <p id="dealRecheckRoute" class="muted"></p>
+  <div id="dealRecheckResult" role="status" aria-live="polite"></div>
+  <p id="dealRecheckNote" class="muted"></p>
+  <form method="dialog"><button class="btn ghost" id="dealRecheckClose" autofocus>Закрыть</button></form>
+</dialog>
 </body>
 </html>

@@ -37,6 +37,7 @@ jobs:
           node tests/favorite-routes.browser.cjs
           node tests/seo-pages.browser.cjs
           node tests/route-flow.browser.cjs
+          node tests/deal-recheck.browser.cjs
 
   published-assets:
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository

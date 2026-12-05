@@ -691,6 +691,93 @@ function renderScanEmpty(list) {
   el.replaceChildren(heading, note, action);
 }
 
+// A manual check does not change the scan, its filters, or saved shopping rows.
+let activeDealCheck;
+async function recheckDeal(deal, trigger) {
+  const panel = $("#dealRecheck"), result = $("#dealRecheckResult");
+  const {item, quality, from, to, mode} = deal;
+  const {server, premium, maxAge} = settings;
+  const en = LANG === "en";
+  const label = (ru, english) => en ? english : ru;
+  const number = new Intl.NumberFormat(LOCALE, {maximumFractionDigits: 1});
+  const signed = n => (n > 0 ? "+" : "") + fmt(n);
+  const age = h => h < 1 ? label(`${Math.floor(h * 60)} мин`, `${Math.floor(h * 60)} min`)
+    : label(`${number.format(h)} ч`, `${number.format(h)} h`);
+  $("#dealRecheckTitle").textContent = label("Перепроверка цен", "Price recheck");
+  $("#dealRecheckRoute").textContent = `${nameOf(item)} ${tierLabel(item)} · ${trText(QUALITY_RU[quality])} · ${trText($("#server").selectedOptions[0].textContent)} · ${trText(CITY_RU[from])} → ${trText(CITY_RU[to])}`;
+  $("#dealRecheckClose").textContent = label("Закрыть", "Close");
+  $("#dealRecheckNote").textContent = label(
+    "Оценка за штуку с комиссиями, без перевозки. Котировки не гарантируют наличие товара или исполнение заявки: сверь их в игре.",
+    "Estimate per item after fees, before transport. Quotes do not guarantee stock or order execution: verify in game.");
+  result.textContent = label("Запрашиваю цены по двум рынкам…", "Checking prices at both markets…");
+  const controller = new AbortController();
+  activeDealCheck = controller;
+  panel.showModal();
+  panel.addEventListener("close", () => {
+    controller.abort();
+    if (activeDealCheck !== controller) return;
+    activeDealCheck = null;
+    if (!trigger.isConnected) $("#scanResultsHeading").focus();
+  }, {once: true});
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  try {
+    const loc = encodeURIComponent([from, to].join(","));
+    const grades = to === "Black Market" ? Array.from({length: quality}, (_, i) => i + 1) : [quality];
+    const url = `${API[server]}/api/v2/stats/prices/${encodeURIComponent(item)}.json?locations=${loc}&qualities=${grades.join(",")}`;
+    const response = await fetch(url, {
+      cache: "no-store", signal: controller.signal,
+    });
+    if (!response.ok) throw new Error("Price request failed");
+    const rows = await response.json();
+    if (activeDealCheck !== controller || !panel.open) return;
+    if (server !== settings.server || premium !== settings.premium || maxAge !== settings.maxAge) {
+      result.textContent = label("Настройки изменились. Закрой окно и проверь ещё раз.", "Settings changed. Close this window and check again.");
+      return;
+    }
+    const config = {
+      from: [from], to: [to], modes: [mode], qualities: [quality], blackMarketOnly: true,
+      safeOnly: false, maxBuy: 0, maxAge, premium, minProfit: -Infinity, minRoi: -Infinity, maxRoi: Infinity,
+    };
+    const exactRows = rows.filter(row => row?.item_id === item);
+    const now = new Date();
+    const find = limit => findDeals(exactRows, {...config, maxAge: limit}, now).find(row => row.quality === quality && row.sell > 0);
+    const quote = find(maxAge);
+    if (!quote) {
+      result.textContent = find(Infinity)
+        ? label(`Котировки устарели (лимит: ${number.format(maxAge)} ч). Новую прибыль не подтверждаю.`,
+          `Quotes are stale (limit: ${number.format(maxAge)} h). Updated profit could not be verified.`)
+        : label("Нет обеих котировок для этой сделки. Новую прибыль не подтверждаю.",
+          "One or both quotes are missing. Updated profit could not be verified.");
+      return;
+    }
+    const comparison = (title, old, updated, time) => {
+      const row = document.createElement("li");
+      row.textContent = `${title}: ${fmt(old)} → ${fmt(updated)}${time ? ` · ${time}` : ""}`;
+      return row;
+    };
+    const summary = document.createElement("p");
+    summary.textContent = label(
+      `Прибыль: ${signed(deal.profit)} → ${signed(quote.profit)} серебра`,
+      `Profit: ${signed(deal.profit)} → ${signed(quote.profit)} silver`);
+    summary.className = quote.profit <= 0 ? "risk" : "profit";
+    const prices = document.createElement("ul");
+    const bm = quote.bmQ ? ` · ${label("Качество заявки", "Order quality")}: ${trText(QUALITY_RU[quote.bmQ])}` : "";
+    const sellType = mode === "order" ? label("Выставить лот", "List for sale") : label("Продать в заявку", "Sell to order");
+    prices.append(comparison(label("Купить", "Buy"), deal.buy, quote.buy, age(quote.buyAge)),
+      comparison(sellType, deal.sell, quote.sell, age(quote.sellAge) + bm));
+    const legend = document.createElement("p");
+    legend.className = "muted";
+    legend.textContent = label("В скане → последний снимок рынка", "Scan → latest market snapshot");
+    result.replaceChildren(summary, legend, prices);
+  } catch {
+    if (activeDealCheck !== controller || !panel.open) return;
+    result.textContent = label("Не удалось загрузить цены. Закрой окно и попробуй ещё раз.",
+      "Could not load prices. Close this window and try again.");
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 function renderDeals(scanTime) {
   if (scanTime) lastScanTime = scanTime;
   const list = visibleDeals();
@@ -724,6 +811,7 @@ function renderDeals(scanTime) {
         </details></td>
       <td class="deal-controls"><div class="deal-actions">
         <button type="button" class="btn primary small deal-shopping" data-shopping-deal="${esc(d.key)}">${en ? "Add to shopping list" : "В закупку"}</button>
+        ${window.Capacitor ? "" : `<button type="button" class="btn ghost small" data-recheck-deal="${esc(d.key)}">${en ? "Recheck prices" : "Перепроверить цены"}</button>`}
         <button type="button" class="btn ghost small" data-route-deal="${esc(d.key)}">${en ? "Add to trip" : "В рейс"}</button>
         <button type="button" class="btn ghost small" data-share-deal="${esc(share)}">Поделиться</button>
       </div></td>
@@ -1301,6 +1389,12 @@ function initDealsUI() {
     if (event.target.matches(".deal-icon img")) event.target.parentElement.classList.add("image-ready");
   }, true);
   $("#dealsTable tbody").addEventListener("click", e => {
+    const recheck = e.target.closest("[data-recheck-deal]");
+    if (recheck) {
+      const deal = deals.find(row => row.key === recheck.dataset.recheckDeal);
+      if (deal) recheckDeal(deal, recheck);
+      return;
+    }
     const shoppingButton = e.target.closest("[data-shopping-deal]");
     if (shoppingButton) {
       const deal = deals.find(row => row.key === shoppingButton.dataset.shoppingDeal);

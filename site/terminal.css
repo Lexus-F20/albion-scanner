@@ -220,3 +220,22 @@
   .topbar-inner:has(.account-nav-header:not([hidden])) { padding-inline: 12px; }
   .topbar-inner:has(.account-nav-header:not([hidden])) .brand-wordmark { font-size: .84rem; }
 }
+
+#dealRecheck {
+  box-sizing: border-box;
+  width: min(32rem, calc(100% - 1.5rem));
+  max-height: 85dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface);
+  color: var(--text);
+}
+#dealRecheck::backdrop { background: rgb(0 0 0 / 65%); }
+#dealRecheck h2 { margin: 0; }
+#dealRecheck ul { padding-inline-start: 1.35rem; }
+#dealRecheck li + li { margin-top: .35rem; }
+#dealRecheckResult > p { font-weight: 700; }
+#dealRecheckClose { min-height: 44px; }
