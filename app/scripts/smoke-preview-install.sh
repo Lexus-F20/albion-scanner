@@ -19,6 +19,9 @@ timeout 15 adb shell pidof "$pkg"
 timeout 15 adb shell dumpsys activity activities >"$RUNNER_TEMP/android-activities.txt"
 grep -E "topResumedActivity.*$pkg" "$RUNNER_TEMP/android-activities.txt"
 
+timeout 15 adb shell cmd package query-activities --brief -a android.intent.action.SEND -t image/png -p "$pkg" >"$RUNNER_TEMP/android-share.txt"
+grep -F "$pkg/app.albionscanner.trade.MainActivity" "$RUNNER_TEMP/android-share.txt"
+
 # WebView instrumentation is opt-in: the hosted emulator can lose ADB while
 # running the deeper test. The default required smoke test above still checks
 # the exact signed release's installation, cold start and live foreground.

@@ -17,6 +17,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override public void onCreate(Bundle state) {
         registerPlugin(AlbionAccountPlugin.class);
+        registerPlugin(InventoryShortcutPlugin.class);
         super.onCreate(state);
     }
 
