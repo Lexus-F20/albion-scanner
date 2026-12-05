@@ -49,7 +49,7 @@ function calculateTrip(plan, expense = routeExpense()) {
 }
 
 /* ---------------------------------------------------------------- время в пути (примерно) */
-// Королевские города стоят кольцом; соседние ближе, через один — дальше. Чёрный рынок находится в Карлеоне.
+// Королевские города стоят кольцом; соседние ближе, через один — дальше. Чёрный рынок находится в Caerleon.
 const RING = ["Thetford", "Fort Sterling", "Lymhurst", "Bridgewatch", "Martlock"];
 function travelDefault(a, b) {
   a = a === "Black Market" ? "Caerleon" : a; b = b === "Black Market" ? "Caerleon" : b;

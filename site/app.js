@@ -7,10 +7,8 @@ const API = {
   east: "https://east.albion-online-data.com",
 };
 const CITIES = ["Bridgewatch", "Martlock", "Lymhurst", "Fort Sterling", "Thetford", "Caerleon", "Brecilien", "Black Market"];
-const CITY_RU = {
-  "Bridgewatch": "Бриджуотч", "Martlock": "Мартлок", "Lymhurst": "Лимхёрст", "Fort Sterling": "Форт Стерлинг",
-  "Thetford": "Тетфорд", "Caerleon": "Карлеон", "Brecilien": "Брецилиэн", "Black Market": "Чёрный рынок",
-};
+// City names are the in-game English names in both locales. The Black Market is a market, not a city.
+const CITY_RU = Object.fromEntries(CITIES.map(city => [city, city === "Black Market" ? "Чёрный рынок" : city]));
 // цвет закреплён за городом (а не за порядком), чтобы не менялся при фильтрации
 const CITY_COLOR = Object.fromEntries(CITIES.map((c, i) => [c, `var(--s${i + 1})`]));
 const RISKY = new Set(["Caerleon", "Black Market", "Brecilien"]);
@@ -361,7 +359,7 @@ async function recommendPurchases() {
         more ||= (page + 1) * 3 < all.length;
         if (page && !best.length) continue;
         const group = document.createElement("h3");
-        group.textContent = black ? (en ? "Caerleon Black Market" : "Чёрный рынок Карлеона") : (en ? "City markets" : "Городские рынки");
+        group.textContent = black ? (en ? "Caerleon Black Market" : "Чёрный рынок Caerleon") : (en ? "City markets" : "Городские рынки");
         panel.append(group);
         if (!best.length) {
           const empty = document.createElement("p");

@@ -71,7 +71,7 @@ async function loadTrends() {
         <td class="num"><span class="${isUp ? "profit" : "risk"}">${isUp ? "▲ +" : "▼ "}${r.change.toFixed(1).replace(".", ",")}%</span></td>
         <td class="num">${r.vol >= 10 ? fmt(r.vol) : r.vol.toFixed(1).replace(".", ",")}</td></tr>`).join("")}
       </tbody></table></div>` : `<p class="muted">Нет предметов с заметным изменением.</p>`;
-    $("#trendResult").innerHTML = `<p class="muted small-note">Средняя цена продаж за последние 7 дней против предыдущих 7 дней · ${an.city === "all" ? "все королевские города, Карлеон и Брецилиэн" : CITY_RU[an.city]} · проверено ${rows.length} ходовых предметов.</p>
+    $("#trendResult").innerHTML = `<p class="muted small-note">Средняя цена продаж за последние 7 дней против предыдущих 7 дней · ${an.city === "all" ? (LANG === "en" ? "all royal cities, Caerleon and Brecilien" : "все королевские города, Caerleon и Brecilien") : CITY_RU[an.city]} · проверено ${rows.length} ходовых предметов.</p>
       <div class="pvp-cols"><div><h3>📈 Дорожают</h3>${table(up, true)}</div><div><h3>📉 Дешевеют</h3>${table(down, false)}</div></div>`;
   } catch (e) {
     $("#trendResult").innerHTML = `<p>Ошибка: ${esc(e.message)}</p>`;
