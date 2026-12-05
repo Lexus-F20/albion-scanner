@@ -5,6 +5,10 @@ on:
       - 'desktop/windows/**'
       - 'site/items.json'
       - '.github/workflows/windows-companion.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'desktop/windows/version.txt'
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,6 +23,9 @@ jobs:
           cache: false
       - run: bash desktop/windows/build.sh
         shell: bash
+      - name: Test login, update and draft handling
+        shell: bash
+        run: cd desktop/windows && go test ./...
       - name: Smoke test on Windows
         shell: pwsh
         run: |
@@ -31,7 +38,7 @@ jobs:
               if (Test-Path $log) {
                 $raw = Get-Content -Raw $log -ErrorAction SilentlyContinue
                 if ($raw) {
-                  $m = [regex]::Match($raw, 'http://127\.0\.0\.1:[0-9]+/')
+                  $m = [regex]::Match($raw, 'http://127\.0\.0\.1:[0-9]+/[a-f0-9]{64}/')
                   if ($m.Success) { $endpoint = $m.Value; break }
                 }
               }
@@ -40,11 +47,10 @@ jobs:
             if (-not $endpoint) { throw 'Companion did not start' }
             $page = Invoke-WebRequest $endpoint
             if ($page.Content -notmatch 'Albion Scanner Desktop') { throw 'Companion page missing' }
-            $items = Invoke-RestMethod ("${endpoint}items.json")
-            if (-not $items.T4_BAG) { throw 'Bundled catalog missing' }
-            $installer = Join-Path $env:RUNNER_TEMP 'aodp-installer.exe'
-            Invoke-WebRequest ("${endpoint}aodp-installer") -OutFile $installer
-            if ((Get-FileHash $installer -Algorithm SHA256).Hash -ne 'e31342f05c4af3097cb22dcf6d023db5f479ced2befced8b3fe023d61a5d35fa') { throw 'Bundled installer changed' }
+            $locked = Invoke-WebRequest ("${endpoint}items.json") -SkipHttpErrorCheck
+            if ($locked.StatusCode -ne 403) { throw 'Unsigned-in client was not locked' }
+            $installer = Invoke-WebRequest ("${endpoint}aodp-installer") -SkipHttpErrorCheck
+            if ($installer.StatusCode -ne 403) { throw 'Installer is accessible before sign-in' }
           } finally {
             if (-not $p.HasExited) { Stop-Process -Id $p.Id }
           }
@@ -52,3 +58,27 @@ jobs:
         with:
           name: albion-scanner-windows-x64
           path: desktop/windows/dist/
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: albion-scanner-windows-x64
+          path: release
+      - name: Publish the tested binary
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(tr -d '\r\n' < desktop/windows/version.txt)
+          [[ "$version" =~ ^[0-9]+$ ]]
+          (cd release && sha256sum --check SHA256SUMS.txt)
+          gh release create "desktop-v$version" --target "$GITHUB_SHA" --latest=false \
+            --title "Albion Scanner Windows v$version" \
+            --notes "Windows x64. Sign in with an Albion Scanner account. The application stays locked when a required update is available. The archive is not an Android update." \
+            release/Albion-Scanner-Windows-x64.exe release/SHA256SUMS.txt

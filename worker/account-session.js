@@ -21,6 +21,28 @@ export class AccountSession extends DurableObject {
     return row.token || null;
   }
 
+  async approveDesktop(source, owner) {
+    return this.ctx.storage.transaction(async txn => {
+      const current = await txn.get("desktopGrant");
+      const now = Date.now();
+      if (current && now < current.end && current.source !== source) return false;
+      const end = now + 30 * 60 * 1000;
+      await txn.setAlarm(end);
+      await txn.put("desktopGrant", { source, owner, end });
+      return true;
+    });
+  }
+
+  async desktopGrant() {
+    const row = await this.ctx.storage.get("desktopGrant");
+    return row && Date.now() < row.end ? { source: row.source, owner: row.owner } : null;
+  }
+
+  async desktopSourceActive() {
+    const row = await this.ctx.storage.get("session");
+    return !!row && Date.now() < row.end;
+  }
+
   // Distinct rate-limit objects use a different key namespace from sessions.
   async take(windowSeconds, limit, minGap = 0) {
     return this.ctx.storage.transaction(async txn => {
