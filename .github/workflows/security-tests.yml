@@ -40,6 +40,16 @@ jobs:
           node tests/deal-recheck.browser.cjs
           node tests/inventory-transfer.browser.cjs
           node tests/android-account.browser.cjs
+          npm --prefix app ci --ignore-scripts
+          npm --prefix app run copy-web
+          python3 -m http.server 8766 -d app/www >/tmp/albion-android-http.log 2>&1 &
+          android_pid=$!
+          trap 'kill "$server_pid" "$android_pid" 2>/dev/null || true' EXIT
+          for attempt in 1 2 3 4 5; do
+            if curl -fsS http://127.0.0.1:8766/ >/dev/null; then break; fi
+            sleep 1
+          done
+          ALBION_TEST_ORIGIN=http://127.0.0.1:8766 node tests/android-screenshot.browser.cjs
 
   published-assets:
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
