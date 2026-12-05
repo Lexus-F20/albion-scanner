@@ -35,6 +35,7 @@ jobs:
           node tests/mobile-browser.cjs
           node tests/account-nav.browser.cjs
           node tests/account-stats.browser.cjs
+          node tests/account-lite.browser.cjs
           node tests/favorite-routes.browser.cjs
           node tests/seo-pages.browser.cjs
           node tests/route-flow.browser.cjs
