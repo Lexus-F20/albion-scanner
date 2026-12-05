@@ -3,6 +3,8 @@
    Названия предметов берутся английские из файлов игры (см. nameOf в app.js). */
 
 const LANG = (() => {
+  const requested = new URLSearchParams(location.search).get("lang");
+  if (requested === "ru" || requested === "en") return requested;
   try { const s = localStorage.getItem("lang"); if (s) return JSON.parse(s); } catch { /* нет доступа */ }
   return (navigator.language || "ru").toLowerCase().startsWith("ru") ? "ru" : "en";
 })();
@@ -20,7 +22,7 @@ const I18N = {
   "на своём сервере. Проверь, что тир, зачарование и качество совпадают, а обе цены свежие.": "on your server. Match tier, enchantment and quality, and check that both quotes are fresh.",
   "Посчитай прибыль за рейс": "Estimate profit per trip",
   "после налогов и расходов. Используй свободный вес из окна персонажа, а не вес маунта отдельно.": "after taxes and costs. Enter the spare carrying capacity shown in your character window.",
-  "Проверь заявки Чёрного рынка Карлеона": "Check Caerleon Black Market buy orders",
+  "Проверь заявки Чёрного рынка Caerleon": "Check Caerleon Black Market buy orders",
   "если собираешься продать экипировку NPC. Учитывай объём заявки и риск пути.": "if you plan to sell equipment to the NPC. Consider the order size and route risk.",
   "Не знаешь, что взять для первого рейса?": "Not sure what to bring on your first trip?",
   "Пройди первую сделку на небольшую сумму": "Start with a small first trade",
@@ -74,7 +76,7 @@ const I18N = {
   "Не удалось загрузить цены. Попробуй ещё раз.": "Could not load prices. Try again.",
   "Обзор": "Overview", "Торговый обзор": "Trading overview",
   "Режим «Чёрный рынок»": "Black Market mode",
-  "Проверяем только мгновенную продажу в заявки Чёрного рынка Карлеона. Маршрут может быть опасным. Здесь фильтр безопасных маршрутов не применяется, но сохранённые настройки не меняются.":
+  "Проверяем только мгновенную продажу в заявки Чёрного рынка Caerleon. Маршрут может быть опасным. Здесь фильтр безопасных маршрутов не применяется, но сохранённые настройки не меняются.":
     "This scan checks only instant sales to buy orders at Caerleon's Black Market. The route can be risky. The safe-routes filter is not used in this mode, but your saved settings are unchanged.",
   "Вернуться к обычному сканированию": "Return to the regular scanner",
   "Лучшие свежие цены": "Best recent quotes", "Обновить котировки": "Refresh quotes", "Цены по городам": "Prices by city",
@@ -104,8 +106,7 @@ const I18N = {
   "Предмет, игрок, гильдия или раздел…": "Item, player, guild or section…", "↑↓ — выбрать · Enter — открыть · Esc — закрыть": "↑↓ — select · Enter — open · Esc — close",
   "раздел": "section", "предмет": "item", "игрок": "player", "гильдия": "guild",
   // ---- города, качество, категории
-  "Бриджуотч": "Bridgewatch", "Мартлок": "Martlock", "Лимхёрст": "Lymhurst", "Форт Стерлинг": "Fort Sterling", "Тетфорд": "Thetford",
-  "Карлеон": "Caerleon", "Брецилиэн": "Brecilien", "Чёрный рынок": "Black Market",
+  "Чёрный рынок": "Black Market",
   "Обычное": "Normal", "Хорошее": "Good", "Выдающееся": "Outstanding", "Превосходное": "Excellent", "Шедевр": "Masterpiece",
   "Оружие": "Weapons", "Броня": "Armor", "Сумки и плащи": "Bags & capes", "Ресурсы": "Resources", "Артефакты": "Artifacts",
   "Маунты": "Mounts", "Зелья и еда": "Potions & food", "Вторая рука": "Off-hand", "Рефайн": "Refining",
@@ -261,7 +262,7 @@ const I18N = {
   "Выбери категории и нажми «Показать тренды». Ресурсы считаются быстрее всего.": "Pick categories and press «Show trends». Resources are fastest.",
   "📈 Дорожают": "📈 Rising", "📉 Дешевеют": "📉 Falling", "14 дней": "14 days", "Цена": "Price", "За неделю": "This week", "было": "was",
   "Средняя цена продаж за последние 7 дней против предыдущих 7 дней ·": "Average sale price of the last 7 days vs the previous 7 days ·",
-  "все королевские города, Карлеон и Брецилиэн": "all royal cities, Caerleon and Brecilien", "· проверено": "· checked", "ходовых предметов.": "fast-selling items.",
+  "все королевские города, Caerleon и Brecilien": "all royal cities, Caerleon and Brecilien", "· проверено": "· checked", "ходовых предметов.": "fast-selling items.",
   "Нет предметов с заметным изменением.": "No items with a notable change.", "Загружаю историю…": "Loading history…",
   "Лучшее время для продажи": "Best time to sell", "Когда предмет покупают чаще всего и когда он дороже. Время — по часам твоего компьютера.": "When an item is bought most and when it's pricier. Time is your computer's local time.",
   "Предмет, например: сумка 6.1": "Item, e.g.: bag 6.1", "Больше всего покупают": "Bought most at", "% продаж за 3 часа": "% of sales in 3 hours",
@@ -378,7 +379,7 @@ const I18N = {
   "Цены присылают сами игроки, поэтому они бывают устаревшими. Колонка «Данные» показывает, сколько назад цена обновлялась. Перед покупкой проверь её на рынке.": "Prices are sent by players, so they can be stale. The «Data» column shows how long ago a price was updated. Check it on the market before buying.",
   "Продать сразу": "Sell instantly", "— продаёшь в чужой заказ на покупку, деньги сразу, налог 4% (8% без премиума).": "— you sell into someone's buy order, money right away, 4% tax (8% without premium).",
   "— выставляешь на продажу чуть дешевле всех: выходит дороже, но ждать покупателя и платишь ещё 2.5% за лот.": "— you list slightly cheaper than everyone: more silver, but you wait for a buyer and pay another 2.5% for the listing.",
-  "⚠️ Опасные маршруты": "⚠️ Dangerous routes", "Карлеон и Чёрный рынок окружены красной зоной, в Брецилиэн ведут туманы. Там тебя могут убить и забрать весь груз. Не вози больше, чем готов потерять.":
+  "⚠️ Опасные маршруты": "⚠️ Dangerous routes", "Caerleon и Чёрный рынок окружены красной зоной, в Brecilien ведут туманы. Там тебя могут убить и забрать весь груз. Не вози больше, чем готов потерять.":
     "Caerleon and the Black Market are surrounded by red zones, Brecilien is reached through the Mists. You can be killed there and lose your whole cargo. Don't carry more than you can afford to lose.",
   "🔔 Уведомления": "🔔 Notifications", "Включи автообновление и уведомления — сайт сам будет сканировать рынок и сообщит, когда появится новая выгодная сделка. Вкладка должна оставаться открытой.":
     "Enable auto-refresh and notifications — the site will scan the market and tell you about new profitable deals. Keep the tab open.",
@@ -448,7 +449,16 @@ function initI18n() {
     btn.textContent = LANG === "en" ? "RU" : "EN";
     btn.title = LANG === "en" ? "Русская версия" : "English version";
     btn.setAttribute("data-no-i18n", "");
-    btn.addEventListener("click", () => { try { localStorage.setItem("lang", JSON.stringify(LANG === "en" ? "ru" : "en")); } catch { /* без хранилища */ } location.reload(); });
+    btn.addEventListener("click", () => {
+      const next = LANG === "en" ? "ru" : "en";
+      const url = new URL(location.href);
+      try {
+        localStorage.setItem("lang", JSON.stringify(next));
+        url.searchParams.delete("lang");
+      } catch { url.searchParams.set("lang", next); }
+      if (url.href === location.href) location.reload();
+      else location.replace(url.href);
+    });
   }
   if (LANG !== "en") return;
   document.documentElement.lang = "en";

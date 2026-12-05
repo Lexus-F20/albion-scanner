@@ -19,7 +19,7 @@ test('sitemap lists canonical landing pages and robots permits indexing', async 
     assert.ok(hub.includes('href="'+path+'"'));
     assert.ok((await read('site'+path+'index.html')).includes('rel="canonical" href="'+url+'"'));
   }
-  const guides = urls.slice(1 + pages.length).filter(url => !articles.includes(url));
+  const guides = urls.slice(1 + pages.length).filter(url => new URL(url).pathname.startsWith("/market/"));
   assert.equal(new Set(guides).size, 10);
   const items = JSON.parse(await read('site/items.json'));
   const market = await read('site/market/index.html');
@@ -75,9 +75,25 @@ test("market landing explains quote freshness and links to the existing market w
   assert.equal((page.match(/<h1>/g) || []).length, 1);
 });
 
+test("the market language pages are reciprocal and link to the localized scanner", async () => {
+  const versions = {ru: "/market/", en: "/en/market/"};
+  for (const [language, path] of Object.entries(versions)) {
+    const html = await read("site" + path + "index.html");
+    assert.ok(html.includes('<html lang="' + language + '">'));
+    assert.ok(html.includes('rel="canonical" href="' + origin + path + '"'));
+    for (const [hreflang, alternate] of Object.entries(versions)) {
+      assert.ok(html.includes('rel="alternate" hreflang="' + hreflang + '" href="' + origin + alternate + '"'));
+      if (language !== hreflang) assert.ok(html.includes('href="' + alternate + '" hreflang="' + hreflang + '"'));
+    }
+  }
+  const english = await read("site/en/market/index.html");
+  assert.ok(english.includes('href="/?lang=en#prices"'));
+  for (const region of ["europe", "west", "east"]) assert.ok(english.includes('href="/?lang=en#prices/T4_BAG/1/' + region + '"'));
+});
+
 test("Black Market guide retains its canonical URL and targets the scoped scanner", async () => {
   const page = await read("site/black-market/index.html"), guide = await read("site/guides/market-orders/index.html");
-  assert.match(page, /<h1>Чёрный рынок Albion Online: как продать в Карлеоне/);
+  assert.match(page, /<h1>Чёрный рынок Albion Online: как продать в Caerleon/);
   assert.ok(page.includes('href="/#deals/black-market"'));
   assert.ok(page.includes('href="' + origin + '/black-market/"'));
   assert.match(page, /Условный пример, не котировка/);
