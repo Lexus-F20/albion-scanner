@@ -10,6 +10,14 @@
   padding-block: 10px;
 }
 
+.portal-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.portal-language { min-width: 44px; min-height: 44px; }
+
 .portal-brand {
   display: inline-flex;
   min-height: 44px;

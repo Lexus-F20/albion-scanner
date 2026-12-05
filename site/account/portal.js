@@ -8,7 +8,81 @@
     // The operating system's preference still applies if local storage is unavailable.
   }
 
+  const english = {
+    "Аккаунт | Albion Scanner": "Account | Albion Scanner",
+    "Аккаунт Albion Scanner": "Albion Scanner account",
+    "Вход не нужен, чтобы пользоваться сканером.": "You can use the scanner without an account.",
+    "Войти по почте и паролю": "Sign in with email and password",
+    "Создать аккаунт": "Create an account",
+    "Восстановить пароль": "Reset password",
+    "При регистрации подтверди почту по ссылке из письма, затем создай пароль. Восстановить пароль тоже можно по почте.": "Use the email link to verify your address and create a password. You can also reset your password by email.",
+    "Пароль вводится только на нашей странице входа login.albionscan.online. Аккаунт Google не нужен.": "Only enter your password on our login page, login.albionscan.online. You do not need a Google account.",
+    "Пробный вход по приглашению. Аккаунт Google не нужен.": "Invite-only trial. You do not need a Google account.",
+    "Войти": "Sign in",
+    "Вход по почте": "Sign in with email",
+    "Электронная почта": "Email address",
+    "Пароль": "Password",
+    "Повтори пароль": "Confirm password",
+    "Вы вошли как": "Signed in as",
+    "Открыть «Мой рынок»": "Open My Market",
+    "Выйти из аккаунта": "Sign out",
+    "Закупки и синхронизация": "Shopping lists and sync",
+    "Вход не меняет сохранённые в браузере списки. Синхронизация по коду остаётся в разделе «Мой рынок», в том числе в Android.": "Signing in does not change lists saved in your browser. Sync by code is still available in My Market, including on Android.",
+    "Перейти в «Мой рынок»": "Go to My Market",
+    "Вернуться в сканер": "Back to the scanner",
+    "Вход выполнен.": "Signed in.",
+    "Сначала подтверди почту по ссылке из письма, затем войди снова.": "Verify your email address using the link in your inbox, then sign in again.",
+    "Не удалось подтвердить запрос на вход. Начни вход заново.": "Could not verify the sign-in request. Please start again.",
+    "Время на вход истекло. Начни вход заново.": "Your sign-in request expired. Please start again.",
+    "Не удалось войти. Попробуй ещё раз.": "Could not sign in. Try again.",
+    "Вход отменён. Можешь попробовать снова.": "Sign-in cancelled. You can try again.",
+    "Создание аккаунта": "Create an account",
+    "Получить ссылку": "Get a link",
+    "Задай пароль по ссылке из письма.": "Set your password using the link in the email.",
+    "Восстановление пароля": "Reset password",
+    "Если аккаунт есть, отправим письмо для сброса пароля.": "If you have an account, we will send a password reset email.",
+    "Новый пароль": "New password",
+    "Сохранить пароль": "Save password",
+    "Используй не менее 12 символов.": "Use at least 12 characters.",
+    "Пароли не совпадают.": "The passwords do not match.",
+    "Пожалуйста, подожди…": "Please wait…",
+    "Не удалось выполнить запрос. Попробуй ещё раз.": "Could not complete the request. Try again.",
+    "Пароль сохранён. Теперь можно войти.": "Password saved. You can now sign in.",
+    "Если адрес подходит для входа, письмо придёт в течение нескольких минут. Проверь «Спам».": "If the address is eligible, the email will arrive in a few minutes. Check your spam folder.",
+    "Не удалось связаться с сервисом входа. Попробуй ещё раз.": "Could not reach the sign-in service. Try again.",
+    "Вход пока недоступен. Сканером можно пользоваться без аккаунта.": "Sign-in is not available yet. You can use the scanner without an account.",
+    "Не удалось проверить вход. Обнови страницу или продолжи без аккаунта.": "Could not check your sign-in status. Reload the page or continue without an account.",
+    "Выполняем выход…": "Signing out…",
+    "Не удалось выйти. Попробуй ещё раз.": "Could not sign out. Try again.",
+    "Проверяем доступность входа…": "Checking sign-in availability…",
+    "Вход временно недоступен.": "Sign-in is temporarily unavailable.",
+    "Вход не настроен.": "Sign-in is not set up.",
+    "Не найдено.": "Not found.",
+    "Не удалось войти. Проверь почту, пароль и ссылку подтверждения.": "Could not sign in. Check your email, password and verification link.",
+    "Недопустимый источник.": "Invalid request origin.",
+    "Проверь адрес почты.": "Check the email address.",
+    "Проверь поля формы.": "Check the fields.",
+    "Проверь ссылку и пароль: от 12 символов, не больше 71 байта; оба поля должны совпадать.": "Check the link and password. Use at least 12 characters, no more than 71 bytes, and make both fields match.",
+    "Слишком много попыток. Попробуй через 15 минут.": "Too many attempts. Try again in 15 minutes.",
+    "Слишком много попыток. Попробуй через минуту.": "Too many attempts. Try again in a minute.",
+    "Ссылка истекла или уже использована. Запроси новую.": "This link expired or has already been used. Request a new one."
+  };
+  const langParam = new URLSearchParams(location.search).get("lang");
+  let lang = langParam;
+  if (lang !== "en" && lang !== "ru") {
+    try { lang = JSON.parse(localStorage.getItem("lang")); } catch {}
+    if (lang !== "en" && lang !== "ru") lang = (navigator.language || "ru").toLowerCase().startsWith("ru") ? "ru" : "en";
+  }
+  const translate = text => lang === "en" && Object.hasOwn(english, text) ? english[text] : text;
   const get = id => document.getElementById(id);
+  const staticNodes = [];
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (Object.hasOwn(english, node.nodeValue.trim())) staticNodes.push([node, node.nodeValue]);
+  }
+  const viewURL = result => "/account/?lang=" + lang + (result ? "&result=" + result : "");
+  const languageButton = get("account-language");
+  let statusSource = "";
   const status = get("account-status");
   const anonymous = get("account-anonymous");
   const signedIn = get("account-signed-in");
@@ -25,7 +99,8 @@
   const result = new URLSearchParams(location.search).get("result");
 
   const setStatus = message => {
-    status.textContent = message;
+    statusSource = message;
+    status.textContent = translate(message);
     status.hidden = !message;
   };
 
@@ -43,24 +118,46 @@
     reset: ["Восстановление пароля", "Получить ссылку", "Если аккаунт есть, отправим письмо для сброса пароля."],
     password: ["Новый пароль", "Сохранить пароль", "Используй не менее 12 символов."],
   };
+  function renderLabels(mode) {
+    const [title, button, hint] = labels[mode];
+    get("account-pb-title").textContent = translate(title);
+    get("account-pb-hint").hidden = !hint;
+    get("account-pb-hint").textContent = translate(hint);
+    pbSubmit.textContent = translate(button);
+  }
+
+  function applyLanguage() {
+    document.documentElement.lang = lang;
+    document.title = translate("Аккаунт | Albion Scanner");
+    for (const [node, original] of staticNodes) {
+      if (node.isConnected) node.nodeValue = original.replace(original.trim(), translate(original.trim()));
+    }
+    languageButton.textContent = lang === "en" ? "RU" : "EN";
+    languageButton.setAttribute("aria-label", lang === "en" ? "Русская версия" : "English version");
+    setStatus(statusSource);
+    renderLabels(pbMode);
+  }
+
+  languageButton.addEventListener("click", () => {
+    lang = lang === "en" ? "ru" : "en";
+    try { localStorage.setItem("lang", JSON.stringify(lang)); } catch {}
+    applyLanguage();
+  });
+
   function selectMode(mode, focus = false) {
     pbMode = mode;
     const pass = mode === "password";
     const needsPassword = mode === "login" || pass;
-    const [title, button, hint] = labels[mode];
-    get("account-pb-title").textContent = title;
+    renderLabels(mode);
     get("account-pb-email").hidden = pass;
     get("account-pb-password").hidden = !needsPassword;
     get("account-pb-confirm").hidden = !pass;
-    get("account-pb-hint").hidden = !hint;
-    get("account-pb-hint").textContent = hint;
     pbEmail.required = !pass;
     pbPassword.required = needsPassword;
     pbPassword.minLength = pass ? 12 : 0;
     pbPassword.autocomplete = pass ? "new-password" : "current-password";
     pbConfirm.required = pass;
     pbPassword.value = pbConfirm.value = "";
-    pbSubmit.textContent = button;
     for (const control of pbBox.querySelectorAll("[data-mode]")) {
       control.setAttribute("aria-pressed", String(control.dataset.mode === mode));
     }
@@ -97,7 +194,7 @@
         return;
       }
       if (action === "login") {
-        location.replace("/account/?result=verified");
+        location.replace(viewURL("verified"));
       } else if (action === "password") {
         code = "";
         selectMode("login", true);
@@ -161,13 +258,14 @@
         redirect: "error",
       });
       if (!response.ok || (await response.json()).ok !== true) throw new Error("logout");
-      location.replace("/account/");
+      location.replace(viewURL());
     } catch {
       logout.disabled = false;
       setStatus("Не удалось выйти. Попробуй ещё раз.");
     }
   });
 
+  applyLanguage();
   setStatus("Проверяем доступность входа…");
   loadSession();
 })();
