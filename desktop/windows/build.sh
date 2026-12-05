@@ -12,5 +12,8 @@ printf '%s  %s\n' "$expected" "$tmp" | sha256sum --check
 cp "$tmp" payload/aodp-installer.exe
 curl -fLsS --retry 2 --max-time 30 "https://raw.githubusercontent.com/ao-data/albiondata-client/$version/LICENSE" -o payload/LICENSE-AODP
 cp ../../site/items.json payload/items.json
-CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o dist/Albion-Scanner-Windows-x64.exe .
+rm -rf payload/site
+cp -R ../../site payload/site
+rm -f payload/site/sw.js
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -buildvcs=false -trimpath -ldflags "-s -w -H windowsgui" -o dist/Albion-Scanner-Windows-x64.exe .
 (cd dist && sha256sum Albion-Scanner-Windows-x64.exe > SHA256SUMS.txt)

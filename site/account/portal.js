@@ -96,6 +96,11 @@
   const androidProof = new URLSearchParams(location.hash.slice(1)).get("android");
   const androidReturn = /^[a-f0-9]{64}$/.test(androidProof || "")
     ? () => "/desktop/connect/#platform=android&lang=" + lang + "&p=" + androidProof : null;
+  const desktopHash = new URLSearchParams(location.hash.slice(1));
+  const desktopProof = desktopHash.get("desktop"), desktopVersion = Number(desktopHash.get("v"));
+  const appReturn = androidReturn || (/^[a-f0-9]{64}$/.test(desktopProof || "") &&
+    Number.isSafeInteger(desktopVersion) && desktopVersion >= 3 && desktopVersion <= 100000
+    ? () => "/desktop/connect/#lang=" + lang + "&p=" + desktopProof + "&v=" + desktopVersion : null);
   const viewURL = result => "/account/?lang=" + lang + (result ? "&result=" + result : "");
   const languageButton = get("account-language");
   let statusSource = "";
@@ -251,7 +256,7 @@
         return;
       }
       if (action === "login") {
-        location.replace(androidReturn ? androidReturn() : viewURL("verified"));
+        location.replace(appReturn ? appReturn() : viewURL("verified"));
       } else if (action === "password") {
         code = "";
         selectMode("login", true);
@@ -301,7 +306,7 @@
       }
       const userEmail = session.user?.email;
       if (typeof userEmail === "string" && userEmail.length > 0 && !(code && session.mode === "pocketbase")) {
-        if (androidReturn && session.mode === "pocketbase") { location.replace(androidReturn()); return; }
+        if (appReturn && session.mode === "pocketbase") { location.replace(appReturn()); return; }
         email.textContent = userEmail;
         signedIn.hidden = false;
         stats.hidden = session.mode !== "pocketbase";

@@ -25,7 +25,7 @@ var versionText string
 var version, _ = strconv.Atoi(strings.TrimSpace(versionText))
 
 const site = "https://albionscan.online"
-const downloadBase = "https://github.com/Lexus-F20/albion-scanner/releases/download/desktop-v"
+const downloadPage = site + "/account/"
 const maxDraft = 32768
 
 var hexValue = regexp.MustCompile("^[0-9a-f]{64}$")
@@ -76,7 +76,11 @@ func newGate(path string) *gate {
 func (g *gate) authorize(ctx context.Context) permission {
 	g.Lock()
 	defer g.Unlock()
-	if time.Since(g.checked) < 15*time.Second {
+	ttl := 15 * time.Second
+	if g.reply.State != "ready" {
+		ttl = 2 * time.Second
+	}
+	if time.Since(g.checked) < ttl {
 		return g.reply
 	}
 	state := permission{State: "offline", Version: version}
@@ -108,7 +112,7 @@ func (g *gate) authorize(ctx context.Context) permission {
 		return state
 	}
 	state.Minimum, state.Latest = cfg.Minimum, cfg.Latest
-	state.Download = fmt.Sprintf("%s%d/Albion-Scanner-Windows-x64.exe", downloadBase, state.Latest)
+	state.Download = downloadPage
 	if version < cfg.Minimum {
 		state.State = "update"
 		return state
@@ -127,7 +131,7 @@ func (g *gate) authorize(ctx context.Context) permission {
 	if remote.Minimum > version {
 		state.State = "update"
 		state.Latest = remote.Latest
-		state.Download = fmt.Sprintf("%s%d/Albion-Scanner-Windows-x64.exe", downloadBase, remote.Latest)
+		state.Download = downloadPage
 		return state
 	}
 	if remote.State == "ready" && hexValue.MatchString(remote.Owner) {

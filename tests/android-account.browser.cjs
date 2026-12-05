@@ -51,6 +51,22 @@ const { chromium } = require("playwright");
    const returnLink=page.locator("#returnApp a");
    await returnLink.waitFor();
    assert.match(await returnLink.getAttribute("href"),/^intent:\/\/account\/return#Intent;scheme=albionscanner;/);
+   let approvedWindows = false;
+   await page.route(base+"/api/account/session", req=>req.fulfill({json:{configured:true,mode:"pocketbase",user:{email:"testing@example.invalid"}}}));
+   await page.route(base+"/api/desktop/approve", async req=>{
+     assert.deepEqual(req.request().postDataJSON(),{proof,version:3});
+     approvedWindows = true;
+     await req.fulfill({json:{ok:true}});
+   });
+   await page.goto(base+"/desktop/connect/#lang="+(en?"en":"ru")+"&p="+proof+"&v=3");
+   const accountReturn = page.waitForResponse(r=>r.url()===base+"/api/account/session");
+   await page.locator("#login").click();
+   await accountReturn;
+   await page.waitForURL(/desktop\/connect\/#lang=.+&v=3$/);
+   await page.locator("#approve").click();
+   await page.locator("#result").getByText(/панели задач|taskbar/).waitFor();
+   assert.equal(approvedWindows,true);
+   assert.equal(await page.locator("#returnApp").isVisible(),false);
    assert.deepEqual(errors,[]);
    await page.close();
   }
