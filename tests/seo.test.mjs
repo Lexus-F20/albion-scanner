@@ -65,8 +65,9 @@ test('service worker avoids mandatory precache of large item database',async()=>
 
 test("market landing explains quote freshness and links to the existing market workflow", async () => {
   const page = await read("site/market/index.html"), guide = await read("site/guides/market-orders/index.html");
-  assert.match(page, /<title>Рынок Albion Online: цены предметов по городам/);
-  assert.match(page, /<h1>Рынок Albion Online: цены предметов по городам/);
+  assert.match(page, /<title>Albion Market: цены по городам — Albion Scanner<\/title>/);
+  assert.match(page, /<h1>Рынок Albion Online: цены покупки и продажи<\/h1>/);
+  assert.match(page, /Альбион маркет на русском/i);
   assert.match(page, /<link rel="canonical" href="https:\/\/albionscan\.online\/market\/">/);
   for (const server of ["europe", "west", "east"]) assert.ok(page.includes(`href="/#prices/T4_BAG/1/${server}"`));
   assert.ok(page.includes('href="/guides/market-orders/"'));
