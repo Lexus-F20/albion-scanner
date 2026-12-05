@@ -28,12 +28,8 @@ const { chromium } = require("playwright");
         return route.fulfill({ json: { ok: true } });
       });
       await page.addInitScript(() => { localStorage.setItem("test-existing-guest-data", "keep"); });
-      const openMore = async () => {
-        if (where === "mobile") await page.locator("#mobile-more summary").click();
-      };
       await page.goto(base + "/?lang=" + lang);
-      await openMore();
-      const nav = page.locator(".account-nav-" + where);
+      const nav = page.locator("header .account-nav-header");
       const link = nav.getByRole("link", { name: signIn, exact: true });
       const logout = nav.getByRole("button", { name: signOut, exact: true });
       const portalURL = base + "/account/?lang=" + lang;
@@ -48,11 +44,20 @@ const { chromium } = require("playwright");
       await page.waitForURL(/\/account\//);
       authenticated = true;
       await page.goto(base + "/?lang=" + lang);
-      await openMore();
       await logout.waitFor();
       assert.ok(await nav.getByRole("link", { name: account, exact: true }).isVisible());
       assert.equal(await page.getByText("pilot@example.invalid", { exact: true }).count(), 0);
       assert.ok((await logout.boundingBox()).height >= 44);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      if (where === "mobile") {
+        const brand = await page.locator("header .brand").boundingBox();
+        const action = await logout.boundingBox();
+        assert.ok(action.y < brand.y + brand.height && brand.y < action.y + action.height, "account actions stay on the brand row");
+        await page.locator("#mobile-more summary").tap();
+        assert.equal(await page.locator("#mobile-more [data-account-nav]").count(), 0);
+        await page.keyboard.press("Escape");
+      }
+
       await logout.click();
       await nav.getByText(lang === "en" ? /Could not sign out/ : /Не удалось выйти/).waitFor();
       assert.ok(await logout.isEnabled());
@@ -74,7 +79,7 @@ const { chromium } = require("playwright");
     const requests = [];
     unsupported.on("request", req => { if (new URL(req.url()).pathname.startsWith("/api/account/")) requests.push(req.url()); });
     await unsupported.goto(base + "/?lang=en#my");
-    assert.equal(await unsupported.locator(".account-nav-desktop").isVisible(), false);
+    assert.equal(await unsupported.locator(".account-nav-header").isVisible(), false);
     await unsupported.getByRole("link", { name: "Sign in to Albion Scanner", exact: true }).waitFor();
     assert.equal(await unsupported.locator("#open-web-account").getAttribute("href"), "https://albionscan.online/account/?lang=en");
     assert.deepEqual(requests, []);
