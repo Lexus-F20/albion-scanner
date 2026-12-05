@@ -63,6 +63,27 @@ const { chromium } = require("playwright");
     await page.waitForURL(/\/#prices$/);
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.lang)), "ru");
     await narrow("localized market scanner");
+    for (const [path, lang, prefix] of [["/inventory/","ru","/?lang=ru"], ["/en/inventory/","en","/?lang=en"]]) {
+      await page.goto(base + path);
+      await page.locator(`a[href="${prefix}#inventory/import"]`).tap();
+      const importPanel = page.locator("#inventory-image-import");
+      await importPanel.locator('[data-action="icons"]').waitFor();
+      assert.equal(await importPanel.evaluate(el=>el.open), true);
+      assert.equal(await page.locator("html").getAttribute("lang"),lang);
+      await narrow(path + " image import");
+      await page.goto(base + path);
+      await page.locator(`a[href="${prefix}#inventory/sell"]`).tap();
+      await page.locator("#bank-sales-title").waitFor();
+      await page.waitForFunction(()=>document.activeElement?.id==="bank-sales-title");
+    }
+    for (const [path, prefix] of [["/guides/fishing-income/","/?lang=ru"], ["/en/guides/fishing-income/","/?lang=en"]]) {
+      await page.goto(base + path);
+      await page.locator(`a[href="${prefix}#inventory/fishing"]`).tap();
+      await page.locator("#fish-fee").waitFor();
+      assert.equal(await page.locator("#fish-panel").evaluate(el=>el.open),true);
+      await page.waitForFunction(()=>document.activeElement?.id==="inventory-value-form");
+      await narrow(path + " catch calculator");
+    }
     let marketMode = "prices", marketRequests = 0;
     await page.route(/albion-online-data\.com\/api\/v2\/stats\/prices\/(T4_BAG|T4_METALBAR)\.json/, route => {
       const url = new URL(route.request().url());

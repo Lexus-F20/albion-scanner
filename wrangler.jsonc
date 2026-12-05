@@ -12,7 +12,8 @@
       "/gi/*", "/api/*", "/account", "/account/*", "/desktop", "/desktop/*", "/", "/index.html", "/google9438c891ad20734e.html",
       "/market", "/market/*", "/en/market", "/en/market/*", "/craft", "/craft/*", "/routes", "/routes/*",
       "/black-market", "/black-market/*", "/en/black-market", "/en/black-market/*", "/en/routes", "/en/routes/*", "/farming", "/farming/*",
-      "/enchanting", "/enchanting/*", "/pvp", "/pvp/*", "/guides", "/guides/*"
+      "/enchanting", "/enchanting/*", "/pvp", "/pvp/*", "/guides", "/guides/*",
+      "/inventory", "/inventory/*", "/en/inventory", "/en/inventory/*", "/en/guides/*"
     ]
   },
   // Хранилище для синхронизации, банка гильдии и отзывов (Durable Objects на SQLite — есть в бесплатном тарифе)

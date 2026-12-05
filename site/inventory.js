@@ -113,6 +113,29 @@ function fishComparison(lines, quotes, recipes, maxAgeHours, fee, choices = []) 
   return `<div class="table-wrap"><table class="prices"><thead><tr>${[...title.slice(0, 3), ...[1, 2, 3].map(n => title[3] + " " + n)].map(v => `<th>${v}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
 }
 
+// Public guide links open the right tool, without loading quotes or changing stock.
+function openInventoryShortcut() {
+  const hash = location.hash;
+  const section = document.getElementById("tab-inventory");
+  if (!section || section.hidden) return;
+  let focus;
+  if (hash === "#inventory/import") {
+    const details = document.getElementById("inventory-image-import")
+      || document.getElementById("ocr-file")?.closest("details");
+    if (!details) return;
+    details.open = true;
+    focus = details.querySelector("summary");
+  } else if (hash === "#inventory/sell") {
+    focus = document.getElementById("bank-sales-title");
+  } else if (hash === "#inventory/fishing") {
+    document.getElementById("fish-panel").open = true;
+    focus = document.getElementById("inventory-value-form");
+  }
+  if (!focus) return;
+  if (!focus.matches("summary")) focus.tabIndex = -1;
+  requestAnimationFrame(() => { if (location.hash === hash && focus.isConnected) focusScanSection(focus); });
+}
+
 document.addEventListener("itemsready", () => {
   inventoryCatalog = { ...ITEMS, ...INVENTORY_BOUND_BOOKS };
   const saved = store.get("inventoryLines", []);
@@ -481,4 +504,9 @@ document.addEventListener("itemsready", () => {
     }
   });
   renderLines();
+  document.addEventListener("tabshown", event => {
+    if (event.detail === "inventory") openInventoryShortcut();
+  });
+  document.addEventListener("inventoryimportready", openInventoryShortcut);
+  openInventoryShortcut();
 });
