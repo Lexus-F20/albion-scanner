@@ -1,5 +1,43 @@
 "use strict";
 
+// Owned items that have no market order book. Keep them out of the market catalog.
+const INVENTORY_BOUND_BOOKS = Object.freeze({
+  "T1_SKILLBOOK_NONTRADABLE": [
+    "Книга интуиции начинающего",
+    "Beginner's Tome of Insight"
+  ],
+  "T2_SKILLBOOK_NONTRADABLE": [
+    "Книга интуиции (новичок)",
+    "Novice's Tome of Insight"
+  ],
+  "T3_SKILLBOOK_NONTRADABLE": [
+    "Книга интуиции (странник)",
+    "Journeyman's Tome of Insight"
+  ],
+  "T4_SKILLBOOK_NONTRADABLE": [
+    "Книга интуиции (знаток)",
+    "Adept's Tome of Insight"
+  ],
+  "T5_SKILLBOOK_NONTRADABLE": [
+    "Книга интуиции (эксперт)",
+    "Expert's Tome of Insight"
+  ],
+  "T6_SKILLBOOK_NONTRADABLE": [
+    "Книга интуиции (мастер)",
+    "Master's Tome of Insight"
+  ],
+  "T7_SKILLBOOK_NONTRADABLE": [
+    "Книга интуиции (магистр)",
+    "Grandmaster's Tome of Insight"
+  ],
+  "T8_SKILLBOOK_NONTRADABLE": [
+    "Книга интуиции (старейшина)",
+    "Elder's Tome of Insight"
+  ]
+});
+let inventoryCatalog = null;
+const inventoryName = id => INVENTORY_BOUND_BOOKS[id]?.[LANG === "en" ? 1 : 0] || nameOf(id);
+
 function valueInventory(lines, quotes, now, maxAgeHours, premium) {
   const maxAge = maxAgeHours * 3600000;
   const book = new Map();
@@ -59,9 +97,10 @@ function fishComparison(lines, quotes, recipes, maxAgeHours, fee, choices = []) 
 }
 
 document.addEventListener("itemsready", () => {
+  inventoryCatalog = { ...ITEMS, ...INVENTORY_BOUND_BOOKS };
   const saved = store.get("inventoryLines", []);
   let lines = Array.isArray(saved) ? saved.filter(line =>
-    line && Object.hasOwn(ITEMS, line.id) && Object.hasOwn(QUALITY_RU, line.quality) &&
+    line && Object.hasOwn(inventoryCatalog, line.id) && Object.hasOwn(QUALITY_RU, line.quality) &&
     Number.isInteger(line.quantity) && line.quantity > 0 && line.quantity <= 1000000) : [];
   const input = $("#inventory-search");
   const quality = $("#inventory-quality");
@@ -76,7 +115,7 @@ document.addEventListener("itemsready", () => {
     const history = store.get("gatherHistory", []);
     $("#gather-history").replaceChildren(...history.slice().reverse().map(entry => {
       const row = document.createElement("li");
-      row.textContent = [new Date(entry.at).toLocaleString(LOCALE), entry.server, CITY_RU[entry.city], fmt(entry.net) + " − " + fmt(entry.cost) + " = " + fmt(entry.net - entry.cost), entry.minutes + " min", entry.lines.map(line => nameOf(line.id) + " × " + line.quantity).join(", ")].join(" · ");
+      row.textContent = [new Date(entry.at).toLocaleString(LOCALE), entry.server, CITY_RU[entry.city], fmt(entry.net) + " − " + fmt(entry.cost) + " = " + fmt(entry.net - entry.cost), entry.minutes + " min", entry.lines.map(line => inventoryName(line.id) + " × " + line.quantity).join(", ")].join(" · ");
       return row;
     }));
   }
@@ -98,7 +137,7 @@ document.addEventListener("itemsready", () => {
     const en = LANG === "en";
     cargo.innerHTML = `<h3>${en ? "Catch delivery" : "Перевозка улова"} · ${CITY_RU[trip.city]}</h3>
       <p>${esc(trip.label)} · ${fmt(trip.net)} · ${new Date(trip.at).toLocaleTimeString(LOCALE)}</p>
-      <ul>${trip.fish.map(f => `<li>${esc(nameOf(f.id))} × ${f.quantity}</li>`).join("")}</ul>
+      <ul>${trip.fish.map(f => `<li>${esc(inventoryName(f.id))} × ${f.quantity}</li>`).join("")}</ul>
       <label>${en ? "Starting city" : "Город отправления"} <select class="catch-origin"></select></label>
       <label>${en ? "Trip expenses" : "Расходы на дорогу"} <input class="catch-cost" type="number" value="0" min="0" required></label>
       <p role="status"></p><button class="btn ghost small" type="button">${en ? "Remove catch plan" : "Убрать план улова"}</button>`;
@@ -120,8 +159,13 @@ document.addEventListener("itemsready", () => {
   });
   quality.innerHTML = Object.entries(QUALITY_RU).map(([q, name]) =>
     `<option value="${q}">${name}</option>`).join("");
-  attachCombo(input, $("#inventory-options"), query => searchItems(query), id => {
-    input.value = `${nameOf(id)} ${tierLabel(id)}`;
+  attachCombo(input, $("#inventory-options"), query => {
+    const ordinary = searchItems(query);
+    const needle = query.trim().toLowerCase();
+    return needle ? [...ordinary, ...Object.keys(INVENTORY_BOUND_BOOKS).filter(id =>
+      inventoryName(id).toLowerCase().includes(needle) || id.toLowerCase().includes(needle))].slice(0,20) : ordinary;
+  }, id => {
+    input.value = `${inventoryName(id)} ${tierLabel(id)}`;
     quantity.focus();
   });
   const invalidate = () => {
@@ -137,7 +181,7 @@ document.addEventListener("itemsready", () => {
   };
   function renderLines() {
     $("#inventory-lines").innerHTML = lines.length ? lines.map(({ id, quality, quantity }, index) =>
-      `<tr><td><span class="stock-item"><img src="${icon(id, quality, 48)}" loading="lazy" width="36" height="36" alt=""><span>${esc(nameOf(id))}<small>${tierLabel(id)}</small></span></span></td><td>${QUALITY_RU[quality]}</td><td class="num">${fmt(quantity)}</td>
+      `<tr><td><span class="stock-item"><img src="${icon(id, quality, 48)}" loading="lazy" width="36" height="36" alt=""><span>${esc(inventoryName(id))}<small>${tierLabel(id)}${Object.hasOwn(INVENTORY_BOUND_BOOKS,id) ? (LANG === "en" ? " · Not tradable" : " · Нельзя продать") : ""}</small></span></span></td><td>${QUALITY_RU[quality]}</td><td class="num">${fmt(quantity)}</td>
       <td><button class="btn ghost small" type="button" data-inventory-remove="${index}">Убрать</button></td></tr>`).join("")
       : '<tr><td colspan="4" class="muted">Список пуст.</td></tr>';
   }
@@ -182,7 +226,7 @@ document.addEventListener("itemsready", () => {
       for (const item of data.items) {
         const {id, quality, quantity} = item || {};
         const key = id + "|" + quality;
-        if (typeof id !== "string" || !Object.hasOwn(ITEMS, id) || !Number.isInteger(quality) ||
+        if (typeof id !== "string" || !Object.hasOwn(inventoryCatalog, id) || !Number.isInteger(quality) ||
             quality < 1 || quality > 5 || !Number.isSafeInteger(quantity) || quantity < 1 ||
             quantity > 1000000 || validated.has(key)) throw new Error("Invalid inventory line");
         validated.set(key, {id, quality, quantity});
@@ -190,7 +234,7 @@ document.addEventListener("itemsready", () => {
       importPending = validated;
       importPreview.replaceChildren(...[...validated.values()].map(({id, quality, quantity}) => {
         const li = document.createElement("li");
-        li.textContent = `${nameOf(id)} · ${trText(QUALITY_RU[quality])} · × ${fmt(quantity)}`;
+        li.textContent = `${inventoryName(id)} · ${trText(QUALITY_RU[quality])} · × ${fmt(quantity)}`;
         return li;
       }));
       importPreview.hidden = false;
@@ -256,7 +300,7 @@ document.addEventListener("itemsready", () => {
       worker = await Tesseract.createWorker("rus+eng");
       const { data } = await worker.recognize(file);
       const names = new Map();
-      for (const [id, labels] of Object.entries(ITEMS)) {
+      for (const [id, labels] of Object.entries(inventoryCatalog)) {
         for (const label of new Set([id, ...labels].filter(Boolean))) {
           const key = label.trim().toLowerCase();
           if (!names.has(key)) names.set(key, id);
@@ -267,7 +311,7 @@ document.addEventListener("itemsready", () => {
         const match = line.trim().match(/^(.+?)\s+[x×х]?\s*(\d+)$/i);
         const recognized = (match ? match[1] : line).trim();
         const candidate = recognized.toUpperCase().replace(/\s+/g, "_");
-        const id = Object.hasOwn(ITEMS, candidate) ? candidate : names.get(recognized.toLowerCase());
+        const id = Object.hasOwn(inventoryCatalog, candidate) ? candidate : names.get(recognized.toLowerCase());
         return id ? [id, match ? match[2] : 1, 1].join(" | ") : line.trim();
       }).join("\n");
       message.textContent = "Проверь названия, количество и качество.";
@@ -278,7 +322,7 @@ document.addEventListener("itemsready", () => {
     const next = lines.map(line => ({ ...line }));
     const rows = review.value.trim().split(/\r?\n/);
     const names = new Map();
-    for (const [id, labels] of Object.entries(ITEMS)) {
+    for (const [id, labels] of Object.entries(inventoryCatalog)) {
       for (const label of labels.filter(Boolean)) {
         const key = label.toLowerCase();
         if (!names.has(key)) names.set(key, id);
@@ -288,7 +332,7 @@ document.addEventListener("itemsready", () => {
     for (const [i, row] of rows.entries()) {
       const fields = row.split("|").map(field => field.trim());
       const name = fields[0];
-      const id = Object.hasOwn(ITEMS, name.toUpperCase()) ? name.toUpperCase() : names.get(name.toLowerCase());
+      const id = Object.hasOwn(inventoryCatalog, name.toUpperCase()) ? name.toUpperCase() : names.get(name.toLowerCase());
       const quantity = Number(fields[1]), quality = Number(fields[2]);
       if (!id || fields.length !== 3 || !Number.isSafeInteger(quantity) || quantity <= 0 ||
           !Number.isInteger(quality) || quality < 1 || quality > 5) {
@@ -310,7 +354,7 @@ document.addEventListener("itemsready", () => {
   $("#inventory-form").addEventListener("submit", event => {
     event.preventDefault();
     const id = input.dataset.id;
-    if (!Object.hasOwn(ITEMS, id)) {
+    if (!Object.hasOwn(inventoryCatalog, id)) {
       status.textContent = "Выбери предмет из списка.";
       input.focus();
       return;
@@ -344,7 +388,13 @@ document.addEventListener("itemsready", () => {
     if (!lines.length) { status.textContent = "Добавь хотя бы один предмет."; return; }
     invalidate();
     const request = generation;
-    const snapshot = lines.map(line => ({ ...line }));
+    const snapshot = lines.filter(line => !Object.hasOwn(INVENTORY_BOUND_BOOKS, line.id)).map(line => ({ ...line }));
+    const boundHint = snapshot.length < lines.length
+      ? (LANG === "en" ? " Bound items are excluded." : " Привязанные предметы не включены.") : "";
+    if (!snapshot.length) {
+      status.textContent = LANG === "en" ? "These items cannot be sold." : "Эти предметы нельзя продать.";
+      return;
+    }
     const ids = [...new Set(snapshot.map(line => line.id))];
     const qualities = [...new Set(snapshot.map(line => line.quality))];
     const maxAge = Number($("#inventory-age").value);
@@ -370,7 +420,7 @@ document.addEventListener("itemsready", () => {
         session = { at: Date.now(), server: settings.server, city: complete.city, net: complete.net, minutes, cost, lines: snapshot };
         saveButton.disabled = false;
       }
-      status.textContent = complete ? `Лучшая полная оценка: ${CITY_RU[complete.city]}` : "Нет города с ценами для всех позиций.";
+      status.textContent = (complete ? `Лучшая полная оценка: ${CITY_RU[complete.city]}` : "Нет города с ценами для всех позиций.") + boundHint;
       $("#inventory-results").innerHTML = cities.map(city => `<tr>
         <td>${CITY_RU[city.city]}</td><td>${city.count}/${snapshot.length}</td>
         <td>${city.count ? new Date(city.oldest).toLocaleString(LOCALE) : "—"}</td>

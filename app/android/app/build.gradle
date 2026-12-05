@@ -22,8 +22,8 @@ android {
         if (project.hasProperty("accountMobile")) {
             applicationIdSuffix ".mobile"
             manifestPlaceholders.albionAppLabel = "Albion Scanner"
-            versionCode 9
-            versionName "2.4"
+            versionCode 10
+            versionName "2.5"
         }
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {

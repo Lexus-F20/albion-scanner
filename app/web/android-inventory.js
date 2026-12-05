@@ -12,13 +12,20 @@ document.addEventListener("itemsready", () => {
   // Only compile-time translations are interpolated here; OCR/user content uses textContent/value.
   panel.innerHTML = `
     <summary>${t("Импорт скриншота", "Import screenshot")}</summary>
-    <p class="muted">${t("В галерее нажми «Поделиться» → Albion Scanner или выбери файл здесь. Снимок обрабатывается на телефоне. Открой описание предмета до снимка: по одной иконке название не определяется.",
-      "From your gallery, tap Share → Albion Scanner, or pick a file here. Processing stays on this phone. Open an item’s details before taking the shot: icons alone cannot identify items.")}</p>
+    <p class="muted">${t("В галерее нажми «Поделиться» → Albion Scanner или выбери файл здесь. Снимок обрабатывается на телефоне. Для распознавания иконок оставь открытой сетку сумки и не обрезай рамки ячеек.",
+      "From your gallery, tap Share → Albion Scanner, or pick a file here. Processing stays on this phone. Leave the bag grid open and include complete slots to recognize icons.")}</p>
     <label>${t("Выбрать скриншот", "Choose screenshot")} <input type="file" accept="image/png,image/jpeg,image/webp"></label>
     <img hidden alt="" style="max-width:100%;max-height:40vh;object-fit:contain">
     <p role="status" aria-live="polite"></p>
+    <button class="btn ghost" type="button" data-action="icons" disabled>${t("Распознать иконки", "Recognize icons")}</button>
     <button class="btn ghost" type="button" data-action="scan" disabled>${t("Распознать текст", "Read text")}</button>
     <button class="btn ghost" type="button" data-action="clear">${t("Очистить снимок", "Clear screenshot")}</button>
+    <section hidden data-icon-review aria-label="${t("Проверка предметов по иконкам", "Review icon matches")}">
+      <p class="muted">${t("Проверь предмет, количество и качество. Неизвестные позиции можно пропустить.",
+        "Check the item, quantity and quality. You can skip unknown slots.")}</p>
+      <div data-icon-cards></div>
+      <button class="btn ghost" type="button" data-action="fill-icons">${t("Перенести выбранные в черновик", "Copy selected items to draft")}</button>
+    </section>
     <details hidden data-raw><summary>${t("Прочитанный текст", "Recognized text")}</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
     <label>${t("Предмет или ID | количество | качество (1–5, обычное — 1)", "Item or ID | quantity | quality (1–5, normal is 1)")}
       <textarea rows="4" spellcheck="false"></textarea>
@@ -36,7 +43,13 @@ document.addEventListener("itemsready", () => {
   const fileInput = panel.querySelector("input"), preview = panel.querySelector("img"),
     state = panel.querySelector("[role=status]"), draft = panel.querySelector("textarea"),
     raw = panel.querySelector("[data-raw]"), scan = panel.querySelector('[data-action="scan"]');
+  const iconButton = panel.querySelector('[data-action="icons"]');
+  const iconReview = panel.querySelector("[data-icon-review]");
   let file, previewURL, revision = 0, running = false, shown = false;
+  function refreshButtons() {
+    scan.disabled = iconButton.disabled = running || !file;
+    draft.disabled = running;
+  }
 
   function select(image) {
     ++revision;
@@ -46,11 +59,13 @@ document.addEventListener("itemsready", () => {
     raw.hidden = true;
     raw.querySelector("pre").textContent = "";
     draft.value = "";
+    iconReview.hidden = true;
+    iconReview.querySelector("[data-icon-cards]").replaceChildren();
     const valid = image && ["image/png", "image/jpeg", "image/webp"].includes(image.type) &&
       image.size > 0 && image.size <= 12 * 1024 * 1024;
     file = valid ? image : null;
     preview.hidden = !file;
-    scan.disabled = running || !file;
+    refreshButtons();
     if (file) preview.src = previewURL = URL.createObjectURL(file);
     state.textContent = file
       ? t("Снимок готов к распознаванию.", "Screenshot ready to read.")
@@ -85,8 +100,7 @@ document.addEventListener("itemsready", () => {
     if (!file || running) return;
     const shot = file, current = revision;
     running = true;
-    scan.disabled = true;
-    draft.disabled = true;
+    refreshButtons();
     state.textContent = t("Распознаю на телефоне…", "Reading on your phone…");
     let worker, timer, timedOut = false;
     try {
@@ -105,7 +119,7 @@ document.addEventListener("itemsready", () => {
         await worker.setParameters({ tessedit_pageseg_mode: Tesseract.PSM.SPARSE_TEXT });
         const { data } = await worker.recognize(image);
         if (current !== revision || timedOut) return;
-        const { rows } = recognizeInventoryRows(data.text, ITEMS);
+        const { rows } = recognizeInventoryRows(data.text, inventoryCatalog);
         draft.value = rows.join("\n");
         const visible = data.text.trim().slice(0, 12000);
         raw.hidden = !visible;
@@ -122,13 +136,169 @@ document.addEventListener("itemsready", () => {
       clearTimeout(timer);
       if (worker) void worker.terminate().catch(() => {});
       running = false;
-      scan.disabled = !file;
-      draft.disabled = false;
+      refreshButtons();
     }
   };
+  function crop(image, slot, x, y, w, h, outW, outH) {
+    const canvas = document.createElement("canvas");
+    canvas.width = outW; canvas.height = outH;
+    const ctx = canvas.getContext("2d", {alpha:false});
+    ctx.drawImage(image, slot.x+x*slot.scale, slot.y+y*slot.scale,
+      w*slot.scale, h*slot.scale, 0, 0, outW, outH);
+    return canvas;
+  }
+
+  async function iconCropQuantity(image, slot, ocr) {
+    // Whiten everything except the digits in the lower-right count bubble.
+    const inner = crop(image, slot, 60, 59, 24, 14, 144, 84);
+    const ctx = inner.getContext("2d");
+    const pixels = ctx.getImageData(0,0,inner.width,inner.height);
+    let dark = 0;
+    for (let i=0; i<pixels.data.length; i+=4) {
+      const [r,g,b] = [pixels.data[i],pixels.data[i+1],pixels.data[i+2]];
+      const foreground = (r*2+g*5+b) / 8 > 150 && Math.max(r,g,b)-Math.min(r,g,b)<64;
+      pixels.data[i] = pixels.data[i+1] = pixels.data[i+2] = foreground ? 0 : 255;
+      dark += Number(foreground);
+    }
+    if (dark<60 || dark>3000) return "";
+    ctx.putImageData(pixels,0,0);
+    const input=document.createElement("canvas");
+    input.width=168; input.height=108;
+    const bg=input.getContext("2d");
+    bg.fillStyle="#fff"; bg.fillRect(0,0,168,108); bg.drawImage(inner,12,12);
+    const {data} = await ocr.recognize(input);
+    const value=data.text.trim();
+    return /^[1-9]\d{0,3}$/.test(value) && data.confidence >= 76 ? value : "";
+  }
+
+  function resultCard(image, slot) {
+    const item = document.createElement("fieldset");
+    item.className = "panel";
+    const title = document.createElement("legend");
+    title.textContent = slot.tier ? "T" + slot.tier : t("Тир не прочитан", "Tier unclear");
+    const picture = crop(image,slot,-20,-20,110,110,76,76);
+    picture.setAttribute("aria-label",t("Фрагмент исходного снимка", "Crop of the original screenshot"));
+    const choice = document.createElement("select"), qty = document.createElement("input"), q = document.createElement("select");
+    choice.add(new Option(slot.candidates.length ? t("Пропустить / выбрать", "Skip / choose") : t("Нет точного совпадения", "No reliable match"), ""));
+    for (const cand of slot.candidates) {
+      if (!Object.hasOwn(inventoryCatalog,cand.id)) continue;
+      const bound = Object.hasOwn(INVENTORY_BOUND_BOOKS,cand.id);
+      choice.add(new Option(inventoryName(cand.id) + " · " + tierLabel(cand.id)
+        + (bound ? t(" · Нельзя продать", " · Not tradable") : ""), cand.id));
+    }
+    if (choice.options.length === 2 && slot.candidates[0].score <= 22) choice.selectedIndex = 1;
+    choice.disabled = choice.options.length === 1;
+    qty.type = "number"; qty.min = "1"; qty.max = "1000000"; qty.step = "1"; qty.inputMode = "numeric";
+    q.add(new Option(t("Уточнить", "Choose"), ""));
+    for(let n=1;n<6;n++) q.add(new Option(n+" · "+trText(QUALITY_RU[n]),String(n)));
+    const setGrade = () => {
+      q.disabled = choice.disabled || Object.hasOwn(INVENTORY_BOUND_BOOKS,choice.value);
+      q.value = q.disabled && !choice.disabled ? "1" : "";
+    };
+    setGrade(); choice.onchange = setGrade;
+    qty.disabled=choice.disabled;
+    const label = (name, control) => {
+      const row=document.createElement("label");
+      row.style.display="block"; control.style.maxWidth="100%";
+      row.append(document.createTextNode(name+" "), control);
+      return row;
+    };
+    item.append(title,picture,label(t("Предмет", "Item"),choice),label(t("Количество", "Quantity"),qty),
+      label(t("Качество", "Quality"),q));
+    return {item,choice,qty,q};
+  }
+
+  iconButton.onclick = async () => {
+    if (!file || running) return;
+    const current=revision;
+    running=true; refreshButtons();
+    iconReview.hidden=true;
+    state.textContent=t("Ищу ячейки и сравниваю иконки…","Finding slots and comparing icons…");
+    let worker, ocr, timer, quantityTimedOut=false;
+    try {
+      const original=await boundBitmap(file);
+      if (current!==revision) return;
+      const s=Math.min(1,1100/Math.max(original.width,original.height));
+      const image=document.createElement("canvas");
+      image.width=Math.round(original.width*s); image.height=Math.round(original.height*s);
+      const context=image.getContext("2d");
+      context.drawImage(original,0,0,image.width,image.height);
+      const data=context.getImageData(0,0,image.width,image.height);
+      const slots=await new Promise((resolve,reject)=>{
+        worker=new Worker("./icon-worker.js");
+        timer=setTimeout(()=>reject(Error("Icon scan timed out")),22000);
+        worker.onerror=reject;
+        worker.onmessage=({data})=>data.error?reject(Error("Icon index unavailable")):resolve(data.results);
+        worker.postMessage({image:data,ids:Object.keys(inventoryCatalog)},[data.data.buffer]);
+      });
+      clearTimeout(timer);
+      if (current!==revision) return;
+      if (!slots.length) {
+        state.textContent=t("Не удалось найти целые ячейки. Обрежь снимок вокруг сумки или попробуй более чёткий снимок.",
+          "No complete slots found. Crop around the bag or try a sharper screenshot.");
+        return;
+      }
+      const cards=slots.map(slot=>resultCard(image,slot));
+      iconReview.querySelector("[data-icon-cards]").replaceChildren(...cards.map(c=>c.item));
+      iconReview.hidden=false;
+      const matched=slots.filter(slot=>slot.candidates.length).length;
+      state.textContent=matched
+        ? t(`Найдено ячеек: ${slots.length}. Есть варианты: ${matched}. Проверь их перед сохранением.`,
+          `Detected slots: ${slots.length}. Possible matches: ${matched}. Review them before saving.`)
+        : t("Ячейки найдены, но уверенных совпадений нет.","Slots detected, but no reliable matches.");
+      iconReview.querySelector('[data-action="fill-icons"]').onclick=()=>{
+        if (running) return;
+        const merged=new Map();
+        for (const c of cards) {
+          if (!c.choice.value) continue;
+          if (!c.qty.value || !c.qty.checkValidity() || !c.q.value) {
+            state.textContent=t("Проверь количество и качество у выбранных предметов.","Check the quantity and quality for selected items.");
+            (c.qty.value && c.qty.checkValidity() ? c.q : c.qty).focus(); return;
+          }
+          const key=c.choice.value+"|"+c.q.value;
+          const amount=(merged.get(key)?.amount||0)+Number(c.qty.value);
+          if(amount>1000000){
+            state.textContent=t("Суммарное количество слишком большое.","The total quantity is too large.");return;
+          }
+          merged.set(key,{id:c.choice.value,quality:c.q.value,amount});
+        }
+        if(!merged.size) return;
+        if(draft.value.trim()&&!window.confirm(t("Заменить строки в черновике выбранными предметами?","Replace the draft with the selected items?")))return;
+        draft.value=[...merged.values()].map(({id,amount,quality})=>[id,amount,quality].join(" | ")).join("\n");
+        draft.scrollIntoView({block:"center"});
+      };
+      if (!matched) return;
+      // Counts remain editable; a missing or low-confidence read stays blank.
+      const ocrTask=(async()=>{
+        await loadOCR();
+        if (current!==revision) return;
+        const path=new URL("./android-ocr/",document.baseURI).href;
+        ocr=await Tesseract.createWorker(["eng"],1,{workerPath:path+"worker.min.js",
+          corePath:path+"tesseract-core-lstm.wasm.js",langPath:path,gzip:false,workerBlobURL:false,cacheMethod:"none"});
+        if (quantityTimedOut||current!==revision) { void ocr.terminate().catch(()=>{}); return; }
+        await ocr.setParameters({tessedit_pageseg_mode:Tesseract.PSM.SINGLE_LINE,tessedit_char_whitelist:"0123456789"});
+        for (let i=0;i<Math.min(18,slots.length)&&current===revision;i++) {
+          if (cards[i].qty.disabled) continue;
+          const value=await iconCropQuantity(image,slots[i],ocr);
+          if (current===revision && !cards[i].qty.value) cards[i].qty.value=value;
+        }
+      })();
+      try { await Promise.race([ocrTask,new Promise((_,reject)=>{timer=setTimeout(()=>{quantityTimedOut=true; reject(Error("Quantity OCR timeout"));},26000);})]); }
+      catch { /* the visual matches still work, and quantities stay editable */ }
+    } catch {
+      if (current===revision) state.textContent=t("Не удалось проверить иконки. Можно попробовать другой снимок или распознать текст.",
+        "Could not check the icons. Try another screenshot or use text recognition.");
+    } finally {
+      clearTimeout(timer);
+      if(worker) worker.terminate();
+      if(ocr) void ocr.terminate().catch(()=>{});
+      running=false;refreshButtons();
+    }
+  };
+
   panel.querySelector('[data-action="review"]').onclick = () => {
     if (running) return;
-    const parsed = readReviewedInventory(draft.value, ITEMS);
+    const parsed = readReviewedInventory(draft.value, inventoryCatalog);
     if (parsed.error) {
       state.textContent = parsed.error === "empty" ? t("Добавь хотя бы один предмет.", "Add at least one item.")
         : t("Проверь строку ", "Check row ") + parsed.error + t(": название, количество, качество и дубли.", ": name, quantity, quality and duplicates.");
