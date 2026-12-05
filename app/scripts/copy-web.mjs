@@ -29,7 +29,7 @@ for (const lang of ["eng", "rus"]) {
   writeFileSync(resolve(assets, `${lang}.traineddata`), gunzipSync(readFileSync(source)));
   cpSync(resolve(deps, `@tesseract.js-data/${lang}/README.md`), resolve(assets, `README-${lang}.txt`));
 }
-for (const name of ["inventory-screenshot.js", "android-inventory.js"]) {
+for (const name of ["inventory-screenshot.js", "android-inventory.js", "icon-index.json", "icon-matcher.js", "icon-worker.js"]) {
   cpSync(resolve(root, "web", name), resolve(dst, name));
 }
 const index = resolve(dst, "index.html");

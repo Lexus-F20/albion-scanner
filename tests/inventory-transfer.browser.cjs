@@ -32,6 +32,11 @@ const { chromium } = require("playwright");
         assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.inventoryLines)),
           [rows[0],{id:"T4_CLOTH",quality:1,quantity:4},rows[1]]);
       }
+      await load([{id:"T6_SKILLBOOK_NONTRADABLE",quality:1,quantity:1}]);
+      await transfer.locator("li").last().waitFor();
+      await apply.tap();
+      assert.equal((await p.evaluate(()=>JSON.parse(localStorage.inventoryLines))).at(-1).id,"T6_SKILLBOOK_NONTRADABLE");
+      await p.locator("#inventory-lines").getByText(en?"Not tradable":"Нельзя продать",{exact:false}).waitFor();
       const download = p.waitForEvent("download");
       await p.locator("#inventory-transfer-save").tap();
       const f=await download;
