@@ -216,3 +216,7 @@
   .account-nav-header { justify-content: flex-end; }
   .account-nav-header .btn { padding-inline: 8px; font-size: .75rem; }
 }
+@media (max-width: 360px) {
+  .topbar-inner:has(.account-nav-header:not([hidden])) { padding-inline: 12px; }
+  .topbar-inner:has(.account-nav-header:not([hidden])) .brand-wordmark { font-size: .84rem; }
+}

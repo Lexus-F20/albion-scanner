@@ -7,6 +7,7 @@ const { chromium } = require("playwright");
   try {
     for (const [lang, width, where, signIn, account, signOut] of [
       ["ru", 320, "mobile", "Войти", "Аккаунт", "Выйти"],
+      ["en", 320, "mobile", "Sign in", "Account", "Sign out"],
       ["en", 390, "mobile", "Sign in", "Account", "Sign out"],
       ["en", 1024, "desktop", "Sign in", "Account", "Sign out"],
     ]) {
