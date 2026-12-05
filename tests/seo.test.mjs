@@ -206,3 +206,23 @@ test('inventory and fishing search pages have reciprocal language variants and a
     for (const target of targets) assert.ok(html.includes('href="' + target + '"'));
   }
 });
+
+test('homepage states the site identity and exposes crawlable localized section links', async () => {
+  const html = await read('site/index.html');
+  const data = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(([, script]) => JSON.parse(script));
+  const sites = data.filter(x => x['@type'] === 'WebSite');
+  assert.equal(sites.length, 1);
+  assert.equal(sites[0].name, 'Albion Scanner');
+  assert.equal(sites[0].url, origin + '/');
+  assert.ok(html.includes('property="og:site_name" content="Albion Scanner"'));
+  const icon = await readFile(new URL('../site/icons/albion-96.png', import.meta.url));
+  assert.ok(html.includes('sizes="96x96" href="/icons/albion-96.png"'));
+  assert.equal(icon.readUInt32BE(16), 96);
+  assert.equal(icon.readUInt32BE(20), 96);
+  const nav = html.match(/<nav class="panel home-section-links"[\s\S]+?<\/nav>/)[0];
+  const sitemap = await read('site/sitemap.xml');
+  for (const slug of ['market', 'black-market', 'routes', 'inventory']) {
+    assert.ok(nav.includes(`href="/${slug}/" data-en-href="/en/${slug}/"`));
+    for (const prefix of ['', '/en']) assert.ok(sitemap.includes(`<loc>${origin}${prefix}/${slug}/</loc>`));
+  }
+});

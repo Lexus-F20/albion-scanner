@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Albion Scanner — цены, торговля и калькуляторы Albion Online</title>
+<title>Albion Scanner — цены и торговля в Albion Online</title>
 <link rel="canonical" href="https://albionscan.online/">
-<meta name="description" content="Цены Albion Online по городам на трёх серверах, торговые сделки и Чёрный рынок. Рассчитай рейс, крафт и чистую прибыль в Albion Scanner.">
+<meta name="description" content="Сравни цены Albion Online по городам и на Чёрном рынке. Рассчитай прибыль торгового рейса или оцени инвентарь по скриншоту.">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebSite","name":"Albion Scanner","alternateName":["Альбион Сканнер","albionscan.online"],"url":"https://albionscan.online/"}
+</script>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Albion Scanner">
 <meta property="og:title" content="Albion Scanner: рынок и рейсы Albion Online">
@@ -18,7 +21,7 @@
 <link rel="icon" type="image/png" sizes="96x96" href="/icons/albion-96.png">
 <link rel="icon" type="image/svg+xml" sizes="any" href="/icons/albion-mark.svg">
 <link rel="stylesheet" href="style.css?v=route-check-1">
-<link rel="stylesheet" href="terminal.css?v=deal-recheck-1">
+<link rel="stylesheet" href="terminal.css?v=search-sections-1">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#17181c">
 <meta name="mobile-web-app-capable" content="yes">
@@ -102,6 +105,15 @@
       <a class="panel" href="#craft"><svg class="terminal-icon" aria-hidden="true" focusable="false"><use href="#terminal-craft"></use></svg><span>Крафт</span></a>
       <a class="panel" href="#route"><svg class="terminal-icon" aria-hidden="true" focusable="false"><use href="#terminal-route"></use></svg><span>Рейсы</span></a>
       <a class="panel" href="#my/favorites"><svg class="terminal-icon" aria-hidden="true" focusable="false"><use href="#terminal-star"></use></svg><span>Избранное</span></a>
+    </nav>
+    <nav class="panel home-section-links" aria-labelledby="home-section-links-title">
+      <h2 id="home-section-links-title">Основные разделы</h2>
+      <ul>
+        <li><a href="/market/" data-en-href="/en/market/">Цены по городам</a></li>
+        <li><a href="/black-market/" data-en-href="/en/black-market/">Чёрный рынок</a></li>
+        <li><a href="/routes/" data-en-href="/en/routes/">Торговые маршруты</a></li>
+        <li><a href="/inventory/" data-en-href="/en/inventory/">Оценка инвентаря</a></li>
+      </ul>
     </nav>
     <div class="terminal-overview-head">
       <h2>Обзор рынка</h2>
@@ -979,7 +991,7 @@
   Фанатский проект. Не связан с Sandbox Interactive. Данные — Albion Online Data Project. Сайт ничего не делает в игре.
 </footer>
 
-<script defer src="i18n.js?v=personal-bank-1"></script>
+<script defer src="i18n.js?v=search-sections-1"></script>
 <script defer src="funnel-client.js?v=public-domain-1"></script>
 <script defer src="scan-empty.js?v=1"></script>
 <script defer src="price-summary.js?v=1"></script>
