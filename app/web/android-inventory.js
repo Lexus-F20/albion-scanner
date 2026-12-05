@@ -99,7 +99,7 @@ document.addEventListener("itemsready", () => {
         const path = new URL("./android-ocr/", document.baseURI).href;
         worker = await Tesseract.createWorker(["eng", "rus"], 1, {
           workerPath: path + "worker.min.js", corePath: path + "tesseract-core-lstm.wasm.js",
-          langPath: path, workerBlobURL: false, cacheMethod: "none"
+          langPath: path, gzip: false, workerBlobURL: false, cacheMethod: "none"
         });
         if (timedOut || current !== revision) { void worker.terminate(); return; }
         await worker.setParameters({ tessedit_pageseg_mode: Tesseract.PSM.SPARSE_TEXT });

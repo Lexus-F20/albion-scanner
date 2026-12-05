@@ -74,8 +74,8 @@ jobs:
           grep -q 'android-account-nav.js?v=1' "$RUNNER_TEMP/app-index.html"
           grep -q 'android-inventory.js' "$RUNNER_TEMP/app-index.html"
           unzip -Z1 "$apk" >"$RUNNER_TEMP/apk-entries.txt"
-          grep -Fx 'assets/public/android-ocr/rus.traineddata.gz' "$RUNNER_TEMP/apk-entries.txt"
-          grep -Fx 'assets/public/android-ocr/eng.traineddata.gz' "$RUNNER_TEMP/apk-entries.txt"
+          grep -Fx 'assets/public/android-ocr/rus.traineddata' "$RUNNER_TEMP/apk-entries.txt"
+          grep -Fx 'assets/public/android-ocr/eng.traineddata' "$RUNNER_TEMP/apk-entries.txt"
           (cd dist && sha256sum Albion-Scanner-Android.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:

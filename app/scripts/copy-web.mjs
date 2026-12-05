@@ -2,6 +2,7 @@
 import { cpSync, rmSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 // сайт лежит в ../site (репозиторий) или в ../albion-site (архив)
 const src = [resolve(root, "../site"), resolve(root, "../albion-site")].find(existsSync), dst = resolve(root, "www");
@@ -22,7 +23,10 @@ cpSync(resolve(deps, "tesseract.js-core/tesseract-core-lstm.wasm.js"), resolve(a
 cpSync(resolve(deps, "tesseract.js/LICENSE.md"), resolve(assets, "LICENSE-tesseract.js.txt"));
 cpSync(resolve(deps, "tesseract.js-core/LICENSE"), resolve(assets, "LICENSE-tesseract-core.txt"));
 for (const lang of ["eng", "rus"]) {
-  cpSync(resolve(deps, `@tesseract.js-data/${lang}/4.0.0_best_int/${lang}.traineddata.gz`), resolve(assets, `${lang}.traineddata.gz`));
+  // AAPT transparently strips .gz from assets. Normalize at build time so
+  // both the browser test and the installed APK use the identical URL.
+  const source = resolve(deps, `@tesseract.js-data/${lang}/4.0.0_best_int/${lang}.traineddata.gz`);
+  writeFileSync(resolve(assets, `${lang}.traineddata`), gunzipSync(readFileSync(source)));
   cpSync(resolve(deps, `@tesseract.js-data/${lang}/README.md`), resolve(assets, `README-${lang}.txt`));
 }
 for (const name of ["inventory-screenshot.js", "android-inventory.js"]) {
