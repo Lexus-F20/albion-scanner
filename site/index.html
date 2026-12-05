@@ -18,7 +18,7 @@
 <link rel="icon" type="image/png" sizes="96x96" href="/icons/albion-96.png">
 <link rel="icon" type="image/svg+xml" sizes="any" href="/icons/albion-mark.svg">
 <link rel="stylesheet" href="style.css?v=route-check-1">
-<link rel="stylesheet" href="terminal.css?v=brand-1">
+<link rel="stylesheet" href="terminal.css?v=account-nav-1">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#17181c">
 <meta name="mobile-web-app-capable" content="yes">
@@ -57,6 +57,11 @@
         <option value="west">Америка</option>
         <option value="east">Азия</option>
       </select>
+      <div class="account-nav account-nav-desktop" data-account-nav data-no-i18n hidden>
+        <a class="btn ghost small" data-account-link href="https://albionscan.online/account/">Войти</a>
+        <button class="btn ghost small" data-account-logout type="button" hidden>Выйти</button>
+        <span class="account-nav-status muted" data-account-status role="status"></span>
+      </div>
       <button id="themeBtn" class="icon-btn" title="Сменить тему" aria-label="Сменить тему"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></button>
     </div>
   </div>
@@ -69,6 +74,11 @@
   <details id="mobile-more" class="terminal-more">
     <summary class="terminal-tab"><svg class="terminal-icon" aria-hidden="true" focusable="false"><use href="#terminal-more"></use></svg><span>Ещё</span></summary>
     <div class="terminal-more-links">
+      <div class="account-nav account-nav-mobile" data-account-nav data-no-i18n hidden>
+        <a class="btn ghost small" data-account-link href="https://albionscan.online/account/">Войти</a>
+        <button class="btn ghost small" data-account-logout type="button" hidden>Выйти</button>
+        <span class="account-nav-status muted" data-account-status role="status"></span>
+      </div>
       <a class="tab" data-tab="route" href="#route">Рейс</a>
       <a class="tab" data-tab="craft" href="#craft">Крафт</a>
       <a class="tab" data-tab="analytics" href="#analytics">Аналитика</a>
@@ -719,7 +729,11 @@
     <div class="my-grid">
       <div class="panel wide-panel" id="syncPanel">
         <h3>☁️ Синхронизация между устройствами</h3>
-        <p><a id="open-web-account" href="https://albionscan.online/account/">Вход в аккаунт Albion Scanner</a></p>
+        <div class="account-nav account-nav-market" data-account-nav>
+          <a id="open-web-account" class="btn ghost small" data-account-link href="https://albionscan.online/account/">Вход в аккаунт Albion Scanner</a>
+          <button class="btn ghost small" data-account-logout type="button" hidden>Выйти</button>
+          <span class="account-nav-status muted" data-account-status role="status"></span>
+        </div>
         <div id="syncBox"></div>
       </div>
       <div class="panel" id="my-favorites" tabindex="-1">
@@ -969,6 +983,7 @@
 <script defer src="market.js"></script>
 <script defer src="ideas.js?v=trade-tools-1"></script>
 <script defer src="account.js"></script>
+<script defer src="account-nav.js?v=1"></script>
 <script defer src="dashboard.js?v=terminal-1"></script>
 <script defer src="inventory.js"></script>
 </body>
