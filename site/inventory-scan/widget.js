@@ -56,6 +56,7 @@ function mountInventoryImport() {
     <button class="btn primary" type="button" data-action="review">${t("Сохранить текстовые строки в банк", "Save text rows to bank")}</button>
     </section>`;
   old.replaceWith(panel);
+  document.dispatchEvent(new Event("inventoryimportready"));
   const shortcut = document.createElement("p");
   shortcut.setAttribute("data-no-i18n", "");
   const switcher = document.createElement("button"), shortcutHint = document.createElement("span");

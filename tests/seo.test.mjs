@@ -187,3 +187,22 @@ test('both market hubs offer a visible, crawlable explanation next to their quic
     assert.match(html, /<section class="panel" id="market-preview"/);
   }
 });
+
+test('inventory and fishing search pages have reciprocal language variants and accurate tool links', async () => {
+  const sitemap = await read('site/sitemap.xml');
+  const pairs = [
+    {ru:['/inventory/','/?lang=ru#inventory/import','/?lang=ru#inventory/sell'], en:['/en/inventory/','/?lang=en#inventory/import','/?lang=en#inventory/sell']},
+    {ru:['/guides/fishing-income/','/?lang=ru#inventory/fishing'], en:['/en/guides/fishing-income/','/?lang=en#inventory/fishing']},
+  ];
+  for (const pair of pairs) for (const [lang,[path,...targets]] of Object.entries(pair)) {
+    const html = await read('site' + path + 'index.html');
+    assert.ok(sitemap.includes('<loc>' + origin + path + '</loc>'));
+    assert.ok(html.includes('<html lang="' + lang + '">'));
+    assert.ok(html.includes('rel="canonical" href="' + origin + path + '"'));
+    for (const [other,[alt]] of Object.entries(pair)) {
+      assert.ok(html.includes('rel="alternate" hreflang="' + other + '" href="' + origin + alt + '"'));
+      if (other !== lang) assert.ok(html.includes('href="' + alt + '" hreflang="' + other + '"'));
+    }
+    for (const target of targets) assert.ok(html.includes('href="' + target + '"'));
+  }
+});
