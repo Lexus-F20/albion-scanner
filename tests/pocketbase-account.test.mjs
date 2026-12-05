@@ -106,3 +106,28 @@ test("logout deletes the stored session; repeated and oversized inputs fail clos
   assert.equal((await req("logout",{}, {cookie})).status,200);
   assert.equal((await (await req("session",undefined,{cookie})).json()).user,null);
 });
+
+test("repair diagnostics expose only status or failure stage, and default off", async t => {
+  const sink = t.mock.method(console, "info", () => {});
+  const { env } = make();
+  const url = new URL("/api/account/password", origin);
+  const post = () => new Request(url, { method: "POST",
+    headers: { Origin: origin, "Content-Type": "application/json" },
+    body: JSON.stringify({ token, password: good, passwordConfirm: good }),
+  });
+  const denied = async () => new Response("mock response containing private text", { status: 403 });
+  const fail = async () => { throw new Error("mock error containing private text"); };
+  assert.equal((await handleAccount(post(), env, url, { outbound: denied })).status, 503);
+  assert.equal(sink.mock.callCount(), 0);
+
+  env.PB_AUTH_DIAGNOSTICS = "true";
+  assert.equal((await handleAccount(post(), env, url, { outbound: denied })).status, 503);
+  assert.equal((await handleAccount(post(), env, url, { outbound: fail })).status, 503);
+  env.ACCOUNT_SESSIONS.get = () => ({ take: async () => { throw new Error(good); } });
+  assert.equal((await handleAccount(post(), env, url, { outbound: denied })).status, 503);
+  assert.deepEqual(sink.mock.calls.map(x => x.arguments), [
+    ["albion-pb-diagnostic", "upstream-http", 403],
+    ["albion-pb-diagnostic", "upstream-fetch", 0],
+    ["albion-pb-diagnostic", "session-store", 0],
+  ]);
+});
