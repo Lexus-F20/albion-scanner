@@ -58,7 +58,7 @@ const { chromium } = require("playwright");
      approvedWindows = true;
      await req.fulfill({json:{ok:true}});
    });
-   await page.goto(base+"/desktop/connect/#lang="+(en?"en":"ru")+"&p="+proof+"&v=3");
+   await page.goto(base+"/desktop/connect/?mode=windows#lang="+(en?"en":"ru")+"&p="+proof+"&v=3");
    const accountReturn = page.waitForResponse(r=>r.url()===base+"/api/account/session");
    await page.locator("#login").click();
    await accountReturn;
