@@ -1,3 +1,4 @@
+import { handlePocketBase } from "./pocketbase-account.js";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
 export const ACCOUNT_ORIGIN = "https://albionscan.online";
@@ -59,6 +60,7 @@ async function clearSession(settings, sid) {
 }
 
 export async function handleAccount(request, env, url, { outbound = fetch, resolveKeys = () => keySet } = {}) {
+  if (env.ACCOUNT_PROVIDER === "pocketbase") return handlePocketBase(request, env, url, outbound);
   const settings = url.origin === ACCOUNT_ORIGIN ? config(env) : null;
   const path = url.pathname;
   if (path === "/api/account/session" && request.method === "GET") {

@@ -1,0 +1,20 @@
+# Closed PocketBase pilot
+This is opt-in. The public website and the Android app continue to work as guests. Do not publish PocketBase itself or enable registration for arbitrary addresses with this configuration.
+
+## Before opening the pilot
+- Use a separate unprivileged user, loopback-only PocketBase, a persistent private SQLite directory, an encrypted settings key and a tested backup/restore. Do not use the test superuser or the bootstrap link in production. Disable development and hook reload modes. Monitor resource use alongside the VPN. Release v0.40.6 was tested with an empty database; use a new data directory for this provider, and review updates before applying migrations.
+- Expose only exact paths (service-to-service) on `auth-api.albionscan.online`: `/api/albion/enroll` and `/api/collections/users/{auth-with-password,auth-refresh,request-password-reset,confirm-password-reset}`. Use a Cloudflare Tunnel to the loopback address, a Cloudflare Access **Service Auth** policy allowing only the Worker's service token, and a final `http_status:404` ingress rule. Never expose `/_/`, database or administrative endpoints. Verify denial without the service token and denial for admin paths even with it. Leave existing listeners, SSH port and VPN configuration unchanged.
+- Mail: verify the sending-only subdomain in Resend, disable open/click tracking, set strict TLS, and use a send-only credential. In PocketBase use an app URL of `https://albionscan.online` (without a trailing slash), and an authenticated From address. Do not print mail tokens, credentials or message bodies in infrastructure logs. Check delivery and the exact recovery link in an actual test inbox before a wider launch.
+- Worker secrets/variables: `ACCOUNT_PROVIDER=pocketbase`, `PB_PILOT_EMAIL` (a single agreed test address), `PB_ENROLL_KEY` (32 random bytes, hex; same value in PocketBase), `PB_ACCESS_ID`, and `PB_ACCESS_SECRET`. Enable `ACCOUNT_ENABLED=true` last. Set it back to `false` for immediate rollback. Use a protected secret entry interface, not chat, commits, shell history, screenshots, or example files.
+- Verify on a phone: old host stays guest-only; new host shows signup only after enabling; unrelated addresses send no mail; inviter reaches the new password form and can log in; reset invalidates the old password and session; logout works; guest scanner, local lists, and legacy sync are unaffected.
+- Before any public rollout, review the data residency requirements for the intended audience, abuse controls and a sustainable email quota, service availability, backups and account deletion. The baked-in limit and single address are for a private pilot only.
+
+## Automated local check
+Use the official PocketBase v0.40.6 binary and check its published SHA-256 digest. Install `aiosmtpd==1.4.6` into a temporary Python environment and run:
+
+```sh
+python deploy/pocketbase/smoke.py /path/to/pocketbase
+node --test tests/pocketbase-account.test.mjs
+```
+
+The mail sink only listens on 127.0.0.1. The test removes its database automatically.

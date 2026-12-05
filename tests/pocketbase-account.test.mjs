@@ -1,0 +1,108 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { handleAccount } from "../worker/accounts.js";
+
+const origin = "https://albionscan.online";
+const email = "owner@example.invalid";
+const good = "local-testing-passphrase";
+const token = "fake.header.signature";
+const make = () => {
+  const box = new Map(), upstream = [];
+  let active = true;
+  const env = {
+    ACCOUNT_PROVIDER: "pocketbase", ACCOUNT_ENABLED: "true",
+    PB_ACCESS_ID: "mock", PB_ACCESS_SECRET: "mock",
+    PB_ENROLL_KEY: "a".repeat(64), PB_PILOT_EMAIL: email,
+    ACCOUNT_SESSIONS: {
+      idFromName: x => x,
+      get: key => ({
+        create: async row => box.set(key, row),
+        credential: async realm => box.get(key)?.realm === realm ? box.get(key).token : null,
+        delete: async () => box.delete(key),
+        take: async (_window, limit, gap) => {
+          const seen = box.get(key) || 0;
+          if (seen >= (gap ? 1 : limit)) return false;
+          box.set(key, seen + 1);
+          return true;
+        },
+      }),
+    },
+  };
+  const fetcher = async (url, opts) => {
+    assert.equal(url.origin, "https://auth-api.albionscan.online");
+    assert.equal(opts.redirect, "error");
+    assert.equal(opts.headers["CF-Access-Client-Secret"], env.PB_ACCESS_SECRET);
+    upstream.push(url.pathname);
+    if (url.pathname.endsWith("/auth-with-password")) {
+      assert.deepEqual(JSON.parse(opts.body), { identity: email, password: good });
+      return Response.json({ token, record: { email, verified: true } });
+    }
+    if (url.pathname.endsWith("/auth-refresh")) {
+      assert.equal(opts.headers.Authorization, token);
+      return active ? Response.json({ record: { email, verified: true } }) : new Response(null, {status: 401});
+    }
+    if (url.pathname.endsWith("/enroll")) assert.equal(opts.headers["X-Albion-Enroll"], env.PB_ENROLL_KEY);
+    if (url.pathname.endsWith("/confirm-password-reset")) active = false;
+    return new Response(null, { status: 204 });
+  };
+  return {
+    env, upstream,
+    req: (path, body, { host = origin, caller = origin, cookie = "" } = {}) => {
+      const url = new URL("/api/account/" + path, host);
+      const req = new Request(url, { method: body === undefined ? "GET" : "POST",
+        headers: { Origin: caller, Cookie: cookie, "Content-Type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      return handleAccount(req, env, url, { outbound: fetcher });
+    },
+  };
+};
+
+test("provider cannot activate from legacy host or without all settings", async () => {
+  const { env, req, upstream } = make();
+  assert.deepEqual(await (await req("session", undefined, {host: "https://legacy.workers.dev"})).json(),
+    { configured: false, user: null });
+  delete env.PB_ACCESS_ID;
+  assert.equal((await req("signup", {email})).status, 404);
+  assert.equal(upstream.length, 0);
+});
+
+test("cross-origin actions fail; signup and recover use only invited email and throttling", async () => {
+  const { req, upstream } = make();
+  assert.equal((await req("signup", {email}, {caller: "https://other.invalid"})).status, 403);
+  const a = await (await req("signup", {email: "guest@example.invalid"})).json();
+  const b = await (await req("signup", {email})).json();
+  assert.deepEqual(a, b);
+  assert.deepEqual(await (await req("reset", {email})).json(), b);
+  assert.deepEqual(upstream, ["/api/albion/enroll", "/api/collections/users/request-password-reset"]);
+});
+
+test("session cookie is opaque and secure; reset invalidates existing session", async () => {
+  const { req } = make();
+  const auth = await req("login", {email,password:good});
+  const header = auth.headers.get("set-cookie");
+  assert.match(header,/^__Host-albion_pb=[0-9a-f]{64}; Path=\/; Max-Age=1800; HttpOnly; Secure; SameSite=Lax$/);
+  assert.equal((await auth.text()).includes(token), false);
+  const cookie = header.split(";")[0];
+  const session = await req("session", undefined, {cookie});
+  assert.deepEqual(await session.json(), {configured:true,mode:"pocketbase",user:{email}});
+  assert.equal((await req("password",{token,password:good,passwordConfirm:"mismatch"})).status, 400);
+  const changed = await req("password",{token,password:good,passwordConfirm:good});
+  assert.equal(changed.status, 200);
+  assert.match(changed.headers.get("set-cookie"),/Max-Age=0/);
+  const expired = await req("session",undefined,{cookie});
+  assert.equal((await expired.json()).user,null);
+  assert.match(expired.headers.get("set-cookie"),/Max-Age=0/);
+});
+
+test("logout deletes the stored session; repeated and oversized inputs fail closed", async () => {
+  const { req, upstream } = make();
+  assert.equal((await req("login",{email,password:"a".repeat(5000)})).status,400);
+  assert.equal(upstream.length, 0);
+  let auth;
+  for (let i=0;i<12;i++) auth = await req("login",{email,password:good});
+  assert.equal((await req("login",{email,password:good})).status,429);
+  const cookie = auth.headers.get("set-cookie").split(";")[0];
+  assert.equal((await req("logout",{}, {cookie})).status,200);
+  assert.equal((await (await req("session",undefined,{cookie})).json()).user,null);
+});

@@ -9,8 +9,8 @@
   <title>Аккаунт | Albion Scanner</title>
   <link rel="icon" href="/icons/albion-mark.svg">
   <link rel="stylesheet" href="/style.css">
-  <link rel="stylesheet" href="/account/portal.css?v=1">
-  <script defer src="/account/portal.js?v=2"></script>
+  <link rel="stylesheet" href="/account/portal.css?v=2">
+  <script defer src="/account/portal.js?v=3"></script>
 </head>
 <body>
   <header class="portal-top">
@@ -40,6 +40,30 @@
         </div>
         <p class="portal-hint">При регистрации подтверди почту по ссылке из письма, затем создай пароль. Восстановить пароль тоже можно по почте.</p>
         <p class="portal-hint">Пароль вводится только на нашей странице входа login.albionscan.online. Аккаунт Google не нужен.</p>
+      </div>
+      <div id="account-pocketbase" hidden>
+        <p class="portal-hint">Пробный вход по приглашению. Аккаунт Google не нужен.</p>
+        <div class="portal-links portal-mode">
+          <button type="button" class="btn ghost" data-mode="login">Войти</button>
+          <button type="button" class="btn ghost" data-mode="signup">Создать аккаунт</button>
+          <button type="button" class="btn ghost" data-mode="reset">Восстановить пароль</button>
+        </div>
+        <form id="account-pb-form">
+          <h2 id="account-pb-title">Вход по почте</h2>
+          <label id="account-pb-email">Электронная почта
+            <input id="pb-email" type="email" name="email" maxlength="254" autocomplete="username">
+          </label>
+          <label id="account-pb-password">Пароль
+            <input id="pb-password" type="password" name="password" maxlength="71">
+          </label>
+          <label id="account-pb-confirm" hidden>Повтори пароль
+            <input id="pb-confirm" type="password" name="passwordConfirm" maxlength="71" autocomplete="new-password">
+          </label>
+          <p id="account-pb-hint" class="portal-hint" hidden></p>
+          <div class="portal-actions">
+            <button type="submit" class="btn primary portal-action" id="account-pb-submit">Войти</button>
+          </div>
+        </form>
       </div>
       <div id="account-signed-in" hidden>
         <p class="portal-user"><span>Вы вошли как</span> <strong id="account-email"></strong></p>
