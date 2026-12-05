@@ -196,22 +196,27 @@
   .terminal-hero-actions .btn { flex: 1 1 11rem; }
 }
 
-/* Web account actions; keep the five existing mobile tabs in place. */
+/* Web account actions share one header group on desktop and mobile. */
 .account-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
 .account-nav .btn { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
 .account-nav .btn:disabled { opacity: .65; cursor: wait; }
 .account-nav-status { font-size: .75rem; }
 .account-nav-status:empty { display: none; }
-.account-nav-desktop { position: relative; }
-.account-nav-desktop .account-nav-status:not(:empty) {
+.account-nav-header { position: relative; margin-inline-start: auto; }
+.account-nav-header .account-nav-status:not(:empty) {
   position: absolute; z-index: 1; inset: calc(100% + 6px) 0 auto auto;
   width: max-content; max-width: 220px; padding: 6px 9px;
   background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow);
 }
-.account-nav-mobile { display: none; }
 .account-nav-market { margin-block: .5rem; }
 @media (max-width: 720px) {
-  .account-nav-desktop { display: none; }
-  .account-nav-mobile { display: flex; grid-column: 1 / -1; }
-  .account-nav-mobile .account-nav-status { flex-basis: 100%; }
+  .topbar-inner:has(.account-nav-header:not([hidden])) > .topbar-right {
+    flex: 1 1 100%; margin-inline-start: 0; justify-content: space-between;
+  }
+  .account-nav-header { justify-content: flex-end; }
+  .account-nav-header .btn { padding-inline: 8px; font-size: .75rem; }
+}
+@media (max-width: 360px) {
+  .topbar-inner:has(.account-nav-header:not([hidden])) { padding-inline: 12px; }
+  .topbar-inner:has(.account-nav-header:not([hidden])) .brand-wordmark { font-size: .84rem; }
 }
