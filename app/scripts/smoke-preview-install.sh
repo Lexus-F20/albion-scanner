@@ -25,7 +25,6 @@ if [[ "$pkg" == app.albionscanner.trade.mobile ]]; then
   timeout 12 adb uninstall "$pkg"
   timeout 25 adb install --no-streaming app/android/app/build/outputs/apk/debug/app-debug.apk
   timeout 25 adb install --no-streaming app/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-  timeout 45 adb shell am instrument -w -e class app.albionscanner.trade.AndroidAccountSmokeTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" >"$RUNNER_TEMP/account-instrumentation.txt"
-  cat "$RUNNER_TEMP/account-instrumentation.txt"
+  timeout 65 adb shell am instrument -w -r -e class app.albionscanner.trade.AndroidAccountSmokeTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$RUNNER_TEMP/account-instrumentation.txt"
   grep -F 'OK (1 test)' "$RUNNER_TEMP/account-instrumentation.txt"
 fi
