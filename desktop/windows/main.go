@@ -10,15 +10,13 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"time"
 )
 
-//go:embed ui.html ui.js ui.css payload/items.json payload/aodp-installer.exe payload/LICENSE-AODP
+//go:embed ui.html ui.js ui.css desktop-shell.js payload/site payload/items.json payload/aodp-installer.exe payload/LICENSE-AODP
 var files embed.FS
 
 type asset struct {
@@ -95,39 +93,38 @@ func companion(host, path string, gate *gate) http.HandlerFunc {
 	}
 }
 
-func launch(url string) {
-	if runtime.GOOS != "windows" {
-		return
-	}
-	root := os.Getenv("SystemRoot")
-	if !filepath.IsAbs(root) {
-		return
-	}
-	cmd := exec.Command(filepath.Join(root, "System32", "rundll32.exe"), "url.dll,FileProtocolHandler", url)
-	if err := cmd.Run(); err != nil {
-		log.Printf("Open this address manually: %s (%v)", url, err)
-	}
-}
-
 func main() {
-	noBrowser := flag.Bool("no-browser", false, "show the local URL without opening the browser")
+	noBrowser := flag.Bool("no-browser", false, "local test mode without a Windows window")
 	flag.Parse()
-	listener, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		log.Fatal(err)
+	address := "127.0.0.1:31684"
+	if *noBrowser {
+		address = "127.0.0.1:0"
 	}
+	listener, err := net.Listen("tcp4", address)
+	if err != nil {
+		showStartupError("Не удалось запустить Albion Scanner. Если он уже открыт, найди его на панели задач. / Could not start Albion Scanner. Check the taskbar.")
+		return
+	}
+	defer listener.Close()
 	host := listener.Addr().String()
 	config, err := os.UserConfigDir()
 	if err != nil {
-		log.Fatal("Could not locate application data folder.")
+		showStartupError("Не удалось открыть папку приложения. / Could not open the application folder.")
+		return
 	}
-	path := "/" + nonce() + "/"
-	srv := &http.Server{Handler: companion(host, path, newGate(filepath.Join(config, "AlbionScanner", "drafts"))), ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 20 * time.Second}
-	url := "http://" + host + path
-	fmt.Printf("Albion Scanner for Windows: %s\nKeep this window open while working. Ctrl+C to exit.\n", url)
+	key := nonce()
+	gate := newGate(filepath.Join(config, "AlbionScanner", "drafts"))
+	srv := &http.Server{Handler: nativeWindow(host, key, gate, openExternal), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: 20 * time.Second}
+	url := "http://" + host + "/_desktop/start/" + key
 	if !*noBrowser {
-		go launch(url)
+		go func() { _ = srv.Serve(listener) }()
+		if err := showNative(url, config); err != nil {
+			showStartupError("Не удалось открыть окно Albion Scanner. Установи или обнови Microsoft Edge WebView2 Runtime с сайта Microsoft. / Install or update Microsoft Edge WebView2 Runtime from Microsoft.")
+		}
+		_ = srv.Close()
+		return
 	}
+	fmt.Printf("Albion Scanner Desktop: %s\n", url)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	go func() {
@@ -137,6 +134,6 @@ func main() {
 		_ = srv.Shutdown(wait)
 	}()
 	if err := srv.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		log.Fatal(err)
+		log.Print(err)
 	}
 }

@@ -2,7 +2,7 @@ import { handleAccount } from "./accounts.js";
 
 export const DESKTOP_ORIGIN = "https://albionscan.online";
 // Publish and verify the versioned download before increasing minimum.
-export const DESKTOP_LATEST = 2;
+export const DESKTOP_LATEST = 3;
 export const DESKTOP_MINIMUM = 2;
 const headers = {
   "Cache-Control": "no-store",

@@ -90,7 +90,7 @@ function renderGate() {
  }
  if (update) $("update").href = current.download;
  const copy = {
-  login:[langText("Войди, чтобы продолжить","Sign in to continue"),langText("Подтверди вход в браузере на albionscan.online, затем вернись сюда. Пароль здесь не вводится.","Approve sign-in on albionscan.online, then come back. This app never asks for your password.")],
+  login:[langText("Войди, чтобы продолжить","Sign in to continue"),langText("Подтверди вход в браузере на albionscan.online. Приложение откроет главное окно после подтверждения.","Approve sign-in on albionscan.online. The app unlocks its main window once confirmed.")],
   update:[langText("Требуется обновление","Update required"),langText("Скачай новую версию, закрой это окно и запусти новый EXE. Сохранённый инвентарь останется на компьютере.","Download the new version, close this window and launch the new EXE. Saved inventory stays on this computer.")],
   offline:[langText("Не удалось проверить доступ","Could not check access"),langText("Проверь интернет и попробуй снова. Пока сайт недоступен, приложение остаётся закрытым.","Check your connection and try again. The app stays locked while the website cannot be reached.")],
   checking:[langText("Проверяю доступ…","Checking access…"),""], ready:[langText("Открываю инвентарь…","Opening inventory…"),""]
@@ -121,6 +121,7 @@ async function check() {
   if (checkId !== generation) return;
   if (info.state !== "ready") { lock(info);return; }
   current = info;
+  if (location.hash !== "#transfer") { location.replace("/?lang=" + lang); return; }
   if (!$("query").disabled) return;
   const [a,b] = await Promise.all([fetch("items.json"), fetch("draft")]);
   if (!a.ok || !b.ok) throw new Error();
@@ -152,6 +153,17 @@ async function save(next) {
  } catch { if (saveId===generation) $("status").textContent=langText("Не удалось сохранить инвентарь.","Could not save your inventory."); }
  finally {saving = false;}
 }
+$("signIn").onclick = async event => {
+ event.preventDefault();
+ try {
+  const response = await fetch("open?lang=" + lang, {...options, body:"{}"});
+  if (response.ok) {
+   $("gateText").textContent = langText("Браузер открыт. Подтверди вход, затем переключись обратно в окно Albion Scanner.", "Browser opened. Approve access, then switch back to Albion Scanner.");
+   return;
+  }
+ } catch {}
+ $("gateText").textContent = langText("Не удалось открыть браузер. Проверь, что в Windows выбран браузер по умолчанию, и повтори.", "Could not open the browser. Try again.");
+};
 $("retry").onclick = check;
 $("logout").onclick = async () => {
  const res = await fetch("logout",{...options,body:"{}"}).catch(()=>null);
@@ -159,7 +171,7 @@ $("logout").onclick = async () => {
  lock({state:"checking"});void check();
 };
 addEventListener("focus",check);
-setInterval(() => { if (!document.hidden) void check(); },8000);
+setInterval(() => { void check(); },3000);
 $("query").disabled=true;
 localize();
 void check();

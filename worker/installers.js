@@ -13,14 +13,20 @@ const SETTINGS = {
   windows: {
     name: "Albion-Scanner-Windows-x64.exe",
     type: "application/octet-stream",
-    size: 13370880,
-    hash: "56f9ef7a7126f9ef447e43dc77d2c025c976fa05f3fbc5cfbff21e6bc4536777",
+    size: 17223680,
+    hash: "49f69ac012ab9ac63c6b0c4aac6485088ec787f9e96784aa843f8c08574c2858",
+    previous: {
+      name: "Albion-Scanner-Windows-x64.exe",
+      type: "application/octet-stream",
+      size: 13370880,
+      hash: "56f9ef7a7126f9ef447e43dc77d2c025c976fa05f3fbc5cfbff21e6bc4536777",
+    },
   },
 };
 // Temporary ingest only. This verifier is not the random credential.
 // After a file is sealed, writes are disabled even before the deadline.
-const INGEST_HASH = "28e82a2fa944a5c40b639d0b57a0815b42deacd5effde67763d488a26df726c4";
-const INGEST_END = Date.parse("2026-12-05T21:15:00Z");
+const INGEST_HASH = "ae15618733c03ab4aca91a56010b815344e3eb058ef8a911e3100d96daf70de8";
+const INGEST_END = Date.parse("2026-12-05T23:00:00Z");
 const privateHeaders = {
   "Cache-Control": "private, no-store, max-age=0",
   "Referrer-Policy": "no-referrer",
@@ -45,6 +51,16 @@ function spec(name) {
 function object(env, file) {
   const ns = env.ACCOUNT_SESSIONS;
   return ns.get(ns.idFromName("private-installer:v1:" + file.hash));
+}
+async function readyFile(env, file) {
+  const versions = file.previous ? [file, file.previous] : [file];
+  for (const candidate of versions) {
+    const storage = object(env, candidate);
+    if (await storage.installerReady()) return {
+      file: { ...candidate, count: Math.ceil(candidate.size / BLOCK) }, storage,
+    };
+  }
+  return null;
 }
 async function boundedBody(request, length) {
   if (Number(request.headers.get("Content-Length")) !== length || !request.body) return null;
@@ -97,7 +113,7 @@ export async function handleInstallers(request, env, url, account = handleAccoun
     const ingest = /^\/api\/installers\/stage\/(android|windows)$/.exec(url.pathname);
     if (ingest) return request.method === "PUT" ? await upload(request, env, spec(ingest[1])) : missing();
     const name = url.pathname.startsWith(BASE + "/") ? url.pathname.slice(BASE.length + 1) : "";
-    const file = spec(name);
+    let file = spec(name);
     if (!file && url.pathname !== BASE) return missing();
     if (request.method !== "GET" && request.method !== "HEAD") return missing();
     const site = request.headers.get("Sec-Fetch-Site");
@@ -107,11 +123,13 @@ export async function handleInstallers(request, env, url, account = handleAccoun
 
     if (!file) {
       const platforms = Object.keys(SETTINGS);
-      const ready = await Promise.all(platforms.map(name => object(env, spec(name)).installerReady()));
+      const ready = await Promise.all(platforms.map(name => readyFile(env, spec(name))));
       return json({ ready: platforms.filter((_, i) => ready[i]) });
     }
-    const storage = object(env, file);
-    if (!(await storage.installerReady())) return unavailable();
+    const chosen = await readyFile(env, file);
+    if (!chosen) return unavailable();
+    const { storage } = chosen;
+    file = chosen.file;
     let part = 0;
     const body = request.method === "HEAD" ? null : new ReadableStream({
       async pull(controller) {

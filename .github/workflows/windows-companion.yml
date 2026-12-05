@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.25.x'
+          go-version: '1.25.14'
           cache: false
       - run: bash desktop/windows/build.sh
         shell: bash
@@ -38,47 +38,43 @@ jobs:
               if (Test-Path $log) {
                 $raw = Get-Content -Raw $log -ErrorAction SilentlyContinue
                 if ($raw) {
-                  $m = [regex]::Match($raw, 'http://127\.0\.0\.1:[0-9]+/[a-f0-9]{64}/')
+                  $m = [regex]::Match($raw, 'http://127\.0\.0\.1:[0-9]+/_desktop/start/[a-f0-9]{64}')
                   if ($m.Success) { $endpoint = $m.Value; break }
                 }
               }
               Start-Sleep -Milliseconds 500
             }
             if (-not $endpoint) { throw 'Companion did not start' }
-            $page = Invoke-WebRequest $endpoint
+            $page = Invoke-WebRequest $endpoint -SessionVariable browser
+            $origin = ([uri]$endpoint).GetLeftPart([System.UriPartial]::Authority)
             if ($page.Content -notmatch 'Albion Scanner Desktop') { throw 'Companion page missing' }
-            $locked = Invoke-WebRequest ("${endpoint}items.json") -SkipHttpErrorCheck
+            $locked = Invoke-WebRequest ("$origin/items.json") -WebSession $browser -SkipHttpErrorCheck
             if ($locked.StatusCode -ne 403) { throw 'Unsigned-in client was not locked' }
-            $installer = Invoke-WebRequest ("${endpoint}aodp-installer") -SkipHttpErrorCheck
+            $installer = Invoke-WebRequest ("$origin/_desktop/aodp") -WebSession $browser -SkipHttpErrorCheck
             if ($installer.StatusCode -ne 403) { throw 'Installer is accessible before sign-in' }
           } finally {
             if (-not $p.HasExited) { Stop-Process -Id $p.Id }
           }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: albion-scanner-windows-x64
-          path: desktop/windows/dist/
-  publish:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: package
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: albion-scanner-windows-x64
-          path: release
-      - name: Publish the tested binary
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Check graphical startup and package digest
+        shell: pwsh
         run: |
-          set -euo pipefail
-          version=$(tr -d '\r\n' < desktop/windows/version.txt)
-          [[ "$version" =~ ^[0-9]+$ ]]
-          (cd release && sha256sum --check SHA256SUMS.txt)
-          gh release create "desktop-v$version" --target "$GITHUB_SHA" --latest=false \
-            --title "Albion Scanner Windows v$version" \
-            --notes "Windows x64. Sign in with an Albion Scanner account. The application stays locked when a required update is available. The archive is not an Android update." \
-            release/Albion-Scanner-Windows-x64.exe release/SHA256SUMS.txt
+          $bin = 'desktop/windows/dist/Albion-Scanner-Windows-x64.exe'
+          $bytes = [IO.File]::ReadAllBytes((Resolve-Path $bin))
+          $pe = [BitConverter]::ToInt32($bytes, 60)
+          if ([BitConverter]::ToUInt16($bytes, $pe + 24 + 68) -ne 2) { throw 'Windows GUI subsystem required' }
+          Get-FileHash $bin -Algorithm SHA256 | Format-List
+          $p = Start-Process -FilePath $bin -PassThru
+          try {
+            $native = $false
+            for ($n = 0; $n -lt 40; $n++) {
+              Start-Sleep -Milliseconds 500
+              $p.Refresh()
+              if ($p.HasExited) { throw 'Native app exited at startup' }
+              $browser = Get-CimInstance Win32_Process -Filter "name = 'msedgewebview2.exe'" |
+                Where-Object { $_.CommandLine -match 'AlbionScanner' } | Select-Object -First 1
+              if ($p.MainWindowTitle -eq 'Albion Scanner' -and $browser) { $native = $true; break }
+            }
+            if (-not $native) { throw 'Albion Scanner native WebView2 window did not appear' }
+          } finally {
+            if (-not $p.HasExited) { Stop-Process -Id $p.Id }
+          }
