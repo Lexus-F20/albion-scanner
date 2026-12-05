@@ -9,8 +9,8 @@
   <title>Аккаунт | Albion Scanner</title>
   <link rel="icon" href="/icons/albion-mark.svg">
   <link rel="stylesheet" href="/style.css">
-  <link rel="stylesheet" href="/account/portal.css?v=3">
-  <script defer src="/account/portal.js?v=android-1"></script>
+  <link rel="stylesheet" href="/account/portal.css?v=registration-stats-1">
+  <script defer src="/account/portal.js?v=registration-stats-1"></script>
 </head>
 <body>
   <header class="portal-top">
@@ -72,6 +72,17 @@
           <a class="btn primary portal-action" href="/#my">Открыть «Мой рынок»</a>
           <button type="button" class="btn ghost portal-action" id="account-logout">Выйти из аккаунта</button>
         </div>
+        <details id="account-registration-stats" class="portal-notice" hidden>
+          <summary>Статистика регистраций</summary>
+          <p class="portal-hint">Общее число аккаунтов, подтверждённая почта и регистрации за последние семь суток.</p>
+          <dl id="registration-totals" hidden>
+            <dt>Всего зарегистрировано</dt><dd id="registration-total"></dd>
+            <dt>Подтвердили почту</dt><dd id="registration-verified"></dd>
+            <dt>Зарегистрировались за семь суток</dt><dd id="registration-recent"></dd>
+          </dl>
+          <p id="registration-status" class="portal-hint" role="status" hidden></p>
+          <button type="button" class="btn ghost portal-action" id="registration-refresh">Обновить цифры</button>
+        </details>
       </div>
       <section class="portal-guest" aria-labelledby="account-guest-heading">
         <h2 id="account-guest-heading">Закупки и синхронизация</h2>

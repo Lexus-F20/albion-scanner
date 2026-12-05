@@ -150,3 +150,47 @@ test("PocketBase redirect is rejected without following its destination", async 
   assert.equal(response.headers.get("Location"), null);
   assert.equal((await response.text()).includes("redirect.example.invalid"), false);
 });
+
+test("registration counts are POST only, same-origin, and require a live account session", async () => {
+  const {env, req, upstream} = make();
+  assert.equal((await req("registration-stats", undefined)).status,404);
+  assert.equal((await req("registration-stats", {})).status,403);
+  assert.equal((await req("registration-stats", {}, {caller:"https://other.invalid"})).status,403);
+  assert.equal((await req("registration-stats", {}, {host:"https://legacy.workers.dev"})).status,404);
+  assert.equal((await req("registration-stats", {}, {cookie:"__Host-albion_pb="+"e".repeat(64)})).status,403);
+  assert.equal(upstream.length,0);
+  assert.ok(env.ACCOUNT_SESSIONS);
+});
+
+test("registration stats use a fixed aggregate operation; never forward or return caller or upstream private fields", async () => {
+  const { env, req } = make();
+  const auth = await req("login", {email,password:good});
+  const cookie = auth.headers.get("set-cookie").split(";")[0];
+  const url = new URL("/api/account/registration-stats",origin);
+  const post = () => new Request(url, {method:"POST",
+    headers:{ Origin:origin, Cookie:cookie, "Content-Type":"application/json" },
+    body:JSON.stringify({ email:"ordinary@example.invalid", operation:"anything" })});
+  const outbound = reply => async (target, options) => {
+    assert.equal(target.href,"https://auth-api.albionscan.online/api/albion/enroll");
+    assert.equal(options.headers.Authorization,token);
+    assert.equal(options.headers["X-Albion-Enroll"],env.PB_ENROLL_KEY);
+    assert.equal(options.redirect,"manual");
+    assert.deepEqual(JSON.parse(options.body),{operation:"registrationStats"});
+    return reply;
+  };
+  const full = await handleAccount(post(),env,url,{outbound:outbound(Response.json({
+    total:12,verified:9,last7Days:4,records:[{email:"hidden@example.invalid"}]
+  }))});
+  assert.equal(full.status,200);
+  assert.equal(full.headers.get("cache-control"),"no-store");
+  assert.deepEqual(await full.json(),{total:12,verified:9,last7Days:4});
+  const other = await handleAccount(post(),env,url,{outbound:outbound(Response.json({private:"no"},{status:403}))});
+  assert.equal(other.status,403);
+  assert.deepEqual(await other.json(),{error:"Нет доступа к статистике."});
+  const bad = await handleAccount(post(),env,url,{outbound:outbound(Response.json({total:2,verified:3,last7Days:1}))});
+  assert.equal(bad.status,503);
+  assert.deepEqual(await bad.json(),{error:"Статистика временно недоступна."});
+  await req("logout",{}, {cookie});
+  const old = await handleAccount(post(),env,url,{outbound:()=>assert.fail("revoked session should never reach PocketBase")});
+  assert.equal(old.status,403);
+});
