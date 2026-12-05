@@ -71,6 +71,17 @@ const { chromium } = require("playwright");
       assert.equal(await page.locator('#rTo option[value="Caerleon"]').textContent(), "Caerleon");
     }
 
+    await page.route("**/api/account/session", route => route.fulfill({ json: { configured: true, mode: "pocketbase", user: null } }));
+    await page.goto(base + "/account/?lang=en");
+    await page.getByRole("heading", { name: "Albion Scanner account" }).waitFor();
+    await page.getByRole("heading", { name: "Sign in with email" }).waitFor();
+    await page.getByLabel("Email address", { exact: true }).fill("tester@example.invalid");
+    await page.getByLabel("Password", { exact: true }).fill("test-password-not-real");
+    await page.getByRole("button", { name: "Русская версия" }).tap();
+    await page.getByRole("heading", { name: "Аккаунт Albion Scanner" }).waitFor();
+    assert.equal(await page.locator("#pb-password").inputValue(), "test-password-not-real");
+    await narrow("localized account portal");
+
     assert.deepEqual(errors, []);
     console.log(`Verified ${paths.length} public pages at 320px and deep links into the working tools.`);
   } finally { await browser.close(); }

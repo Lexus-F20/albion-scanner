@@ -1,0 +1,32 @@
+[Unit]
+Description=Albion Scanner private PocketBase pilot
+After=network.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=albion-pocketbase
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/albion-pocketbase
+EnvironmentFile=/etc/albion-pocketbase/credentials.env
+Environment=GOMAXPROCS=1
+Environment=GOMEMLIMIT=64MiB
+ExecStartPre=/opt/albion-pocketbase/pocketbase migrate up --dir=/var/lib/albion-pocketbase --migrationsDir=/opt/albion-pocketbase/pb_migrations --hooksDir=/opt/albion-pocketbase/pb_hooks --encryptionEnv=PB_SETTINGS_KEY --automigrate=false
+ExecStart=/opt/albion-pocketbase/pocketbase serve --http=127.0.0.1:18090 --dir=/var/lib/albion-pocketbase --migrationsDir=/opt/albion-pocketbase/pb_migrations --hooksDir=/opt/albion-pocketbase/pb_hooks --encryptionEnv=PB_SETTINGS_KEY --automigrate=false --hooksWatch=false --dev=false
+Restart=on-failure
+RestartSec=5s
+UMask=0077
+MemoryMax=128M
+CPUQuota=50%
+TasksMax=32
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target
