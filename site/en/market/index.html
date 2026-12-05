@@ -1,14 +1,16 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Albion Market: Prices by City and Server | Albion Scanner</title>
-<meta name="description" content="Compare Albion Online market prices across cities on Europe, Americas and Asia. Check quote age and estimate trade-route profit in Albion Scanner.">
+<meta name="description" content="Compare Albion Online market prices by city. Quickly check sell listings, buy orders and quote timestamps on Europe, Americas and Asia.">
 <link rel="canonical" href="https://albionscan.online/en/market/">
 <link rel="alternate" hreflang="ru" href="https://albionscan.online/market/">
 <link rel="alternate" hreflang="en" href="https://albionscan.online/en/market/">
-<meta property="og:type" content="website"><meta property="og:title" content="Albion Market: Prices by City and Server | Albion Scanner"><meta property="og:description" content="Compare Albion Online market prices across cities on Europe, Americas and Asia. Check quote age and estimate trade-route profit in Albion Scanner.">
+<meta property="og:type" content="website"><meta property="og:title" content="Albion Market: Prices by City and Server | Albion Scanner"><meta property="og:description" content="Compare Albion Online market prices by city. Quickly check sell listings, buy orders and quote timestamps on Europe, Americas and Asia.">
 <meta property="og:url" content="https://albionscan.online/en/market/"><meta property="og:image" content="https://albionscan.online/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="/style.css"></head><body>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/market-preview.css">
+<script defer src="/price-summary.js"></script><script defer src="/market-preview.js"></script></head><body>
 <header class="wrap seo-header"><a href="/?lang=en">Albion Scanner</a> · <a href="/market/" hreflang="ru" lang="ru">Русский</a></header>
 <main class="wrap seo-landing">
 <article class="panel">
@@ -17,6 +19,22 @@
 <a class="btn primary seo-cta" href="/?lang=en#prices">Open the Albion Online price scanner</a>
 <p>Try a T4.0 Bag: <a href="/?lang=en#prices/T4_BAG/1/europe">Europe</a> · <a href="/?lang=en#prices/T4_BAG/1/west">Americas</a> · <a href="/?lang=en#prices/T4_BAG/1/east">Asia</a>.</p>
 </article>
+<section class="panel" id="market-preview" aria-labelledby="market-preview-heading">
+<h2 id="market-preview-heading">Quick market price check</h2>
+<p>Compare prices in Bridgewatch, Caerleon, Fort Sterling, Lymhurst, Martlock, Thetford and Brecilien right on this page. Pick one of three T4.0 items in Normal quality for a quick check.</p>
+<form class="market-preview-controls" id="market-preview-form" hidden>
+<label>Server<select id="market-preview-server"><option value="europe">Europe</option><option value="west">Americas</option><option value="east">Asia</option></select></label>
+<label>Item<select id="market-preview-item"><option value="T4_BAG">Adept’s Bag</option><option value="T4_METALBAR">Steel Bar</option><option value="T4_MOUNT_HORSE">Adept’s Riding Horse</option></select></label>
+<button class="btn primary" type="submit" id="market-preview-load">Show prices</button>
+</form>
+<p id="market-preview-status" role="status"></p>
+<div class="table-wrap flat" id="market-preview-results" hidden>
+<table class="market-preview-table" aria-describedby="market-preview-note">
+<thead><tr><th scope="col">City</th><th scope="col">Buy now</th><th scope="col">Sell now</th></tr></thead><tbody></tbody>
+</table></div>
+<p class="muted" id="market-preview-note">Buy now shows the cheapest sell listing. Sell now shows the highest buy order before tax. Quotes older than 6 hours are marked stale; a missing timestamp or price doesn’t mean the market is out of stock.</p>
+<p><a href="/?lang=en#prices/T4_BAG/1/europe" id="market-preview-details">Open price history and search other items</a></p>
+</section>
 <section class="panel">
 <h2>How to compare buy and sell prices</h2>
 <ol>

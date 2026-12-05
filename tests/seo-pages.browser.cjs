@@ -63,6 +63,51 @@ const { chromium } = require("playwright");
     await page.waitForURL(/\/#prices$/);
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.lang)), "ru");
     await narrow("localized market scanner");
+    let marketMode = "prices", marketRequests = 0;
+    await page.route(/albion-online-data\.com\/api\/v2\/stats\/prices\/(T4_BAG|T4_METALBAR)\.json/, route => {
+      const url = new URL(route.request().url());
+      marketRequests++;
+      assert.equal(url.searchParams.get("qualities"), "1");
+      assert.ok(url.searchParams.get("locations").includes("Thetford"));
+      if (marketMode === "error") return route.fulfill({ status: 503, json: {} });
+      if (marketMode === "empty") return route.fulfill({ json: [] });
+      const now = new Date();
+      return route.fulfill({ json: [
+        { item_id: "T4_BAG", quality: 1, city: "Thetford", sell_price_min: 12000,
+          sell_price_min_date: new Date(+now - 600000).toISOString(),
+          buy_price_max: 10000, buy_price_max_date: new Date(+now - 7 * 3600000).toISOString() },
+        { item_id: "T4_BAG", quality: 1, city: "Martlock", sell_price_min: 15000,
+          sell_price_min_date: "0001-01-01T00:00:00", buy_price_max: 0 },
+      ] });
+    });
+    for (const [path, language, stale, noDate] of [
+      ["/market/", "ru", /Устарела/, "Нет даты"], ["/en/market/", "en", /Stale/, "No date"],
+    ]) {
+      const before = marketRequests;
+      marketMode = "prices";
+      await page.goto(base + path);
+      assert.equal(marketRequests, before, "no network request until user asks for prices");
+      await page.locator("#market-preview-load").tap();
+      const results = page.locator("#market-preview-results");
+      const thetford = results.getByRole("row").filter({ hasText: "Thetford" });
+      await thetford.getByText(stale).waitFor();
+      assert.equal(await thetford.locator("td").first().locator("strong").innerText(), new Intl.NumberFormat(language === "en" ? "en-US" : "ru-RU").format(12000));
+      assert.ok((await thetford.getByText(stale).innerText()).includes("UTC"));
+      await results.getByRole("row").filter({ hasText: "Martlock" }).getByText(noDate, {exact:true}).waitFor();
+      await narrow(path + " quote table");
+      await page.locator("#market-preview-server").selectOption("west");
+      assert.equal(await results.isVisible(), false, "server change clears old rows");
+      await page.locator("#market-preview-item").selectOption("T4_METALBAR");
+      assert.equal(await page.locator("#market-preview-details").getAttribute("href"), "/?lang=" + language + "#prices/T4_METALBAR/1/west");
+      marketMode = "empty";
+      await page.locator("#market-preview-load").tap();
+      await page.locator("#market-preview-status").getByText(/нет наблюдений|No observations/).waitFor();
+      marketMode = "error";
+      await page.locator("#market-preview-load").tap();
+      await page.locator("#market-preview-status").getByText(/Не удалось загрузить|Couldn’t load/).waitFor();
+      assert.equal(await results.isVisible(), false);
+    }
+
     for (const language of ["ru", "en"]) {
       await page.goto(base + "/?lang=" + language + "#route");
       const source = page.locator('#rFrom option[value="Thetford"]');
