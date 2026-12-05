@@ -34,7 +34,7 @@ jobs:
           npm ci
           npm run sync
           cd android
-          bash gradlew -PaccountMobile assembleRelease
+          bash gradlew -PaccountMobile assembleRelease assembleDebug assembleDebugAndroidTest
       - uses: actions/upload-artifact@v4
         with:
           name: albion-android-account-unsigned
