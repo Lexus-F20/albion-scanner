@@ -143,3 +143,31 @@ test('home branding follows the domain and PWA assets exist without changing lau
   assert.equal(cover.readUInt16BE(0), 0xffd8);
   assert.ok(cover.length < 160_000);
 });
+
+test('localized route and Black Market guides pair with the Russian pages and link to working tools', async () => {
+  const sitemap = await read('site/sitemap.xml');
+  const config = await read('wrangler.jsonc');
+  const market = await read('site/en/market/index.html');
+  for (const [slug, tab, example] of [
+    ['black-market', 'deals/black-market', '1,220 silver net profit'],
+    ['routes', 'route', '8,700 silver'],
+  ]) {
+    const versions = {ru: '/' + slug + '/', en: '/en/' + slug + '/'};
+    assert.ok(config.includes('"/en/' + slug + '/*"'));
+    assert.ok(market.includes('href="' + versions.en + '"'));
+    for (const [lang, path] of Object.entries(versions)) {
+      const page = await read('site' + path + 'index.html');
+      assert.ok(sitemap.includes('<loc>' + origin + path + '</loc>'));
+      assert.ok(page.includes('<html lang="' + lang + '">'));
+      assert.ok(page.includes('rel="canonical" href="' + origin + path + '"'));
+      for (const [altLang, altPath] of Object.entries(versions)) {
+        assert.ok(page.includes('rel="alternate" hreflang="' + altLang + '" href="' + origin + altPath + '"'));
+        if (lang !== altLang) assert.ok(page.includes('href="' + altPath + '" hreflang="' + altLang + '"'));
+      }
+      if (lang === 'en') {
+        assert.ok(page.includes('href="/?lang=en#' + tab + '"'));
+        assert.ok(page.includes(example));
+      }
+    }
+  }
+});

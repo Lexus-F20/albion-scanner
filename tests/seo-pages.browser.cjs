@@ -71,6 +71,24 @@ const { chromium } = require("playwright");
       assert.equal(await page.locator('#rTo option[value="Caerleon"]').textContent(), "Caerleon");
     }
 
+    for (const [slug, tab, selector] of [
+      ["black-market", "deals/black-market", "#black-market-mode"],
+      ["routes", "route", "#routePanel"],
+    ]) {
+      await page.goto(base + "/" + slug + "/");
+      await page.getByRole("link", { name: "English", exact: true }).tap();
+      await page.waitForURL(base + "/en/" + slug + "/");
+      assert.equal(await page.locator("html").getAttribute("lang"), "en");
+      await narrow("English " + slug);
+      await page.getByRole("link", { name: "Русский", exact: true }).tap();
+      await page.waitForURL(base + "/" + slug + "/");
+      await page.getByRole("link", { name: "English", exact: true }).tap();
+      await page.locator('a[href="/?lang=en#' + tab + '"]').first().tap();
+      await page.waitForURL(base + "/?lang=en#" + tab);
+      await page.locator(selector).waitFor();
+      await page.waitForFunction(() => document.documentElement.lang === "en");
+    }
+
     await page.route("**/api/account/session", route => route.fulfill({ json: { configured: true, mode: "pocketbase", user: null } }));
     await page.goto(base + "/account/?lang=en");
     await page.getByRole("heading", { name: "Albion Scanner account" }).waitFor();
