@@ -56,6 +56,38 @@ export class AccountSession extends DurableObject {
     });
   }
 
+  // Private installers use content-addressed, separate object IDs. They
+  // never create session rows or alarms and are immutable after sealing.
+  async installerReady() {
+    return (await this.ctx.storage.get("installer-sealed")) === true;
+  }
+
+  async installerWrite(index, count, bytes) {
+    if (!Number.isInteger(index) || !Number.isInteger(count) || count < 1 || count > 24 ||
+        index < 0 || index >= count || !(bytes instanceof Uint8Array) ||
+        bytes.byteLength < 1 || bytes.byteLength > 1024 * 1024) throw new Error("Invalid installer block");
+    await this.ctx.storage.transaction(async txn => {
+      if (!(await txn.get("installer-sealed"))) await txn.put("installer-block:" + index, bytes);
+    });
+  }
+
+  async installerSeal(count) {
+    if (!Number.isInteger(count) || count < 1 || count > 24) return false;
+    return this.ctx.storage.transaction(async txn => {
+      if (await txn.get("installer-sealed")) return true;
+      const keys = Array.from({ length: count }, (_, i) => "installer-block:" + i);
+      const values = await txn.get(keys);
+      if (values.size !== count) return false;
+      await txn.put("installer-sealed", true);
+      return true;
+    });
+  }
+
+  async installerRead(index) {
+    if (!Number.isInteger(index) || index < 0 || index >= 24 || !(await this.installerReady())) return null;
+    return this.ctx.storage.get("installer-block:" + index);
+  }
+
   async delete() {
     await this.ctx.storage.deleteAll();
     await this.ctx.storage.deleteAlarm();

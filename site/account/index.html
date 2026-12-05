@@ -10,7 +10,7 @@
   <link rel="icon" href="/icons/albion-mark.svg">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/account/portal.css?v=registration-stats-1">
-  <script defer src="/account/portal.js?v=registration-stats-1"></script>
+  <script defer src="/account/portal.js?v=private-installers-1"></script>
 </head>
 <body>
   <header class="portal-top">
@@ -72,6 +72,14 @@
           <a class="btn primary portal-action" href="/#my">Открыть «Мой рынок»</a>
           <button type="button" class="btn ghost portal-action" id="account-logout">Выйти из аккаунта</button>
         </div>
+        <section id="account-installers" class="portal-notice" aria-labelledby="account-installers-title" hidden>
+          <h2 id="account-installers-title">Личные загрузки</h2>
+          <p>Установщики доступны только владельцу сайта.</p>
+          <div class="portal-actions">
+            <a class="btn primary portal-action" id="installer-android" href="/api/installers/android" hidden>Скачать APK для Android</a>
+            <a class="btn ghost portal-action" id="installer-windows" href="/api/installers/windows" hidden>Скачать EXE для Windows</a>
+          </div>
+        </section>
         <details id="account-registration-stats" class="portal-notice" hidden>
           <summary>Статистика регистраций</summary>
           <p class="portal-hint">Общее число аккаунтов, подтверждённая почта и регистрации за последние семь суток.</p>

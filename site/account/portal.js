@@ -52,6 +52,10 @@
     "Не удалось связаться с сервисом входа. Попробуй ещё раз.": "Could not reach the sign-in service. Try again.",
     "Вход пока недоступен. Сканером можно пользоваться без аккаунта.": "Sign-in is not available yet. You can use the scanner without an account.",
     "Не удалось проверить вход. Обнови страницу или продолжи без аккаунта.": "Could not check your sign-in status. Reload the page or continue without an account.",
+    "Личные загрузки": "Private downloads",
+    "Установщики доступны только владельцу сайта.": "Only the site owner can download these installers.",
+    "Скачать APK для Android": "Download Android APK",
+    "Скачать EXE для Windows": "Download Windows EXE",
     "Статистика регистраций": "Registration statistics",
     "Общее число аккаунтов, подтверждённая почта и регистрации за последние семь суток.": "Total accounts, verified email addresses and registrations over the past seven days.",
     "Всего зарегистрировано": "Total registrations",
@@ -268,6 +272,20 @@
     }
   }
 
+  const installers = get("account-installers");
+  let installerRequest = 0;
+  async function loadInstallers() {
+    const run = ++installerRequest;
+    try {
+      const response = await fetch("/api/installers", { credentials: "same-origin", cache: "no-store", redirect: "error" });
+      if (!response.ok) return;
+      const data = await response.json();
+      if (run !== installerRequest || !Array.isArray(data.ready)) return;
+      for (const kind of ["android", "windows"]) get("installer-" + kind).hidden = !data.ready.includes(kind);
+      installers.hidden = !["android", "windows"].some(kind => data.ready.includes(kind));
+    } catch { /* Do not show any links when the owner check is unavailable. */ }
+  }
+
   const loadSession = async () => {
     try {
       const response = await fetch("/api/account/session", {
@@ -287,6 +305,7 @@
         email.textContent = userEmail;
         signedIn.hidden = false;
         stats.hidden = session.mode !== "pocketbase";
+        if (session.mode === "pocketbase") void loadInstallers();
         setStatus(result === "verified" ? messages.get(result) : "");
         return;
       }
@@ -304,6 +323,7 @@
 
   logout.addEventListener("click", async () => {
     logout.disabled = true;
+    ++installerRequest; installers.hidden = true;
     ++statsRequest; refreshStats.disabled = false;
     lastStats = null; statsMessage = ""; showStats();
     setStatus("Выполняем выход…");
@@ -318,6 +338,7 @@
       location.replace(viewURL());
     } catch {
       logout.disabled = false;
+      void loadInstallers();
       setStatus("Не удалось выйти. Попробуй ещё раз.");
     }
   });
