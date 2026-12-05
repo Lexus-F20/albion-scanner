@@ -29,6 +29,7 @@
     "Закупки и синхронизация": "Shopping lists and sync",
     "Вход не меняет сохранённые в браузере списки. Синхронизация по коду остаётся в разделе «Мой рынок», в том числе в Android.": "Signing in does not change lists saved in your browser. Sync by code is still available in My Market, including on Android.",
     "Перейти в «Мой рынок»": "Go to My Market",
+    "Облегчённый вход для медленного интернета": "Lightweight sign-in for a slow connection",
     "Вернуться в сканер": "Back to the scanner",
     "Вход выполнен.": "Signed in.",
     "Сначала подтверди почту по ссылке из письма, затем войди снова.": "Verify your email address using the link in your inbox, then sign in again.",
@@ -102,6 +103,7 @@
     Number.isSafeInteger(desktopVersion) && desktopVersion >= 3 && desktopVersion <= 100000
     ? () => "/desktop/connect/#lang=" + lang + "&p=" + desktopProof + "&v=" + desktopVersion : null);
   const viewURL = result => "/account/?lang=" + lang + (result ? "&result=" + result : "");
+  get("account-lite").href = "/account/lite/?lang=" + lang + (appReturn ? location.hash : "");
   const languageButton = get("account-language");
   let statusSource = "";
   const status = get("account-status");

@@ -13,7 +13,7 @@ $("help").textContent = android ? t("Разрешай вход только ес
   "Only approve if you tapped Sign in inside Albion Scanner. Match the code shown in the app.") : t("Разрешай вход только если сам только что открыл Albion Scanner на своём компьютере. Сверь код с тем, что показан в EXE.",
   "Only approve if you just started Albion Scanner on your computer. Match the code shown in the app.");
 $("login").textContent = t("Войти на сайте", "Sign in on the website");
-$("login").href = "/account/?" + (en ? "lang=en" : "lang=ru");
+$("login").href = (android || nativeWindows ? "/account/lite/?" : "/account/?") + (en ? "lang=en" : "lang=ru");
 $("after").textContent = t("После входа вернись сюда и нажми «Разрешить доступ».","After signing in, come back here and click Allow access.");
 $("approve").textContent = t("Разрешить доступ","Allow access");
 $("returnApp").firstElementChild.textContent = t("Вернуться в приложение","Return to the app");
