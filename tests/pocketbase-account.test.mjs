@@ -30,7 +30,7 @@ const make = () => {
   };
   const fetcher = async (url, opts) => {
     assert.equal(url.origin, "https://auth-api.albionscan.online");
-    assert.equal(opts.redirect, "error");
+    assert.equal(opts.redirect, "manual");
     assert.equal(opts.headers["CF-Access-Client-Secret"], env.PB_ACCESS_SECRET);
     upstream.push(url.pathname);
     if (url.pathname.endsWith("/auth-with-password")) {
@@ -130,4 +130,23 @@ test("repair diagnostics expose only status or failure stage, and default off", 
     ["albion-pb-diagnostic", "upstream-fetch", 0],
     ["albion-pb-diagnostic", "session-store", 0],
   ]);
+});
+
+test("PocketBase redirect is rejected without following its destination", async () => {
+  const { env } = make();
+  const url = new URL("/api/account/password", origin);
+  const post = new Request(url, { method: "POST",
+    headers: { Origin: origin, "Content-Type": "application/json" },
+    body: JSON.stringify({ token, password: good, passwordConfirm: good }),
+  });
+  const calls = [];
+  const response = await handleAccount(post, env, url, { outbound: async (target, options) => {
+    calls.push(target.toString());
+    assert.equal(options.redirect, "manual");
+    return new Response(null, { status: 307, headers: { Location: "https://redirect.example.invalid/" } });
+  } });
+  assert.equal(response.status, 503);
+  assert.deepEqual(calls, ["https://auth-api.albionscan.online/api/collections/users/confirm-password-reset"]);
+  assert.equal(response.headers.get("Location"), null);
+  assert.equal((await response.text()).includes("redirect.example.invalid"), false);
 });
