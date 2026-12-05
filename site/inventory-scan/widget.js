@@ -20,8 +20,9 @@ function mountInventoryImport() {
   const en = LANG === "en";
   const t = (ru, english) => en ? english : ru;
   const old = document.getElementById("ocr-file").closest("details");
-  old.hidden = true;
+
   const panel = document.createElement("details");
+  panel.id = "inventory-image-import";
   panel.className = "tool-details";
   panel.setAttribute("data-no-i18n", "");
   // Only compile-time translations are interpolated here; OCR/user content uses textContent/value.
@@ -39,6 +40,7 @@ function mountInventoryImport() {
     <p role="status" aria-live="polite"></p>
     <button class="btn primary" type="button" data-action="icons" disabled>${t("Распознать иконки", "Recognize icons")}</button>
     <button class="btn ghost" type="button" data-action="scan" disabled>${t("Распознать текст", "Read text")}</button>
+    <button class="btn ghost" type="button" data-action="manual">${t("Ввести строки вручную", "Enter rows manually")}</button>
     <button class="btn ghost" type="button" data-action="clear">${t("Очистить снимок", "Clear screenshot")}</button>
     <section hidden data-icon-review aria-label="${t("Проверка предметов по иконкам", "Review icon matches")}">
       <p class="muted">${t("Проверь предмет, количество и качество. Совпадающие позиции обновятся в личном банке; остальные останутся.",
@@ -53,7 +55,7 @@ function mountInventoryImport() {
     </label>
     <button class="btn primary" type="button" data-action="review">${t("Сохранить текстовые строки в банк", "Save text rows to bank")}</button>
     </section>`;
-  old.after(panel);
+  old.replaceWith(panel);
   const shortcut = document.createElement("p");
   shortcut.setAttribute("data-no-i18n", "");
   const switcher = document.createElement("button"), shortcutHint = document.createElement("span");
@@ -97,6 +99,12 @@ function mountInventoryImport() {
   }
   fileInput.addEventListener("change", () => select(fileInput.files[0]));
   panel.querySelector('[data-action="clear"]').onclick = () => { fileInput.value = ""; select(null); };
+  panel.querySelector('[data-action="manual"]').onclick = () => {
+    if (running) return;
+    textReview.hidden = false;
+    iconReview.hidden = true;
+    draft.focus();
+  };
   let loader;
   const loadOCR = () => loader ||= new Promise((resolve, reject) => {
     const s = document.createElement("script");

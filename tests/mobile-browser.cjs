@@ -88,16 +88,24 @@ const { chromium } = require("playwright");
     await page.reload();
     await page.locator("#gather-history li").waitFor({state:"attached"});
     assert.equal(await page.locator("#gather-history li").count(), 1);
-    await page.getByText("Импорт скриншота", {exact:true}).tap();
-    await page.locator("#ocr-review").fill("T4_BAG | 2 | 1\nUNKNOWN | 1 | 1");
-    await page.locator("#ocr-import").tap();
-    await page.getByText("Проверь строку 2", {exact:true}).waitFor();
-    await page.locator("#ocr-review").fill("T4_BAG | 2 | 1");
-    await page.locator("#ocr-import").tap();
-    await page.getByText("Импорт завершён", {exact:true}).waitFor();
+    const importPanel = page.locator("#inventory-image-import");
+    async function openManualImport() {
+      await importPanel.waitFor();
+      if (!(await importPanel.evaluate(el=>el.open))) await importPanel.locator(":scope > summary").tap();
+      await importPanel.locator('[data-action="manual"]').tap();
+    }
+    await openManualImport();
+    const rows = importPanel.locator("[data-text-review] textarea");
+    const saveRows = page.locator('[data-action="review"]');
+    await rows.fill("T4_BAG | 2 | 1\nUNKNOWN | 1 | 1");
+    await saveRows.tap();
+    await page.getByText(/Проверь строку 2/).waitFor();
+    await rows.fill("T4_BAG | 2 | 1");
+    await saveRows.tap();
+    await page.locator("#bank-notice").getByText("Позиции сохранены в личном банке.").waitFor();
     const fishId = "T4_FISH_FRESHWATER_ALL_COMMON";
-    await page.locator("#ocr-review").fill(fishId + " | 2 | 1");
-    await page.locator("#ocr-import").tap();
+    await rows.fill(fishId + " | 2 | 1");
+    await saveRows.tap();
     await page.route(/albion-online-data\.com.*FISH/, route => {
       const now = new Date().toISOString();
       return route.fulfill({ json: ["Bridgewatch","Martlock"].flatMap((city, i) =>
@@ -113,8 +121,9 @@ const { chromium } = require("playwright");
     await page.locator("#catchRoute input").fill("10");
     assert.match(await page.locator("#catchRoute [role=status]").innerText(), /86/);
     await page.goto(base + "/#inventory");
-    await page.locator("#ocr-review").fill("T4_CLOTH | 3 | 1");
-    await page.locator("#ocr-import").tap();
+    await openManualImport();
+    await rows.fill("T4_CLOTH | 3 | 1");
+    await saveRows.tap();
     await page.goto(base + "/#craft");
     await page.evaluate(() => openCalc("T4_BAG"));
     await page.locator("#calcQty").fill("1");
