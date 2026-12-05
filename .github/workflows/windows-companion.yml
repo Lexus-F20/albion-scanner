@@ -1,0 +1,54 @@
+name: Windows companion
+on:
+  pull_request:
+    paths:
+      - 'desktop/windows/**'
+      - 'site/items.json'
+      - '.github/workflows/windows-companion.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache: false
+      - run: bash desktop/windows/build.sh
+        shell: bash
+      - name: Smoke test on Windows
+        shell: pwsh
+        run: |
+          $bin = 'desktop/windows/dist/Albion-Scanner-Windows-x64.exe'
+          $log = Join-Path $env:RUNNER_TEMP 'albion-out.txt'
+          $p = Start-Process -FilePath $bin -ArgumentList '-no-browser' -RedirectStandardOutput $log -PassThru
+          try {
+            $endpoint = $null
+            for ($n = 0; $n -lt 30; $n++) {
+              if (Test-Path $log) {
+                $raw = Get-Content -Raw $log -ErrorAction SilentlyContinue
+                if ($raw) {
+                  $m = [regex]::Match($raw, 'http://127\.0\.0\.1:[0-9]+/')
+                  if ($m.Success) { $endpoint = $m.Value; break }
+                }
+              }
+              Start-Sleep -Milliseconds 500
+            }
+            if (-not $endpoint) { throw 'Companion did not start' }
+            $page = Invoke-WebRequest $endpoint
+            if ($page.Content -notmatch 'Albion Scanner Desktop') { throw 'Companion page missing' }
+            $items = Invoke-RestMethod ("${endpoint}items.json")
+            if (-not $items.T4_BAG) { throw 'Bundled catalog missing' }
+            $installer = Join-Path $env:RUNNER_TEMP 'aodp-installer.exe'
+            Invoke-WebRequest ("${endpoint}aodp-installer") -OutFile $installer
+            if ((Get-FileHash $installer -Algorithm SHA256).Hash -ne 'e31342f05c4af3097cb22dcf6d023db5f479ced2befced8b3fe023d61a5d35fa') { throw 'Bundled installer changed' }
+          } finally {
+            if (-not $p.HasExited) { Stop-Process -Id $p.Id }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: albion-scanner-windows-x64
+          path: desktop/windows/dist/
