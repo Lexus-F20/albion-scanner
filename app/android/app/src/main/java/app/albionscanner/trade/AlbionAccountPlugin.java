@@ -48,9 +48,9 @@ public class AlbionAccountPlugin extends Plugin {
         }
     }
 
-    private synchronized String ensureProof() throws Exception {
+    private synchronized String ensureProof(boolean rotate) throws Exception {
         String existing = readProof();
-        if (!existing.isEmpty()) return existing;
+        if (!rotate && !existing.isEmpty()) return existing;
         byte[] randomness = new byte[32];
         new SecureRandom().nextBytes(randomness);
         String proof = hex(randomness);
@@ -83,15 +83,15 @@ public class AlbionAccountPlugin extends Plugin {
         });
     }
 
-    private String challenge() throws Exception {
-        return hex(MessageDigest.getInstance("SHA-256").digest(ensureProof().getBytes(StandardCharsets.US_ASCII)));
+    private String challenge(boolean rotate) throws Exception {
+        return hex(MessageDigest.getInstance("SHA-256").digest(ensureProof(rotate).getBytes(StandardCharsets.US_ASCII)));
     }
 
     @PluginMethod
     public void prepare(PluginCall call) {
         try {
             JSObject data = result("pending");
-            data.put("code", challenge().substring(0, 8).toUpperCase(Locale.ROOT));
+            data.put("code", challenge(true).substring(0, 8).toUpperCase(Locale.ROOT));
             call.resolve(data);
         } catch (Exception ignored) {
             call.reject("Could not prepare sign-in");
@@ -101,7 +101,7 @@ public class AlbionAccountPlugin extends Plugin {
     @PluginMethod
     public void begin(PluginCall call) {
         try {
-            String digest = challenge();
+            String digest = challenge(false);
             String lang = "en".equals(call.getString("lang")) ? "en" : "ru";
             JSObject data = result("pending");
             data.put("code", digest.substring(0, 8).toUpperCase(Locale.ROOT));
