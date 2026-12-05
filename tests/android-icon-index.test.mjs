@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import matcher from "../app/web/icon-matcher.js";
-const index=JSON.parse(readFileSync(new URL("../app/web/icon-index.json",import.meta.url)));
+import * as matcher from "../site/inventory-scan/icon-matcher.js";
+const index=JSON.parse(readFileSync(new URL("../site/inventory-scan/icon-index.json",import.meta.url)));
 const { itemFamily, readIconIndex, detectInventoryIcons, rankIcon }=matcher;
 const features=readIconIndex(index);
 function canvas(width,height,level=255) {

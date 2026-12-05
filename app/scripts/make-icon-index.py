@@ -35,6 +35,6 @@ if not all(str(t) in badges for t in range(2,9)):
     raise SystemExit('Missing T2–T8 bag renders for tier calibration')
 out={'version':1,'points':points,'badgePoints':badge,'badges':badges,'ids':list(representations),
      'data':base64.b64encode(b''.join(representations.values())).decode()}
-dest=repo/'app/web/icon-index.json'
+dest=repo/'site/inventory-scan/icon-index.json'
 dest.write_text(json.dumps(out,separators=(',',':'))+'\n')
 print(f"{len(representations)} verified render templates, {dest.stat().st_size} bytes")

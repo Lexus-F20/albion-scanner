@@ -1,7 +1,22 @@
-"use strict";
-document.addEventListener("itemsready", () => {
-  const bridge = window.Capacitor?.getPlatform?.() === "android" && window.Capacitor.Plugins?.AlbionInventory;
-  if (!bridge) return;
+import { recognizeInventoryRows, readReviewedInventory } from "./inventory-screenshot.js?v=1";
+
+function mountInventoryImport() {
+  const bridge = window.Capacitor?.getPlatform?.() === "android" ? window.Capacitor.Plugins?.AlbionInventory : null;
+  if (typeof Worker !== "function" || typeof createImageBitmap !== "function") return;
+  const bundle = Boolean(bridge);
+  const localOCR = new URL("../android-ocr/", import.meta.url).href;
+  const browserOCR = "https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/";
+  function ocrOptions() {
+    return bundle ? {
+      workerPath: localOCR + "worker.min.js", corePath: localOCR + "tesseract-core-lstm.wasm.js",
+      langPath: localOCR, gzip: false, workerBlobURL: false, cacheMethod: "none"
+    } : {
+      workerPath: browserOCR + "worker.min.js", corePath: "https://cdn.jsdelivr.net/npm/tesseract.js-core@6.1.2",
+      // The pinned worker selects the corresponding language data. Only the
+      // static engine/models are downloaded; canvas data stays in this tab.
+      workerBlobURL: true, cacheMethod: "write"
+    };
+  }
   const en = LANG === "en";
   const t = (ru, english) => en ? english : ru;
   const old = document.getElementById("ocr-file").closest("details");
@@ -12,12 +27,17 @@ document.addEventListener("itemsready", () => {
   // Only compile-time translations are interpolated here; OCR/user content uses textContent/value.
   panel.innerHTML = `
     <summary>${t("Импорт скриншота", "Import screenshot")}</summary>
-    <p class="muted">${t("В галерее нажми «Поделиться» → Albion Scanner или выбери файл здесь. Снимок обрабатывается на телефоне. Для распознавания иконок оставь открытой сетку сумки и не обрезай рамки ячеек.",
-      "From your gallery, tap Share → Albion Scanner, or pick a file here. Processing stays on this phone. Leave the bag grid open and include complete slots to recognize icons.")}</p>
+    <p class="muted">${bundle ? t(
+      "В галерее нажми «Поделиться» → Albion Scanner или выбери файл здесь. Снимок остаётся на устройстве.",
+      "Tap Share → Albion Scanner in the gallery, or choose a file here. The screenshot stays on this device."
+    ) : t(
+      "Выбери снимок сумки из галереи или файлов. Распознавание работает прямо в браузере: снимок не загружается на сервер.",
+      "Choose a bag screenshot from your gallery or files. Recognition runs in your browser: the image is not uploaded."
+    )}</p>
     <label>${t("Выбрать скриншот", "Choose screenshot")} <input type="file" accept="image/png,image/jpeg,image/webp"></label>
     <img hidden alt="" style="max-width:100%;max-height:40vh;object-fit:contain">
     <p role="status" aria-live="polite"></p>
-    <button class="btn ghost" type="button" data-action="icons" disabled>${t("Распознать иконки", "Recognize icons")}</button>
+    <button class="btn primary" type="button" data-action="icons" disabled>${t("Распознать иконки", "Recognize icons")}</button>
     <button class="btn ghost" type="button" data-action="scan" disabled>${t("Распознать текст", "Read text")}</button>
     <button class="btn ghost" type="button" data-action="clear">${t("Очистить снимок", "Clear screenshot")}</button>
     <section hidden data-icon-review aria-label="${t("Проверка предметов по иконкам", "Review icon matches")}">
@@ -41,7 +61,7 @@ document.addEventListener("itemsready", () => {
   switcher.className = "btn ghost";
   shortcutHint.setAttribute("role", "status");
   shortcut.append(switcher, document.createTextNode(" "), shortcutHint);
-  panel.before(shortcut);
+  if (bridge) panel.before(shortcut);
   const fileInput = panel.querySelector("input"), preview = panel.querySelector("img"),
     state = panel.querySelector("[role=status]"), draft = panel.querySelector("textarea"),
     raw = panel.querySelector("[data-raw]"), scan = panel.querySelector('[data-action="scan"]');
@@ -80,7 +100,11 @@ document.addEventListener("itemsready", () => {
   let loader;
   const loadOCR = () => loader ||= new Promise((resolve, reject) => {
     const s = document.createElement("script");
-    s.src = "./android-ocr/tesseract.min.js";
+    s.src = (bundle ? localOCR : browserOCR) + "tesseract.min.js";
+    if (!bundle) {
+      s.integrity = "sha384-r1ru3tcf6FhnCFR4B7pIFG+BhFF9LlFtz/P1y4pblWn3AGs9y3lBx5SKLNf4+rED";
+      s.crossOrigin = "anonymous";
+    }
     s.onload = resolve;
     s.onerror = () => { loader = undefined; reject(new Error("OCR assets unavailable")); s.remove(); };
     document.head.append(s);
@@ -116,11 +140,7 @@ document.addEventListener("itemsready", () => {
         const image = await boundBitmap(shot);
         await loadOCR();
         if (timedOut || current !== revision) return;
-        const path = new URL("./android-ocr/", document.baseURI).href;
-        worker = await Tesseract.createWorker(["eng", "rus"], 1, {
-          workerPath: path + "worker.min.js", corePath: path + "tesseract-core-lstm.wasm.js",
-          langPath: path, gzip: false, workerBlobURL: false, cacheMethod: "none"
-        });
+        worker = await Tesseract.createWorker(["eng", "rus"], 1, ocrOptions());
         if (timedOut || current !== revision) { void worker.terminate(); return; }
         await worker.setParameters({ tessedit_pageseg_mode: Tesseract.PSM.SPARSE_TEXT });
         const { data } = await worker.recognize(image);
@@ -250,7 +270,7 @@ document.addEventListener("itemsready", () => {
       context.drawImage(original,0,0,image.width,image.height);
       const data=context.getImageData(0,0,image.width,image.height);
       const slots=await new Promise((resolve,reject)=>{
-        worker=new Worker("./icon-worker.js");
+        worker=new Worker(new URL("./icon-worker.js?v=1", import.meta.url), { type: "module" });
         timer=setTimeout(()=>reject(Error("Icon scan timed out")),22000);
         worker.onerror=reject;
         worker.onmessage=({data})=>data.error?reject(Error("Icon index unavailable")):resolve(data.results);
@@ -298,9 +318,7 @@ document.addEventListener("itemsready", () => {
       const ocrTask=(async()=>{
         await loadOCR();
         if (current!==revision) return;
-        const path=new URL("./android-ocr/",document.baseURI).href;
-        ocr=await Tesseract.createWorker(["eng"],1,{workerPath:path+"worker.min.js",
-          corePath:path+"tesseract-core-lstm.wasm.js",langPath:path,gzip:false,workerBlobURL:false,cacheMethod:"none"});
+        ocr=await Tesseract.createWorker(["eng"],1,ocrOptions());
         if (quantityTimedOut||current!==revision) { void ocr.terminate().catch(()=>{}); return; }
         await ocr.setParameters({tessedit_pageseg_mode:Tesseract.PSM.SINGLE_LINE,tessedit_char_whitelist:"0123456789"});
         for (let i=0;i<Math.min(18,slots.length)&&current===revision;i++) {
@@ -354,8 +372,10 @@ document.addEventListener("itemsready", () => {
         "Allow Albion Scanner notifications in Android settings.");
     } finally { switcher.disabled = false; }
   };
-  updateShortcut();
-  void shortcutStatus();
+  if (bridge) {
+    updateShortcut();
+    void shortcutStatus();
+  }
   async function take() {
     try {
       const data = await bridge.take();
@@ -375,7 +395,11 @@ document.addEventListener("itemsready", () => {
       requestAnimationFrame(() => panel.scrollIntoView({ block: "start" }));
     } catch { /* the manual picker is still available */ }
   }
-  void bridge.addListener("inventoryIntent", take);
-  void take();
-  window.addEventListener("focus", () => { void take(); void shortcutStatus(); });
-});
+  if (bridge) {
+    void bridge.addListener("inventoryIntent", take);
+    void take();
+    window.addEventListener("focus", () => { void take(); void shortcutStatus(); });
+  }
+}
+if (typeof inventoryBank !== "undefined" && inventoryBank) mountInventoryImport();
+else document.addEventListener("itemsready", mountInventoryImport, { once: true });

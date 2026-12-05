@@ -59,7 +59,7 @@ const { chromium } = require("playwright");
         assert.equal(await p.locator("#inventory-transfer").evaluate(el=>el.open),false);
       }
       // Bridge the independently tested recognizer output to the real Android UI.
-      await p.route("**/icon-worker.js", route=>route.fulfill({contentType:"application/javascript",body:
+      await p.route(/\/icon-worker\.js(?:\?|$)/, route=>route.fulfill({contentType:"application/javascript",body:
         `self.onmessage=()=>self.postMessage({results:[{x:100,y:100,scale:1,tier:4,enchantment:1,quality:4,
           candidates:[{id:"T4_BAG@1",score:10}]}]})`}));
       await panel.locator('[data-action="icons"]').tap();

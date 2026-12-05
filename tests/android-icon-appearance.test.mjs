@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import matcher from "../app/web/icon-matcher.js";
+import * as matcher from "../site/inventory-scan/icon-matcher.js";
 
-const {appearance}=JSON.parse(readFileSync(new URL("../app/web/icon-index.json",import.meta.url)));
+const {appearance}=JSON.parse(readFileSync(new URL("../site/inventory-scan/icon-index.json",import.meta.url)));
 const {detectFrameAppearance,resolveIconAppearance,itemFamily}=matcher;
 const fixed=new Set(appearance.fixedQuality);
 const slot={x:26,y:27,scale:1};

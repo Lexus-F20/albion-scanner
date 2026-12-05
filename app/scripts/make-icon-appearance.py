@@ -14,7 +14,7 @@ from PIL import Image
 
 repo = Path(__file__).resolve().parents[2]
 refs, source = map(Path, sys.argv[1:3])
-index_path = repo / 'app/web/icon-index.json'
+index_path = repo / 'site/inventory-scan/icon-index.json'
 index = json.loads(index_path.read_text())
 catalog = set(json.loads((repo / 'site/items.json').read_text())) | set(index['ids'])
 base_ids = {name.split('@', 1)[0] for name in catalog}

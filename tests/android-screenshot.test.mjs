@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { recognizeInventoryRows, readReviewedInventory } from "../app/web/inventory-screenshot.js";
+import { recognizeInventoryRows, readReviewedInventory } from "../site/inventory-scan/inventory-screenshot.js";
 const items = JSON.parse(readFileSync(new URL("../site/items.json", import.meta.url), "utf8"));
 test("screenshot candidate names use RU/EN exact unambiguous matches; uncertain fields are not invented", () => {
   const bag = items.T4_METALBAR;

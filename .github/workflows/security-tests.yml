@@ -41,6 +41,7 @@ jobs:
           node tests/deal-recheck.browser.cjs
           node tests/inventory-transfer.browser.cjs
           node tests/bank-sales.browser.cjs
+          node tests/web-icon-import.browser.cjs
           node tests/android-account.browser.cjs
           npm --prefix app ci --ignore-scripts
           npm --prefix app run copy-web
