@@ -153,7 +153,7 @@ public class InventoryShortcutPlugin extends Plugin {
         NotificationManager manager = manager();
         if (!manager.areNotificationsEnabled()) { call.reject("Notifications disabled"); return; }
         boolean english = "en".equals(call.getString("lang"));
-        String label = english ? "Open inventory" : "Открыть инвентарь";
+        String label = english ? "Open personal bank" : "Открыть личный банк";
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(new NotificationChannel(CHANNEL,
                 english ? "Inventory shortcut" : "Быстрый доступ к инвентарю", NotificationManager.IMPORTANCE_LOW));

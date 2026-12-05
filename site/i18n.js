@@ -64,6 +64,11 @@ const I18N = {
   "Объединить инвентарь и дневник": "Merge inventory and gathering history",
 
   "Дневник добычи": "Gathering journal", "Сохранить оценку сессии": "Save session valuation",
+  "Личный банк": "Personal bank",
+  "Предметы в банке": "Items in the bank",
+  "Сохранить в личный банк": "Save to personal bank",
+  "Вернуть предмет": "Undo removal",
+  "Храни предметы и сравнивай, где их выгоднее продать. Для переноса на другое устройство используй синхронизацию по коду.": "Store items and compare where to sell them. Use sync by code to bring them to another device.",
   "Инвентарь": "Inventory", "Оценка инвентаря и добычи": "Inventory and gathering valuation",
   "Сравни чистую выручку от продажи в заявки. Котировки берутся с выбранного сервера.": "Compare net proceeds from selling to buy orders on the selected server.",
   "Добавить предмет": "Add item", "Время добычи, мин": "Gathering time, min", "Расходы, серебро": "Expenses, silver",

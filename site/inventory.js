@@ -37,6 +37,23 @@ const INVENTORY_BOUND_BOOKS = Object.freeze({
 });
 let inventoryCatalog = null;
 const inventoryName = id => INVENTORY_BOUND_BOOKS[id]?.[LANG === "en" ? 1 : 0] || nameOf(id);
+// Native screenshot import submits one confirmed snapshot through the same
+// validation and storage path as the bank's JSON import.
+let inventoryBank = null;
+
+function validateBankSnapshot(rows, catalog) {
+  if (!Array.isArray(rows) || !rows.length || rows.length > 100) return null;
+  const result = new Map();
+  for (const row of rows) {
+    const {id, quality, quantity} = row || {};
+    const key = id + "|" + quality;
+    if (typeof id !== "string" || !Object.hasOwn(catalog, id) || !Number.isInteger(quality) ||
+        quality < 1 || quality > 5 || !Number.isSafeInteger(quantity) || quantity < 1 ||
+        quantity > 1000000 || result.has(key)) return null;
+    result.set(key, {id, quality, quantity});
+  }
+  return result;
+}
 
 function valueInventory(lines, quotes, now, maxAgeHours, premium) {
   const maxAge = maxAgeHours * 3600000;
@@ -109,6 +126,9 @@ document.addEventListener("itemsready", () => {
   const summary = $("#inventory-summary");
   const form = $("#inventory-value-form");
   const submit = form.querySelector("button");
+  const bankSales = typeof createBankSales === "function" ? createBankSales($("#bank-sales"), {
+    readLines: () => lines.map(row => ({...row})),
+  }) : null;
   let session = null;
   const saveButton = $("#gather-save");
   function showHistory() {
@@ -182,11 +202,20 @@ document.addEventListener("itemsready", () => {
   function renderLines() {
     $("#inventory-lines").innerHTML = lines.length ? lines.map(({ id, quality, quantity }, index) =>
       `<tr><td><span class="stock-item"><img src="${icon(id, quality, 48)}" loading="lazy" width="36" height="36" alt=""><span>${esc(inventoryName(id))}<small>${tierLabel(id)}${Object.hasOwn(INVENTORY_BOUND_BOOKS,id) ? (LANG === "en" ? " · Not tradable" : " · Нельзя продать") : ""}</small></span></span></td><td>${QUALITY_RU[quality]}</td><td class="num">${fmt(quantity)}</td>
-      <td><button class="btn ghost small" type="button" data-inventory-remove="${index}">Убрать</button></td></tr>`).join("")
-      : '<tr><td colspan="4" class="muted">Список пуст.</td></tr>';
+      <td><button class="btn ghost small" type="button" data-inventory-remove="${index}" aria-label="${esc((LANG === "en" ? "Remove " : "Удалить ") + inventoryName(id))}">${LANG === "en" ? "Remove" : "Удалить"}</button></td></tr>`).join("")
+      : `<tr><td colspan="4" class="muted">${LANG === "en" ? "The bank is empty." : "Банк пуст."}</td></tr>`;
+  }
+  const bankNotice = $("#bank-notice"), bankUndo = $("#bank-undo");
+  let lastRemoved;
+  function clearBankNotice() {
+    lastRemoved = null;
+    bankNotice.textContent = "";
+    bankUndo.hidden = true;
   }
   function save() {
+    clearBankNotice();
     store.set("inventoryLines", lines);
+    bankSales?.invalidate();
     $("#inventory-transfer-save").disabled = lines.length === 0;
     invalidate();
     renderLines();
@@ -195,6 +224,19 @@ document.addEventListener("itemsready", () => {
   const exportStock = $("#inventory-transfer-save"), importStatus = $("#inventory-transfer-status");
   const importPreview = $("#inventory-transfer-preview");
   const pick = (ru, en) => LANG === "en" ? en : ru;
+  bankUndo.textContent = pick("Вернуть предмет", "Undo removal");
+  function saveSnapshot(updated) {
+    const validated = validateBankSnapshot(updated, inventoryCatalog);
+    if (!validated) return {error:"invalid"};
+    const merged = new Map(lines.map(row => [row.id + "|" + row.quality, row]));
+    for (const [key, row] of validated) merged.set(key, row);
+    if (merged.size > 100) return {error:"capacity"};
+    lines = [...merged.values()];
+    save();
+    bankNotice.textContent = pick("Позиции сохранены в личном банке.", "Items saved in the personal bank.");
+    return {ok:true,count:validated.size};
+  }
+  inventoryBank = Object.freeze({ saveSnapshot });
   $("#inventory-transfer-title").textContent = pick("Перенос инвентаря (JSON)", "Transfer inventory (JSON)");
   $("#inventory-transfer-hint").textContent = pick(
     "Подходит файл из Albion Scanner для Windows или другого устройства. Количество совпавших позиций обновится, остальные останутся. Файл не отправляется на сервер.",
@@ -222,15 +264,8 @@ document.addEventListener("itemsready", () => {
       if (read !== readGeneration) return;
       if (data?.type !== "albion-scanner-inventory" || data.version !== 1 ||
           !Array.isArray(data.items) || !data.items.length || data.items.length > 100) throw new Error("Invalid snapshot");
-      const validated = new Map();
-      for (const item of data.items) {
-        const {id, quality, quantity} = item || {};
-        const key = id + "|" + quality;
-        if (typeof id !== "string" || !Object.hasOwn(inventoryCatalog, id) || !Number.isInteger(quality) ||
-            quality < 1 || quality > 5 || !Number.isSafeInteger(quantity) || quantity < 1 ||
-            quantity > 1000000 || validated.has(key)) throw new Error("Invalid inventory line");
-        validated.set(key, {id, quality, quantity});
-      }
+      const validated = validateBankSnapshot(data.items, inventoryCatalog);
+      if (!validated) throw new Error("Invalid inventory line");
       importPending = validated;
       importPreview.replaceChildren(...[...validated.values()].map(({id, quality, quantity}) => {
         const li = document.createElement("li");
@@ -247,14 +282,10 @@ document.addEventListener("itemsready", () => {
   });
   applyImport.addEventListener("click", () => {
     if (!importPending) return;
-    const merged = new Map(lines.map(row => [row.id + "|" + row.quality, row]));
-    for (const [key, row] of importPending) merged.set(key, row);
-    if (merged.size > 100) {
-      importStatus.textContent = pick("В инвентаре не может быть больше 100 позиций.", "An inventory can contain up to 100 items.");
+    if (!saveSnapshot([...importPending.values()]).ok) {
+      importStatus.textContent = pick("В банке не может быть больше 100 позиций.", "A bank can contain up to 100 items.");
       return;
     }
-    lines = [...merged.values()];
-    save();
     transferFile.value = "";
     clearImport();
     importStatus.textContent = pick("Инвентарь обновлён.", "Inventory updated.");
@@ -312,14 +343,14 @@ document.addEventListener("itemsready", () => {
         const recognized = (match ? match[1] : line).trim();
         const candidate = recognized.toUpperCase().replace(/\s+/g, "_");
         const id = Object.hasOwn(inventoryCatalog, candidate) ? candidate : names.get(recognized.toLowerCase());
-        return id ? [id, match ? match[2] : 1, 1].join(" | ") : line.trim();
+        return id ? [id, match ? match[2] : "", Object.hasOwn(INVENTORY_BOUND_BOOKS, id) ? 1 : ""].join(" | ") : line.trim();
       }).join("\n");
       message.textContent = "Проверь названия, количество и качество.";
     } catch { message.textContent = "Распознавание недоступно. Строки можно ввести вручную."; }
     finally { button.disabled = false; if (worker) await worker.terminate(); }
   });
   $("#ocr-import").addEventListener("click", () => {
-    const next = lines.map(line => ({ ...line }));
+    const next = new Map();
     const rows = review.value.trim().split(/\r?\n/);
     const names = new Map();
     for (const [id, labels] of Object.entries(inventoryCatalog)) {
@@ -339,15 +370,12 @@ document.addEventListener("itemsready", () => {
         message.textContent = (LANG === "en" ? "Check row " : "Проверь строку ") + (i + 1);
         return;
       }
-      const existing = next.find(line => line.id === id && line.quality === quality);
-      if (existing) existing.quantity += quantity;
-      else next.push({id, quality, quantity});
+      const key = id + "|" + quality;
+      next.set(key, {id, quality, quantity: quantity + (next.get(key)?.quantity || 0)});
     }
-    if (next.length > 100 || next.some(line => line.quantity > 1000000)) {
-      message.textContent = "Максимум 100 позиций и 1 000 000 единиц на позицию."; return;
+    if (!saveSnapshot([...next.values()]).ok) {
+      message.textContent = pick("Проверь количества и лимит банка в 100 позиций.", "Check quantities and the 100-item bank limit."); return;
     }
-    lines = next;
-    save();
     review.value = "";
     message.textContent = LANG === "en" ? "Imported" : "Импорт завершён";
   });
@@ -375,11 +403,29 @@ document.addEventListener("itemsready", () => {
   $("#inventory-lines").addEventListener("click", event => {
     const button = event.target.closest("[data-inventory-remove]");
     if (!button) return;
-    lines.splice(Number(button.dataset.inventoryRemove), 1);
+    const index = Number(button.dataset.inventoryRemove);
+    const [item] = lines.splice(index, 1);
+    if (!item) return;
     save();
+    lastRemoved = {item,index};
+    bankNotice.textContent = pick("Удалён предмет: ", "Item removed: ") + inventoryName(item.id);
+    bankUndo.hidden = false;
+    bankUndo.focus({preventScroll:true});
   });
-  $("#server").addEventListener("change", invalidate);
-  document.addEventListener("premiumchange", invalidate);
+  bankUndo.addEventListener("click", () => {
+    if (!lastRemoved) return;
+    const {item,index} = lastRemoved;
+    lines.splice(index, 0, item);
+    save();
+    bankNotice.textContent = pick("Предмет возвращён в банк.", "Item restored to the bank.");
+    $("#bank-items").focus({preventScroll:true});
+  });
+  function invalidatePrices() {
+    invalidate();
+    bankSales?.invalidate();
+  }
+  $("#server").addEventListener("change", invalidatePrices);
+  document.addEventListener("premiumchange", invalidatePrices);
   form.addEventListener("input", invalidate);
   $("#fish-fee").addEventListener("input", invalidate);
   $("#fish-panel").addEventListener("toggle", invalidate);

@@ -21,16 +21,18 @@ document.addEventListener("itemsready", () => {
     <button class="btn ghost" type="button" data-action="scan" disabled>${t("Распознать текст", "Read text")}</button>
     <button class="btn ghost" type="button" data-action="clear">${t("Очистить снимок", "Clear screenshot")}</button>
     <section hidden data-icon-review aria-label="${t("Проверка предметов по иконкам", "Review icon matches")}">
-      <p class="muted">${t("Проверь предмет, количество и качество. Неизвестные позиции можно пропустить.",
-        "Check the item, quantity and quality. You can skip unknown slots.")}</p>
+      <p class="muted">${t("Проверь предмет, количество и качество. Совпадающие позиции обновятся в личном банке; остальные останутся.",
+        "Check item, quantity and quality. Matching rows in the personal bank are updated; others are kept.")}</p>
       <div data-icon-cards></div>
-      <button class="btn ghost" type="button" data-action="fill-icons">${t("Перенести выбранные в черновик", "Copy selected items to draft")}</button>
+      <button class="btn ghost" type="button" data-action="save-icons">${t("Сохранить выбранные в личный банк", "Save selected items to personal bank")}</button>
     </section>
+    <section hidden data-text-review>
     <details hidden data-raw><summary>${t("Прочитанный текст", "Recognized text")}</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
     <label>${t("Предмет или ID | количество | качество (1–5, обычное — 1)", "Item or ID | quantity | quality (1–5, normal is 1)")}
       <textarea rows="4" spellcheck="false"></textarea>
     </label>
-    <button class="btn primary" type="button" data-action="review">${t("Проверить позиции", "Review items")}</button>`;
+    <button class="btn primary" type="button" data-action="review">${t("Сохранить текстовые строки в банк", "Save text rows to bank")}</button>
+    </section>`;
   old.after(panel);
   const shortcut = document.createElement("p");
   shortcut.setAttribute("data-no-i18n", "");
@@ -44,11 +46,13 @@ document.addEventListener("itemsready", () => {
     state = panel.querySelector("[role=status]"), draft = panel.querySelector("textarea"),
     raw = panel.querySelector("[data-raw]"), scan = panel.querySelector('[data-action="scan"]');
   const iconButton = panel.querySelector('[data-action="icons"]');
-  const iconReview = panel.querySelector("[data-icon-review]");
+  const iconReview = panel.querySelector("[data-icon-review]"), textReview = panel.querySelector("[data-text-review]");
+  const saveIcons = panel.querySelector('[data-action="save-icons"]');
+  const saveText = panel.querySelector('[data-action="review"]');
   let file, previewURL, revision = 0, running = false, shown = false;
   function refreshButtons() {
     scan.disabled = iconButton.disabled = running || !file;
-    draft.disabled = running;
+    draft.disabled = saveIcons.disabled = saveText.disabled = running;
   }
 
   function select(image) {
@@ -59,7 +63,7 @@ document.addEventListener("itemsready", () => {
     raw.hidden = true;
     raw.querySelector("pre").textContent = "";
     draft.value = "";
-    iconReview.hidden = true;
+    iconReview.hidden = textReview.hidden = true;
     iconReview.querySelector("[data-icon-cards]").replaceChildren();
     const valid = image && ["image/png", "image/jpeg", "image/webp"].includes(image.type) &&
       image.size > 0 && image.size <= 12 * 1024 * 1024;
@@ -100,6 +104,8 @@ document.addEventListener("itemsready", () => {
     if (!file || running) return;
     const shot = file, current = revision;
     running = true;
+    textReview.hidden = false;
+    iconReview.hidden = true;
     refreshButtons();
     state.textContent = t("Распознаю на телефоне…", "Reading on your phone…");
     let worker, timer, timedOut = false;
@@ -175,7 +181,9 @@ document.addEventListener("itemsready", () => {
     const item = document.createElement("fieldset");
     item.className = "panel";
     const title = document.createElement("legend");
-    title.textContent = slot.tier ? "T" + slot.tier : t("Тир не прочитан", "Tier unclear");
+    title.textContent = slot.tier ? "T" + slot.tier +
+      (Number.isInteger(slot.enchantment) && slot.enchantment >= 0 ? "." + slot.enchantment : "") :
+      t("Тир не прочитан", "Tier unclear");
     const picture = crop(image,slot,-20,-20,110,110,76,76);
     picture.setAttribute("aria-label",t("Фрагмент исходного снимка", "Crop of the original screenshot"));
     const choice = document.createElement("select"), qty = document.createElement("input"), q = document.createElement("select");
@@ -192,8 +200,10 @@ document.addEventListener("itemsready", () => {
     q.add(new Option(t("Уточнить", "Choose"), ""));
     for(let n=1;n<6;n++) q.add(new Option(n+" · "+trText(QUALITY_RU[n]),String(n)));
     const setGrade = () => {
-      q.disabled = choice.disabled || Object.hasOwn(INVENTORY_BOUND_BOOKS,choice.value);
-      q.value = q.disabled && !choice.disabled ? "1" : "";
+      q.disabled = choice.disabled;
+      const guess = slot.candidates.find(c => c.id === choice.value)?.quality ||
+        (Object.hasOwn(INVENTORY_BOUND_BOOKS, choice.value) ? 1 : slot.quality);
+      q.value = choice.value && Number.isInteger(guess) && guess >= 1 && guess <= 5 ? String(guess) : "";
     };
     setGrade(); choice.onchange = setGrade;
     qty.disabled=choice.disabled;
@@ -208,11 +218,26 @@ document.addEventListener("itemsready", () => {
     return {item,choice,qty,q};
   }
 
+  function saveToPersonalBank(rows) {
+    const result = inventoryBank?.saveSnapshot(rows);
+    if (!result?.ok) {
+      state.textContent = result?.error === "capacity"
+        ? t("В личном банке не может быть больше 100 позиций.", "The personal bank can contain up to 100 items.")
+        : t("Проверь выбранные предметы и количества.", "Check the selected items and quantities.");
+      return false;
+    }
+    state.textContent = t("Позиции сохранены в личном банке.", "Items saved in the personal bank.");
+    const bank = document.getElementById("bank-items");
+    bank.scrollIntoView({block:"start"});
+    bank.focus({preventScroll:true});
+    return true;
+  }
   iconButton.onclick = async () => {
     if (!file || running) return;
     const current=revision;
     running=true; refreshButtons();
     iconReview.hidden=true;
+    textReview.hidden=true;
     state.textContent=t("Ищу ячейки и сравниваю иконки…","Finding slots and comparing icons…");
     let worker, ocr, timer, quantityTimedOut=false;
     try {
@@ -246,7 +271,7 @@ document.addEventListener("itemsready", () => {
         ? t(`Найдено ячеек: ${slots.length}. Есть варианты: ${matched}. Проверь их перед сохранением.`,
           `Detected slots: ${slots.length}. Possible matches: ${matched}. Review them before saving.`)
         : t("Ячейки найдены, но уверенных совпадений нет.","Slots detected, but no reliable matches.");
-      iconReview.querySelector('[data-action="fill-icons"]').onclick=()=>{
+      saveIcons.onclick=()=>{
         if (running) return;
         const merged=new Map();
         for (const c of cards) {
@@ -262,10 +287,11 @@ document.addEventListener("itemsready", () => {
           }
           merged.set(key,{id:c.choice.value,quality:c.q.value,amount});
         }
-        if(!merged.size) return;
-        if(draft.value.trim()&&!window.confirm(t("Заменить строки в черновике выбранными предметами?","Replace the draft with the selected items?")))return;
-        draft.value=[...merged.values()].map(({id,amount,quality})=>[id,amount,quality].join(" | ")).join("\n");
-        draft.scrollIntoView({block:"center"});
+        if(!merged.size) {
+          state.textContent=t("Выбери хотя бы один предмет.", "Select at least one item.");
+          return;
+        }
+        saveToPersonalBank([...merged.values()].map(({id,amount,quality})=>({id,quantity:amount,quality:Number(quality)})));
       };
       if (!matched) return;
       // Counts remain editable; a missing or low-confidence read stays blank.
@@ -296,7 +322,7 @@ document.addEventListener("itemsready", () => {
     }
   };
 
-  panel.querySelector('[data-action="review"]').onclick = () => {
+  saveText.onclick = () => {
     if (running) return;
     const parsed = readReviewedInventory(draft.value, inventoryCatalog);
     if (parsed.error) {
@@ -305,16 +331,7 @@ document.addEventListener("itemsready", () => {
       draft.focus();
       return;
     }
-    const transfer = document.getElementById("inventory-transfer");
-    const input = document.getElementById("inventory-transfer-file");
-    const payload = JSON.stringify({ type: "albion-scanner-inventory", version: 1, items: parsed.items });
-    const data = new DataTransfer();
-    data.items.add(new File([payload], "screenshot-inventory.json", {type:"application/json"}));
-    input.files = data.files;
-    transfer.open = true;
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-    transfer.scrollIntoView({ block: "start" });
-    state.textContent = t("Подтверди обновление позиций в блоке ниже.", "Confirm the update in the section below.");
+    if (saveToPersonalBank(parsed.items)) draft.value = "";
   };
 
   function updateShortcut() {

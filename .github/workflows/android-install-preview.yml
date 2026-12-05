@@ -70,7 +70,7 @@ jobs:
           grep -F "targetSdkVersion:'35'" "$RUNNER_TEMP/android-badging.txt"
           grep -F "launchable-activity: name='app.albionscanner.trade.MainActivity'" "$RUNNER_TEMP/android-badging.txt"
           unzip -p "$apk" assets/public/index.html >"$RUNNER_TEMP/app-index.html"
-          grep -q 'inventory.js?v=inventory-icons-1' "$RUNNER_TEMP/app-index.html"
+          grep -q 'inventory.js?v=personal-bank-1' "$RUNNER_TEMP/app-index.html"
           grep -q 'android-account-nav.js?v=1' "$RUNNER_TEMP/app-index.html"
           grep -q 'android-inventory.js' "$RUNNER_TEMP/app-index.html"
           unzip -Z1 "$apk" >"$RUNNER_TEMP/apk-entries.txt"
