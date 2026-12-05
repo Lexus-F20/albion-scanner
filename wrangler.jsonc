@@ -4,6 +4,12 @@
   "name": "albion-scanner",
   "main": "worker/index.js",
   "compatibility_date": "2025-09-01",
+  // Console diagnostics only. Do not retain general request invocation logs or traces.
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "invocation_logs": false, "head_sampling_rate": 1 },
+    "traces": { "enabled": false }
+  },
   "assets": {
     "directory": "./site",
     "binding": "ASSETS",
