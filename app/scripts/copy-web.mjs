@@ -29,11 +29,3 @@ for (const lang of ["eng", "rus"]) {
   writeFileSync(resolve(assets, `${lang}.traineddata`), gunzipSync(readFileSync(source)));
   cpSync(resolve(deps, `@tesseract.js-data/${lang}/README.md`), resolve(assets, `README-${lang}.txt`));
 }
-for (const name of ["inventory-screenshot.js", "android-inventory.js", "icon-index.json", "icon-matcher.js", "icon-worker.js"]) {
-  cpSync(resolve(root, "web", name), resolve(dst, name));
-}
-const index = resolve(dst, "index.html");
-const html = readFileSync(index, "utf8");
-const inventory = /(<script defer src="inventory\.js\?[^"]+"><\/script>)/;
-if (!inventory.test(html)) throw new Error("Inventory script marker missing");
-writeFileSync(index, html.replace(inventory, '$1\n<script defer src="inventory-screenshot.js"></script>\n<script defer src="android-inventory.js"></script>'));

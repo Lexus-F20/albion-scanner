@@ -265,4 +265,4 @@ function detectInventoryIcons(source,index,catalogIds){
   });
 }
 
-if(typeof module!=="undefined"&&module.exports)module.exports={itemFamily,readIconIndex,guessIconSlots,rankIcon,detectFrameAppearance,resolveIconAppearance,detectInventoryIcons};
+export {itemFamily,readIconIndex,guessIconSlots,rankIcon,detectFrameAppearance,resolveIconAppearance,detectInventoryIcons};

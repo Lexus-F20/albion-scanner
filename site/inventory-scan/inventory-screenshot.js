@@ -60,5 +60,4 @@ function readReviewedInventory(text, catalog) {
   return { items: result };
 }
 
-if (typeof module !== "undefined" && module.exports)
-  module.exports = { recognizeInventoryRows, readReviewedInventory };
+export { recognizeInventoryRows, readReviewedInventory };
