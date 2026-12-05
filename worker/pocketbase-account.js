@@ -69,20 +69,35 @@ export async function handlePocketBase(request, env, url, outbound) {
   const isSession = route === "/api/account/session" && request.method === "GET";
   if (!email) return isSession ? json({ configured: false, user: null }) : json({ error: "Вход не настроен." }, 404);
 
-  const call = (path, body, extra) => outbound(new URL(path, AUTH), {
-    method: "POST",
-    headers: {
-      "CF-Access-Client-Id": env.PB_ACCESS_ID,
-      "CF-Access-Client-Secret": env.PB_ACCESS_SECRET,
-      "Content-Type": "application/json",
-      "Accept": "application/json",
-      ...extra,
-    },
-    body: JSON.stringify(body),
-    redirect: "error",
-    signal: AbortSignal.timeout(TIMEOUT),
-  });
-  const obj = async key => env.ACCOUNT_SESSIONS.get(env.ACCOUNT_SESSIONS.idFromName(await hash(key)));
+  // Opt-in HTTP status and stage only; never log addresses, URLs, request/response
+  // bodies, cookies, credentials, or raw exceptions (which may contain them).
+  const diag = (stage, status = 0) => {
+    if (env.PB_AUTH_DIAGNOSTICS === "true") console.info("albion-pb-diagnostic", stage, status);
+  };
+  let stage = "request";
+  const call = async (path, body, extra) => {
+    stage = "upstream-fetch";
+    const response = await outbound(new URL(path, AUTH), {
+      method: "POST",
+      headers: {
+        "CF-Access-Client-Id": env.PB_ACCESS_ID,
+        "CF-Access-Client-Secret": env.PB_ACCESS_SECRET,
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        ...extra,
+      },
+      body: JSON.stringify(body),
+      redirect: "error",
+      signal: AbortSignal.timeout(TIMEOUT),
+    });
+    diag("upstream-http", response.status);
+    stage = "upstream-response";
+    return response;
+  };
+  const obj = async key => {
+    stage = "session-store";
+    return env.ACCOUNT_SESSIONS.get(env.ACCOUNT_SESSIONS.idFromName(await hash(key)));
+  };
   const sid = sessionCookie(request);
   const session = user => json({ configured: true, mode: "pocketbase", user });
   const loginError = () => json({ error: "Не удалось войти. Проверь почту, пароль и ссылку подтверждения." }, 401);
@@ -160,6 +175,7 @@ export async function handlePocketBase(request, env, url, outbound) {
     const remote = await call(USERS + "request-password-reset", { email });
     return remote.status === 204 ? json({ ok: true }) : unavail();
   } catch {
+    diag(stage);
     return unavail();
   }
 }
