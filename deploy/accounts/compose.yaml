@@ -1,0 +1,66 @@
+services:
+  database:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${PG_ADMIN_PASSWORD:?Set PG_ADMIN_PASSWORD}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./init-db.sh:/docker-entrypoint-initdb.d/10-albion-auth.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "keycloak"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+    networks: [database]
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start", "--import-realm"]
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://database:5432/keycloak
+      KC_DB_USERNAME: albion_auth
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD}
+      KC_HOSTNAME: https://login.albionscan.online
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_NAME:?Set KEYCLOAK_ADMIN_NAME}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD}
+      ALBION_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?Set KEYCLOAK_CLIENT_SECRET}
+      ALBION_SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST}
+      ALBION_SMTP_PORT: ${SMTP_PORT:-587}
+      ALBION_SMTP_FROM: ${SMTP_FROM:?Set SMTP_FROM}
+      ALBION_SMTP_USER: ${SMTP_USER:?Set SMTP_USER}
+      ALBION_SMTP_PASSWORD: ${SMTP_PASSWORD:?Set SMTP_PASSWORD}
+      ALBION_SMTP_SSL: ${SMTP_SSL:-false}
+      ALBION_SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+    volumes:
+      - ./albion-scanner-realm.json:/opt/keycloak/data/import/albion-scanner-realm.json:ro
+    networks: [auth, database]
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [auth]
+
+networks:
+  auth: {}
+  database:
+    internal: true
+volumes:
+  pg_data:
+  caddy_data:
+  caddy_config:

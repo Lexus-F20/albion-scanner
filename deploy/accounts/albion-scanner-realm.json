@@ -1,0 +1,50 @@
+{
+  "realm": "albion-scanner",
+  "displayName": "Albion Scanner",
+  "enabled": true,
+  "sslRequired": "all",
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "editUsernameAllowed": false,
+  "verifyEmail": true,
+  "resetPasswordAllowed": true,
+  "rememberMe": false,
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 6,
+  "passwordPolicy": "length(12)",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["ru", "en"],
+  "defaultLocale": "ru",
+  "smtpServer": {
+    "host": "${ALBION_SMTP_HOST}",
+    "port": "${ALBION_SMTP_PORT}",
+    "from": "${ALBION_SMTP_FROM}",
+    "fromDisplayName": "Albion Scanner",
+    "auth": "true",
+    "user": "${ALBION_SMTP_USER}",
+    "password": "${ALBION_SMTP_PASSWORD}",
+    "ssl": "${ALBION_SMTP_SSL}",
+    "starttls": "${ALBION_SMTP_STARTTLS}"
+  },
+  "clients": [
+    {
+      "clientId": "albion-scanner-web",
+      "name": "Albion Scanner",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${ALBION_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["https://albionscan.online/api/account/callback"],
+      "defaultClientScopes": ["email"],
+      "attributes": { "pkce.code.challenge.method": "S256", "id.token.signed.response.alg": "RS256" }
+    }
+  ]
+}

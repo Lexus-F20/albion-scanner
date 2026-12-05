@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { ACCOUNT_ORIGIN, handleAccount } from "../worker/accounts.js";
 
-const issuer = "https://example.eu.auth0.com/";
-const clientId = "fake_test_client_2026";
+const issuer = "https://login.albionscan.online/realms/albion-scanner";
+const clientId = "albion-scanner-web";
 const audience = clientId;
 const TX = "__Host-albion_oidc", SID = "__Host-albion_sid";
 const { privateKey, publicKey } = await generateKeyPair("RS256", { extractable: true });
@@ -13,8 +13,7 @@ const jwks = createLocalJWKSet({ keys: [{ ...await exportJWK(publicKey), alg: "R
 function setup(extraEnv = {}) {
   const rows = new Map(), writes = [];
   const env = {
-    AUTH0_DOMAIN: "example.eu.auth0.com", AUTH0_CLIENT_ID: clientId,
-    AUTH0_CLIENT_SECRET: "test_credentials_never_used_live", AUTH0_GOOGLE_ENABLED: "true",
+    ACCOUNT_ENABLED: "true", KEYCLOAK_CLIENT_SECRET: "test_credentials_never_used_live",
     ACCOUNT_SESSIONS: { idFromName: id => id, get: id => ({
       create: async row => { rows.set(id, row); writes.push(id); },
       read: async realm => {
@@ -36,22 +35,20 @@ function readCookie(response, name) {
   return response.headers.getSetCookie().find(x => x.startsWith(name + "="))?.split(";")[0];
 }
 function callback(make, state, cookie, opts) {
-  return make("callback?" + new URLSearchParams({ state, code: "demo-auth0-code" }), { headers: { Cookie: cookie } }, ACCOUNT_ORIGIN, opts);
+  return make("callback?" + new URLSearchParams({ state, code: "demo-keycloak-code" }), { headers: { Cookie: cookie } }, ACCOUNT_ORIGIN, opts);
 }
 
-test("login, signup and Google use fixed callbacks, one-time state and S256", async () => {
+test("login, signup and recovery use fixed callbacks, one-time state and S256", async () => {
   const { make } = setup();
   const states = new Set();
-  for (const mode of ["login", "signup", "google", "reset"]) {
+  for (const mode of ["login", "signup", "reset"]) {
     const start = await make("start?mode=" + mode + "&returnTo=https://false.example");
     assert.equal(start.status, 303);
     const url = new URL(start.headers.get("Location"));
-    assert.equal(url.origin + "/", issuer);
-    assert.equal(url.pathname, "/authorize");
+    assert.equal(url.origin + url.pathname, issuer + "/protocol/openid-connect/" + (mode === "reset" ? "forgot-credentials" : "auth"));
     assert.equal(url.searchParams.get("redirect_uri"), ACCOUNT_ORIGIN + "/api/account/callback");
     assert.equal(url.searchParams.get("scope"), "openid email");
-    assert.equal(url.searchParams.get("connection"), mode === "google" ? "google-oauth2" : "Username-Password-Authentication");
-    assert.equal(url.searchParams.get("screen_hint"), mode === "signup" ? "signup" : null);
+    assert.equal(url.searchParams.get("prompt"), mode === "signup" ? "create" : "login");
     assert.equal(url.searchParams.get("code_challenge_method"), "S256");
     assert.match(url.searchParams.get("code_challenge"), /^[\w-]{43}$/);
     states.add(url.searchParams.get("state"));
@@ -59,20 +56,20 @@ test("login, signup and Google use fixed callbacks, one-time state and S256", as
     assert.match(cookie, /^__Host-albion_oidc=.*; Path=\/; Max-Age=600; Secure; HttpOnly; SameSite=Lax$/);
     assert.ok(!cookie.includes("Domain="));
   }
-  assert.equal(states.size, 4);
+  assert.equal(states.size, 3);
   assert.equal((await make("start?mode=bad")).status, 400);
-  assert.equal((await setup({AUTH0_GOOGLE_ENABLED:"false"}).make("start?mode=google")).status, 400);
+  assert.equal((await make("start?mode=google")).status, 400);
 });
 
 test("preview, old host, and incomplete or invalid config are always disabled", async () => {
   const { make } = setup();
   for (const base of ["https://preview.example", "https://albion-scanner.alexromanov432.workers.dev", "http://albionscan.online"]) {
     const response = await make("session", undefined, base);
-    assert.deepEqual(await response.json(), { configured: false, google: false, user: null });
+    assert.deepEqual(await response.json(), { configured: false, user: null });
     assert.equal(response.headers.get("Cache-Control"), "no-store");
     assert.equal((await make("start?mode=login", undefined, base)).status, 404);
   }
-  for (const vars of [{ AUTH0_CLIENT_SECRET: "" }, { AUTH0_DOMAIN: "example.auth0.com.invalid" }]) {
+  for (const vars of [{ KEYCLOAK_CLIENT_SECRET: "" }, { ACCOUNT_ENABLED: "false" }, { ACCOUNT_ENABLED: "", AUTH0_CLIENT_SECRET: "unused_legacy_placeholder" }]) {
     assert.equal((await (await setup(vars).make("session")).json()).configured, false);
   }
 });
@@ -89,6 +86,7 @@ test("invalid, duplicate, or expired OAuth state never reaches the provider", as
     ["state=other&code=demo", tx], ["state="+state+"&code=demo", ""],
     ["state="+state+"&state="+state+"&code=demo", tx],
     ["state="+state+"&code=demo&code=demo", tx],
+    ["state="+state+"&code=demo&iss=https://foreign.example", tx],
     ["state="+state+"&code=demo", old],
     ["state="+state+"&code=demo", tx+"; "+tx],
   ]) {
@@ -112,12 +110,12 @@ async function complete(make, overrides = {}) {
       request = [target, options];
       const idToken = await new SignJWT({ nonce, email: "reader@example.test", email_verified: true, ...overrides })
         .setProtectedHeader({ alg: "RS256", kid: "test-key" })
-        .setIssuer(issuer).setAudience(audience).setIssuedAt().setExpirationTime("5m").setSubject("auth0|test-reader")
+        .setIssuer(issuer).setAudience(audience).setIssuedAt().setExpirationTime("5m").setSubject("test-reader")
         .sign(privateKey);
       return Response.json({ id_token: idToken, access_token: "do-not-store" });
     },
   });
-  assert.equal(request[0].href, issuer + "oauth/token");
+  assert.equal(request[0].href, issuer + "/protocol/openid-connect/token");
   assert.equal(request[1].redirect, "error");
   assert.equal(request[1].body.get("code_verifier"), tx.split(".")[2]);
   return response;
