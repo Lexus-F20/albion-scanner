@@ -32,11 +32,11 @@ if [[ "$pkg" == app.albionscanner.trade.mobile ]]; then
     cat "$dest" >&2
     return 1
   }
-  find_text 'text="(Войти|Sign in)"' "$RUNNER_TEMP/albion-android-account.xml"
+  find_text '(text|content-desc)="(Войти|Sign in)"' "$RUNNER_TEMP/albion-android-account.xml"
   read -r x y < <(python3 - "$RUNNER_TEMP/albion-android-account.xml" <<'PYTHON'
 import re,sys,xml.etree.ElementTree as ET
 for el in ET.parse(sys.argv[1]).iter("node"):
-    if el.get("text") in ("Войти","Sign in"):
+    if any(el.get(attr) in ("Войти","Sign in") for attr in ("text","content-desc")):
         x1,y1,x2,y2 = map(int,re.findall(r"\d+",el.attrib["bounds"]))
         print((x1+x2)//2,(y1+y2)//2)
         break

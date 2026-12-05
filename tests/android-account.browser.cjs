@@ -13,14 +13,13 @@ const { chromium } = require("playwright");
     window.testAccount = {ready:false, opens:[], resets:0};
     localStorage.inventoryLines = JSON.stringify([{id:"T4_BAG",quality:1,quantity:8}]);
     window.Capacitor = {
-      getPlatform: () => "android", isPluginAvailable: name => name === "AlbionAccount",
-      registerPlugin: () => ({
+      getPlatform: () => "android", Plugins: {AlbionAccount: {
         prepare: async () => ({code:"ABCDEF12"}),
         begin: async ({lang}) => { testAccount.opens.push(lang); },
         check: async () => ({state:testAccount.ready?"ready":"login"}),
         signOut: async () => { testAccount.ready=false; testAccount.resets++; },
         openPortal: async () => {testAccount.opens.push("portal");},
-      }),
+      }},
     };
    });
    await page.goto(base + (en ? "/?lang=en#inventory" : "/?lang=ru#inventory"));

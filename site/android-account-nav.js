@@ -1,8 +1,10 @@
 (() => {
   "use strict";
   const cap = window.Capacitor;
-  if (cap?.getPlatform?.() !== "android" || !cap.isPluginAvailable?.("AlbionAccount")) return;
-  const client = cap.registerPlugin("AlbionAccount");
+  if (cap?.getPlatform?.() !== "android") return;
+  // This app loads the Android bridge directly without bundling @capacitor/core.
+  const client = cap.Plugins?.AlbionAccount;
+  if (!client || typeof client.prepare !== "function") return;
   const en = LANG === "en";
   const lang = en ? "en" : "ru";
   const t = (ru, english) => en ? english : ru;
