@@ -29,3 +29,9 @@ app/android/app/src/main/assets/public/
 .env*
 
 /deploy/accounts/auth.env
+
+# Windows companion build inputs and outputs
+/desktop/windows/payload/aodp-installer.exe
+/desktop/windows/payload/items.json
+/desktop/windows/payload/LICENSE-AODP
+/desktop/windows/dist/

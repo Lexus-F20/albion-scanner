@@ -143,9 +143,90 @@ document.addEventListener("itemsready", () => {
   }
   function save() {
     store.set("inventoryLines", lines);
+    $("#inventory-transfer-save").disabled = lines.length === 0;
     invalidate();
     renderLines();
   }
+  const transferFile = $("#inventory-transfer-file"), applyImport = $("#inventory-transfer-apply");
+  const exportStock = $("#inventory-transfer-save"), importStatus = $("#inventory-transfer-status");
+  const importPreview = $("#inventory-transfer-preview");
+  const pick = (ru, en) => LANG === "en" ? en : ru;
+  $("#inventory-transfer-title").textContent = pick("Перенос инвентаря (JSON)", "Transfer inventory (JSON)");
+  $("#inventory-transfer-hint").textContent = pick(
+    "Подходит файл из Albion Scanner для Windows или другого устройства. Количество совпавших позиций обновится, остальные останутся. Файл не отправляется на сервер.",
+    "Use a file from Albion Scanner for Windows or another device. Matching quantities are updated and other items are kept. The file stays on this device.");
+  $("#inventory-transfer-label").textContent = pick("Открыть файл инвентаря", "Open inventory file");
+  applyImport.textContent = pick("Обновить позиции из файла", "Update items from file");
+  exportStock.textContent = pick("Скачать мой инвентарь", "Download my inventory");
+  exportStock.disabled = lines.length === 0;
+  let importPending, readGeneration = 0;
+  const clearImport = () => {
+    importPending = null;
+    applyImport.disabled = true;
+    importPreview.hidden = true;
+    importPreview.replaceChildren();
+    importStatus.textContent = "";
+  };
+  transferFile.addEventListener("change", async () => {
+    const read = ++readGeneration;
+    clearImport();
+    const file = transferFile.files[0];
+    if (!file) return;
+    try {
+      if (file.size > 32768) throw new Error("Too large");
+      const data = JSON.parse(await file.text());
+      if (read !== readGeneration) return;
+      if (data?.type !== "albion-scanner-inventory" || data.version !== 1 ||
+          !Array.isArray(data.items) || !data.items.length || data.items.length > 100) throw new Error("Invalid snapshot");
+      const validated = new Map();
+      for (const item of data.items) {
+        const {id, quality, quantity} = item || {};
+        const key = id + "|" + quality;
+        if (typeof id !== "string" || !Object.hasOwn(ITEMS, id) || !Number.isInteger(quality) ||
+            quality < 1 || quality > 5 || !Number.isSafeInteger(quantity) || quantity < 1 ||
+            quantity > 1000000 || validated.has(key)) throw new Error("Invalid inventory line");
+        validated.set(key, {id, quality, quantity});
+      }
+      importPending = validated;
+      importPreview.replaceChildren(...[...validated.values()].map(({id, quality, quantity}) => {
+        const li = document.createElement("li");
+        li.textContent = `${nameOf(id)} · ${trText(QUALITY_RU[quality])} · × ${fmt(quantity)}`;
+        return li;
+      }));
+      importPreview.hidden = false;
+      importStatus.textContent = pick("Проверь позиции перед импортом.", "Review the items before importing.");
+      applyImport.disabled = false;
+    } catch {
+      if (read !== readGeneration) return;
+      importStatus.textContent = pick("Не удалось прочитать файл инвентаря Albion Scanner.", "Could not read the Albion Scanner inventory file.");
+    }
+  });
+  applyImport.addEventListener("click", () => {
+    if (!importPending) return;
+    const merged = new Map(lines.map(row => [row.id + "|" + row.quality, row]));
+    for (const [key, row] of importPending) merged.set(key, row);
+    if (merged.size > 100) {
+      importStatus.textContent = pick("В инвентаре не может быть больше 100 позиций.", "An inventory can contain up to 100 items.");
+      return;
+    }
+    lines = [...merged.values()];
+    save();
+    transferFile.value = "";
+    clearImport();
+    importStatus.textContent = pick("Инвентарь обновлён.", "Inventory updated.");
+  });
+  exportStock.addEventListener("click", () => {
+    if (!lines.length) return;
+    const payload = JSON.stringify({type:"albion-scanner-inventory", version:1, items:lines}, null, 2);
+    const url = URL.createObjectURL(new Blob([payload], {type:"application/json"}));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "albion-inventory.json";
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  });
   const review = $("#ocr-review"), message = $("#ocr-status");
   const preview = $("#ocr-preview");
   $("#ocr-file").addEventListener("change", event => {

@@ -845,6 +845,16 @@
           <textarea id="ocr-review" rows="5"></textarea></label>
         <button type="button" class="btn primary" id="ocr-import">Подтвердить импорт</button>
       </details>
+      <details class="tool-details" id="inventory-transfer" data-no-i18n>
+        <summary id="inventory-transfer-title">Перенос инвентаря (JSON)</summary>
+        <p id="inventory-transfer-hint" class="muted"></p>
+        <label for="inventory-transfer-file" id="inventory-transfer-label">Открыть файл инвентаря</label>
+        <input type="file" id="inventory-transfer-file" accept=".json,application/json">
+        <p id="inventory-transfer-status" role="status"></p>
+        <ul id="inventory-transfer-preview" hidden></ul>
+        <button type="button" class="btn primary" id="inventory-transfer-apply" disabled>Обновить позиции из файла</button>
+        <button type="button" class="btn ghost" id="inventory-transfer-save" disabled>Скачать мой инвентарь</button>
+      </details>
       <form id="inventory-form" class="watch-form">
         <div class="field"><label for="inventory-search">Предмет</label>
           <div class="combo"><input id="inventory-search" type="search" autocomplete="off" required
@@ -980,7 +990,7 @@
 <script defer src="account.js"></script>
 <script defer src="account-nav.js?v=1"></script>
 <script defer src="dashboard.js?v=terminal-1"></script>
-<script defer src="inventory.js"></script>
+<script defer src="inventory.js?v=inventory-transfer-1"></script>
 <dialog id="dealRecheck" aria-labelledby="dealRecheckTitle">
   <h2 id="dealRecheckTitle"></h2>
   <p id="dealRecheckRoute" class="muted"></p>
