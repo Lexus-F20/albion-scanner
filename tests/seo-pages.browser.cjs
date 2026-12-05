@@ -20,7 +20,19 @@ const { chromium } = require("playwright");
       await narrow(path);
     }
 
-    await page.goto(base + "/");
+    for (const lang of ["ru", "en"]) {
+      await page.goto(base + "/?lang=" + lang);
+      const nav = page.locator(".home-section-links");
+      await nav.waitFor();
+      const links = await nav.locator("a").evaluateAll(anchors => anchors.map(a => [a.getAttribute("href"), a.textContent]));
+      assert.deepEqual(links.map(([href]) => href), ["market","black-market","routes","inventory"].map(slug => (lang === "en" ? "/en/" : "/") + slug + "/"));
+      assert.ok(links.every(([, label]) => /[А-Яа-яЁё]/.test(label) === (lang === "ru")));
+      await narrow(lang + " home shortcuts");
+      await nav.locator("a").last().tap();
+      await page.waitForURL(base + (lang === "en" ? "/en/inventory/" : "/inventory/"));
+    }
+
+    await page.goto(base + "/?lang=ru");
     await page.evaluate(() => localStorage.setItem("craftSubtab", JSON.stringify("journals")));
     for (const [path, tab] of [["/farming/", "farm"], ["/enchanting/", "enchant"], ["/craft/", "craft"]]) {
       await page.goto(base + path);

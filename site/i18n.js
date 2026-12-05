@@ -86,6 +86,8 @@ const I18N = {
   "Вернуться к обычному сканированию": "Return to the regular scanner",
   "Лучшие свежие цены": "Best recent quotes", "Обновить котировки": "Refresh quotes", "Цены по городам": "Prices by city",
   "Котировки показаны отдельно. Цена продажи указана до налогов, это не чистая прибыль.": "Quotes are shown separately. The sale price is before tax, not net profit.",
+  "цены и торговля в Albion Online": "Albion Online prices and trading",
+  "Основные разделы": "Explore Albion Scanner", "Торговые маршруты": "Trade Routes", "Оценка инвентаря": "Inventory Valuation",
   "Обзор рынка": "Market overview", "Быстрая навигация": "Quick navigation", "Быстрые действия": "Shortcuts",
   "Рейсы": "Trips", "Ещё": "More", "Действия": "Actions", "Подробности сканирования": "Scan details",
   "Рынок, производство и личный капитал в одном месте.": "Market, crafting and personal finances in one place.",
@@ -468,6 +470,9 @@ function initI18n() {
   if (LANG !== "en") return;
   document.documentElement.lang = "en";
   document.title = trText(document.title);
+  for (const link of document.querySelectorAll(".home-section-links a[data-en-href]")) {
+    link.setAttribute("href", link.dataset.enHref);
+  }
   trNode(document.body);
   new MutationObserver(muts => {
     for (const m of muts) {

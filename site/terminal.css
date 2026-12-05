@@ -38,6 +38,10 @@
   display: flex; gap: .6rem; min-height: 58px; align-items: center; justify-content: center; text-align: center;
   color: var(--text); text-decoration: none; font-weight: 650; padding: 8px; overflow-wrap: anywhere;
 }
+.home-section-links { padding: .8rem 1rem; margin-bottom: 1.15rem; }
+.home-section-links h2 { font-size: .95rem; margin: 0 0 .25rem; }
+.home-section-links ul { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 8rem),1fr)); gap: .15rem 1rem; padding: 0; margin: 0; list-style: none; }
+.home-section-links a { display: flex; align-items: center; min-height: 44px; font-size: .88rem; text-decoration: underline; text-underline-offset: .2em; }
 .dashboard-shortcuts a .terminal-icon { color: var(--accent); }
 .dashboard-shortcuts a:hover, .dashboard-shortcuts a:focus-visible { border-color: var(--accent); }
 .terminal-overview-head { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: .55rem 0; align-items: baseline; justify-content: space-between; }
