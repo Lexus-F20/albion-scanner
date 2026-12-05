@@ -171,3 +171,19 @@ test('localized route and Black Market guides pair with the Russian pages and li
     }
   }
 });
+
+test('both market hubs offer a visible, crawlable explanation next to their quick price check', async () => {
+  const home = await read('site/index.html');
+  assert.match(home, /href="\/en\/market\/" lang="en" hreflang="en"/);
+  for (const [path, heading, cutoff] of [
+    ['/market/', 'Быстрая проверка рыночных цен', '6 часов'],
+    ['/en/market/', 'Quick market price check', '6 hours'],
+  ]) {
+    const html = await read('site' + path + 'index.html');
+    assert.ok(html.includes('>' + heading + '</h2>'), path);
+    assert.ok(html.includes(cutoff), path);
+    assert.match(html, /href="\/\?lang=(ru|en)#prices\/T4_BAG\/1\/europe" id="market-preview-details"/);
+    assert.ok(html.indexOf('src="/price-summary.js"') < html.indexOf('src="/market-preview.js"'));
+    assert.match(html, /<section class="panel" id="market-preview"/);
+  }
+});

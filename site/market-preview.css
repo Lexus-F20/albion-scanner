@@ -1,0 +1,14 @@
+.market-preview-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .5rem;
+  margin-block: 1rem;
+}
+.market-preview-controls label { display: grid; flex: 1 1 8rem; gap: .25rem; min-width: 0; }
+.market-preview-controls select, .market-preview-controls button { min-height: 44px; }
+.market-preview-controls select { max-width: 100%; }
+.market-preview-table { table-layout: fixed; }
+.market-preview-table :is(th, td) { padding: .5rem .35rem; white-space: normal; overflow-wrap: anywhere; }
+.market-preview-table tbody th { background: transparent; position: static; text-transform: none; letter-spacing: 0; color: var(--text); }
+.market-preview-time { display: block; font-size: .75rem; }

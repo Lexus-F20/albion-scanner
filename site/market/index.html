@@ -1,18 +1,36 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Albion Market: цены по городам — Albion Scanner</title>
-<meta name="description" content="Маркет Albion Online на русском: сравни цены покупки и продажи по городам, проверь время обновления и рассчитай прибыль рейса в Albion Scanner.">
+<meta name="description" content="Цены рынка Albion Online по городам. Быстро сравни лоты продавцов, заявки покупателей и время котировок на серверах Европы, Америки и Азии.">
 <link rel="canonical" href="https://albionscan.online/market/">
 <link rel="alternate" hreflang="ru" href="https://albionscan.online/market/">
 <link rel="alternate" hreflang="en" href="https://albionscan.online/en/market/">
-<meta property="og:type" content="website"><meta property="og:title" content="Albion Market: цены по городам — Albion Scanner"><meta property="og:description" content="Маркет Albion Online на русском: сравни цены покупки и продажи по городам, проверь время обновления и рассчитай прибыль рейса в Albion Scanner.">
+<meta property="og:type" content="website"><meta property="og:title" content="Albion Market: цены по городам — Albion Scanner"><meta property="og:description" content="Цены рынка Albion Online по городам. Быстро сравни лоты продавцов, заявки покупателей и время котировок на серверах Европы, Америки и Азии.">
 <meta property="og:url" content="https://albionscan.online/market/"><meta property="og:image" content="https://albionscan.online/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="/style.css"></head><body>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/market-preview.css">
+<script defer src="/price-summary.js"></script><script defer src="/market-preview.js"></script></head><body>
 <header class="wrap seo-header"><a href="/">Albion Scanner</a> · <a href="/en/market/" hreflang="en" lang="en">English</a></header>
 <main class="wrap seo-landing"><article class="panel"><h1>Рынок Albion Online: цены покупки и продажи</h1><p>Альбион маркет на русском: найди, где дешевле купить предмет или выгоднее его продать. Albion Scanner показывает цены по городам на серверах Европы, Америки и Азии и время, когда их видели в игре. Это независимый фанатский инструмент.</p>
 <a class="btn primary seo-cta" href="/#prices">Открыть сканер цен Albion Online</a>
 <p>Попробуй на сумке T4.0: <a href="/#prices/T4_BAG/1/europe">Европа</a> · <a href="/#prices/T4_BAG/1/west">Америка</a> · <a href="/#prices/T4_BAG/1/east">Азия</a>.</p></article>
+<section class="panel" id="market-preview" aria-labelledby="market-preview-heading">
+<h2 id="market-preview-heading">Быстрая проверка рыночных цен</h2>
+<p>Сравни цены в Bridgewatch, Caerleon, Fort Sterling, Lymhurst, Martlock, Thetford и Brecilien прямо на этой странице. Для быстрого просмотра доступны три предмета T4.0 обычного качества.</p>
+<form class="market-preview-controls" id="market-preview-form" hidden>
+<label>Сервер<select id="market-preview-server"><option value="europe">Европа</option><option value="west">Америка</option><option value="east">Азия</option></select></label>
+<label>Предмет<select id="market-preview-item"><option value="T4_BAG">Сумка (знаток)</option><option value="T4_METALBAR">Слиток стали</option><option value="T4_MOUNT_HORSE">Ездовая лошадь (знаток)</option></select></label>
+<button class="btn primary" type="submit" id="market-preview-load">Показать цены</button>
+</form>
+<p id="market-preview-status" role="status"></p>
+<div class="table-wrap flat" id="market-preview-results" hidden>
+<table class="market-preview-table" aria-describedby="market-preview-note">
+<thead><tr><th scope="col">Город</th><th scope="col">Купить сейчас</th><th scope="col">Продать сейчас</th></tr></thead><tbody></tbody>
+</table></div>
+<p class="muted" id="market-preview-note">«Купить сейчас» — самый дешёвый лот продавца. «Продать сейчас» — лучшая заявка покупателя до налога. Котировки старше 6 часов отмечены как устаревшие; отсутствие даты или цены не означает, что товара нет в игре.</p>
+<p><a href="/?lang=ru#prices/T4_BAG/1/europe" id="market-preview-details">Открыть график цен и поиск других предметов</a></p>
+</section>
 <section class="panel"><h2>Как сравнить цены покупки и продажи</h2>
 <ol>
 <li><strong>Выбери сервер и предмет.</strong> Сравнивай один и тот же тир, зачарование и качество. На разных серверах свой рынок.</li>
