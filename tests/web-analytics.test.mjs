@@ -8,6 +8,7 @@ const src = (await read('worker/index.js')).replace(
   'const handleApi = () => Response.json({ok:true}); const Store = class {};',
 ).replace('import { handleAccount } from "./accounts.js";', 'const handleAccount = () => Response.json({configured:false});')
   .replace('import { handleAndroid, handleDesktop } from "./desktop.js";', 'const handleDesktop = () => Response.json({}); const handleAndroid = handleDesktop;')
+  .replace('import { handleInstallers } from "./installers.js";', 'const handleInstallers = () => new Response(null, {status:403});')
   .replace('import { AccountSession } from "./account-session.js";', 'const AccountSession = class {};');
 const { default: worker } = await import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
 const origin = 'https://albion-scanner.alexromanov432.workers.dev';

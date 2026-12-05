@@ -4,6 +4,7 @@
  */
 import { handleApi, Store } from "./store.js";
 import { handleAndroid, handleDesktop } from "./desktop.js";
+import { handleInstallers } from "./installers.js";
 import { handleAccount } from "./accounts.js";
 import { AccountSession } from "./account-session.js";
 export { Store, AccountSession };
@@ -97,6 +98,7 @@ export default {
     if (url.pathname.startsWith("/gi/")) return gameinfo(request, url, ctx);
     if (url.pathname.startsWith("/api/android/")) return handleAndroid(request, env, url);
     if (url.pathname.startsWith("/api/desktop/")) return handleDesktop(request, env, url);
+    if (url.pathname === "/api/installers" || url.pathname.startsWith("/api/installers/")) return handleInstallers(request, env, url);
     if (url.pathname.startsWith("/api/account/")) return handleAccount(request, env, url);
     if (url.pathname.startsWith("/api/")) {
       const response = await handleApi(request, env, url);
