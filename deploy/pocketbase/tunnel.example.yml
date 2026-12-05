@@ -1,0 +1,17 @@
+# Use a dedicated tunnel and its own private, mode-0600 credentials file.
+# Before publishing this hostname, put the entire hostname behind Cloudflare
+# Access (Service Auth only). Require the same specific service token at origin.
+tunnel: REPLACE_WITH_DEDICATED_TUNNEL_UUID
+credentials-file: /etc/albion-pocketbase/tunnel.json
+
+ingress:
+  - hostname: auth-api.albionscan.online
+    path: ^/api/(albion/enroll|collections/users/(auth-with-password|auth-refresh|request-password-reset|confirm-password-reset))$
+    service: http://127.0.0.1:18090
+    originRequest:
+      access:
+        required: true
+        teamName: REPLACE_WITH_TEAM_NAME
+        audTag:
+          - REPLACE_WITH_ACCESS_APPLICATION_AUDIENCE
+  - service: http_status:404

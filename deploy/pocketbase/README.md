@@ -18,3 +18,8 @@ node --test tests/pocketbase-account.test.mjs
 ```
 
 The mail sink only listens on 127.0.0.1. The test removes its database automatically.
+
+## Installation layout on Aeza
+`albion-pocketbase.service` is a standalone unit; it does not replace existing VPS services or occupy TCP 443. Install the verified binary and these two code directories in `/opt/albion-pocketbase/`, owned by root, writable only by root. Install the unit in `/etc/systemd/system/`. Set `PB_SETTINGS_KEY` (exactly 32 random ASCII characters) and `PB_ENROLL_KEY` (64 hex characters) via a private root-owned mode-0600 `/etc/albion-pocketbase/credentials.env`. Keep the encryption key separately in a secure backup alongside recoverable database backups. Check that the selected loopback port is not occupied before starting. Start only this service first; verify its loopback health and limits before enabling automatic startup.
+
+Do not share PocketBase's admin port or bootstrap link. For local setup, use a securely authenticated local/SSH admin session without changing the existing SSH configuration. If setting up a tunnel, use `tunnel.example.yml` as a reference for a **separate** tunnel; do not overwrite any existing Cloudflare configuration. Validate routing against public and admin paths while leaving the site feature disabled.
