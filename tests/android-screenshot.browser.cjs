@@ -50,15 +50,32 @@ const { chromium } = require("playwright");
       assert.equal((await p.evaluate(()=>JSON.parse(localStorage.inventoryLines)))[0].quantity,8);
       await panel.locator('[data-action="review"]').tap();
       await panel.getByText(en?"Check row 1":"Проверь строку 1",{exact:false}).waitFor();
-      await draft.fill("T4_WOOD | 13 | 1");
       for (let i=0;i<2;i++) {
+        await draft.fill("T4_WOOD | 13 | 1");
         await panel.locator('[data-action="review"]').tap();
-        const apply = p.locator("#inventory-transfer-apply");
-        await p.locator("#inventory-transfer-preview li").waitFor();
-        await apply.tap();
+        await p.locator("#bank-notice").getByText(en?"Items saved in the personal bank.":"Позиции сохранены в личном банке.").waitFor();
         assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.inventoryLines)),
           [{id:"T4_WOOD",quality:1,quantity:13},{id:"T4_CLOTH",quality:1,quantity:4}]);
+        assert.equal(await p.locator("#inventory-transfer").evaluate(el=>el.open),false);
       }
+      // Bridge the independently tested recognizer output to the real Android UI.
+      await p.route("**/icon-worker.js", route=>route.fulfill({contentType:"application/javascript",body:
+        `self.onmessage=()=>self.postMessage({results:[{x:100,y:100,scale:1,tier:4,enchantment:1,quality:4,
+          candidates:[{id:"T4_BAG@1",score:10}]}]})`}));
+      await panel.locator('[data-action="icons"]').tap();
+      const card = panel.locator("[data-icon-cards] fieldset");
+      await card.waitFor();
+      await p.waitForFunction(()=>!document.querySelector('[data-action="icons"]').disabled);
+      assert.equal(await card.locator("select").nth(0).inputValue(),"T4_BAG@1");
+      assert.equal(await card.locator("select").nth(1).inputValue(),"4");
+      await card.locator("input").fill("2");
+      await panel.locator('[data-action="save-icons"]').tap();
+      assert.deepEqual((await p.evaluate(()=>JSON.parse(localStorage.inventoryLines))).at(-1),
+        {id:"T4_BAG@1",quality:4,quantity:2});
+      await p.locator("[data-inventory-remove]").last().tap();
+      assert.equal((await p.evaluate(()=>JSON.parse(localStorage.inventoryLines))).length,2);
+      await p.locator("#bank-undo").tap();
+      assert.equal((await p.evaluate(()=>JSON.parse(localStorage.inventoryLines))).length,3);
       const add = p.getByRole("button",{name:en?"Add notification shortcut":"Добавить ярлык в уведомления"});
       const remove = p.getByRole("button",{name:en?"Remove notification shortcut":"Убрать ярлык из уведомлений"});
       await add.tap(); await remove.waitFor();

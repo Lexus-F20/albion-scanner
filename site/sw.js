@@ -1,7 +1,7 @@
 /* Сервис-воркер: приложение открывается мгновенно и без интернета (цены, конечно, нужны свежие из сети). */
-const VERSION = "v48-inventory-bound-books";
+const VERSION = "v52-personal-bank";
 const SHELL = [
-  "./", "index.html", "style.css?v=route-check-1", "terminal.css?v=deal-recheck-1", "img/terminal-hero.webp", "i18n.js?v=market-language-1", "funnel-client.js?v=public-domain-1", "scan-empty.js?v=1", "price-summary.js?v=1", "favorite-routes.js?v=1", "app.js?v=deal-recheck-1", "craft.js", "my.js", "pvp.js", "route.js?v=market-language-1", "analytics.js?v=market-language-1", "market.js", "ideas.js?v=trade-tools-1", "account.js", "account-nav.js?v=1", "journal.js", "earn.js?v=craft-links-1", "dashboard.js?v=terminal-1", "inventory.js?v=inventory-icons-1", "fishing.json",
+  "./", "index.html", "style.css?v=route-check-1", "terminal.css?v=deal-recheck-1", "img/terminal-hero.webp", "i18n.js?v=personal-bank-1", "funnel-client.js?v=public-domain-1", "scan-empty.js?v=1", "price-summary.js?v=1", "favorite-routes.js?v=1", "app.js?v=deal-recheck-1", "craft.js", "my.js", "pvp.js", "route.js?v=market-language-1", "analytics.js?v=market-language-1", "market.js", "ideas.js?v=trade-tools-1", "account.js", "account-nav.js?v=1", "journal.js", "earn.js?v=craft-links-1", "dashboard.js?v=terminal-1", "bank-sales.js?v=1", "inventory.js?v=personal-bank-1", "fishing.json",
   "manifest.webmanifest", "icons/albion-mark.svg", "icons/albion-96.png", "icons/albion-192.png", "icons/albion-512.png",
 ];
 

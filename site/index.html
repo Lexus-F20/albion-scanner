@@ -43,7 +43,7 @@
       <a href="#analytics" class="tab" data-tab="analytics">Аналитика</a>
       <a href="#my" class="tab" data-tab="my">Мой рынок</a>
       <a href="#pvp" class="tab" data-tab="pvp">PvP</a>
-      <a href="#inventory" class="tab" data-tab="inventory">Инвентарь</a>
+      <a href="#inventory" class="tab" data-tab="inventory">Личный банк</a>
       <a href="#help" class="tab" data-tab="help">Помощь</a>
     </nav>
     <div class="account-nav account-nav-header" data-account-nav data-no-i18n hidden>
@@ -832,8 +832,8 @@
 
   <!-- ===================== ПОМОЩЬ ===================== -->
   <section id="tab-inventory" class="page" hidden>
-    <div class="page-head"><div><h1>Оценка инвентаря и добычи</h1>
-      <p class="muted">Сравни чистую выручку от продажи в заявки. Котировки берутся с выбранного сервера.</p>
+    <div class="page-head"><div><h1>Личный банк</h1>
+      <p class="muted">Храни предметы и сравнивай, где их выгоднее продать. Для переноса на другое устройство используй синхронизацию по коду.</p>
     </div></div>
     <div class="panel">
       <details class="tool-details"><summary>Импорт скриншота</summary>
@@ -843,7 +843,7 @@
         <p id="ocr-status" role="status"></p>
         <label>Проверь строки: название или ID | количество | качество (1–5)
           <textarea id="ocr-review" rows="5"></textarea></label>
-        <button type="button" class="btn primary" id="ocr-import">Подтвердить импорт</button>
+        <button type="button" class="btn primary" id="ocr-import">Сохранить в личный банк</button>
       </details>
       <details class="tool-details" id="inventory-transfer" data-no-i18n>
         <summary id="inventory-transfer-title">Перенос инвентаря (JSON)</summary>
@@ -865,11 +865,15 @@
         <label class="field">Количество <input id="inventory-quantity" type="number" min="1" max="1000000" value="1" required></label>
         <button class="btn primary" type="submit">Добавить предмет</button>
       </form>
+      <h2 id="bank-items" tabindex="-1">Предметы в банке</h2>
+      <p id="bank-notice" role="status"></p>
+      <button id="bank-undo" type="button" class="btn ghost small" hidden>Вернуть предмет</button>
       <div class="table-wrap">
         <table class="prices"><thead><tr><th>Предмет</th><th>Качество</th><th class="num">Количество</th><th></th></tr></thead>
           <tbody id="inventory-lines"></tbody></table>
       </div>
     </div>
+    <section class="panel" id="bank-sales" data-no-i18n></section>
     <div class="panel">
       <form id="inventory-value-form" class="watch-form">
         <label class="field">Не старше, часов <input id="inventory-age" type="number" min="1" max="168" value="24" required></label>
@@ -973,7 +977,7 @@
   Фанатский проект. Не связан с Sandbox Interactive. Данные — Albion Online Data Project. Сайт ничего не делает в игре.
 </footer>
 
-<script defer src="i18n.js?v=market-language-1"></script>
+<script defer src="i18n.js?v=personal-bank-1"></script>
 <script defer src="funnel-client.js?v=public-domain-1"></script>
 <script defer src="scan-empty.js?v=1"></script>
 <script defer src="price-summary.js?v=1"></script>
@@ -992,7 +996,8 @@
 <script defer src="account-nav.js?v=1"></script>
 <script defer src="android-account-nav.js?v=1"></script>
 <script defer src="dashboard.js?v=terminal-1"></script>
-<script defer src="inventory.js?v=inventory-icons-1"></script>
+<script defer src="bank-sales.js?v=1"></script>
+<script defer src="inventory.js?v=personal-bank-1"></script>
 <dialog id="dealRecheck" aria-labelledby="dealRecheckTitle">
   <h2 id="dealRecheckTitle"></h2>
   <p id="dealRecheckRoute" class="muted"></p>

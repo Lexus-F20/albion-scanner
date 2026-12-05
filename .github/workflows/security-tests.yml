@@ -40,6 +40,7 @@ jobs:
           node tests/route-flow.browser.cjs
           node tests/deal-recheck.browser.cjs
           node tests/inventory-transfer.browser.cjs
+          node tests/bank-sales.browser.cjs
           node tests/android-account.browser.cjs
           npm --prefix app ci --ignore-scripts
           npm --prefix app run copy-web
