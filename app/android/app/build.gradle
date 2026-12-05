@@ -9,7 +9,12 @@ android {
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "app.albionscanner.trade"
+        manifestPlaceholders.albionAppLabel = "@string/app_name"
         if (project.hasProperty("standalone")) applicationIdSuffix ".standalone"
+        if (project.hasProperty("installPreview")) {
+            applicationIdSuffix ".preview"
+            manifestPlaceholders.albionAppLabel = "Albion Scanner (тест)"
+        }
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 7
