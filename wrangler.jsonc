@@ -11,7 +11,7 @@
     "run_worker_first": [
       "/gi/*", "/api/*", "/account", "/account/*", "/", "/index.html", "/google9438c891ad20734e.html",
       "/market", "/market/*", "/en/market", "/en/market/*", "/craft", "/craft/*", "/routes", "/routes/*",
-      "/black-market", "/black-market/*", "/farming", "/farming/*",
+      "/black-market", "/black-market/*", "/en/black-market", "/en/black-market/*", "/en/routes", "/en/routes/*", "/farming", "/farming/*",
       "/enchanting", "/enchanting/*", "/pvp", "/pvp/*", "/guides", "/guides/*"
     ]
   },
