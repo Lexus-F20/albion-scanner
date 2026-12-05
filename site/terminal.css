@@ -195,3 +195,23 @@
   }
   .terminal-hero-actions .btn { flex: 1 1 11rem; }
 }
+
+/* Web account actions; keep the five existing mobile tabs in place. */
+.account-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+.account-nav .btn { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+.account-nav .btn:disabled { opacity: .65; cursor: wait; }
+.account-nav-status { font-size: .75rem; }
+.account-nav-status:empty { display: none; }
+.account-nav-desktop { position: relative; }
+.account-nav-desktop .account-nav-status:not(:empty) {
+  position: absolute; z-index: 1; inset: calc(100% + 6px) 0 auto auto;
+  width: max-content; max-width: 220px; padding: 6px 9px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow);
+}
+.account-nav-mobile { display: none; }
+.account-nav-market { margin-block: .5rem; }
+@media (max-width: 720px) {
+  .account-nav-desktop { display: none; }
+  .account-nav-mobile { display: flex; grid-column: 1 / -1; }
+  .account-nav-mobile .account-nav-status { flex-basis: 100%; }
+}
