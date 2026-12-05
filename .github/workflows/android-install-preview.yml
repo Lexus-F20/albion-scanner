@@ -1,4 +1,4 @@
-name: Android install preview
+name: Android account install
 
 on:
   pull_request:
@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 18
     env:
-      PKG: app.albionscanner.trade.preview
+      PKG: app.albionscanner.trade.mobile
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,8 +34,13 @@ jobs:
           npm ci
           npm run sync
           cd android
-          bash gradlew -PinstallPreview assembleRelease
-      - name: Sign and verify the exact preview package
+          bash gradlew -PaccountMobile assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: albion-android-account-unsigned
+          path: app/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+      - name: Sign and verify the test copy
         run: |
           set -euo pipefail
           umask 077
@@ -57,10 +62,11 @@ jobs:
           grep -F "launchable-activity: name='app.albionscanner.trade.MainActivity'" "$RUNNER_TEMP/android-badging.txt"
           unzip -p "$apk" assets/public/index.html >"$RUNNER_TEMP/app-index.html"
           grep -q 'inventory.js?v=inventory-transfer-1' "$RUNNER_TEMP/app-index.html"
+          grep -q 'android-account-nav.js?v=1' "$RUNNER_TEMP/app-index.html"
           (cd dist && sha256sum Albion-Scanner-Android.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: albion-android-install-preview
+          name: albion-android-account-test
           path: dist/
           if-no-files-found: error
       - name: Enable emulator hardware acceleration

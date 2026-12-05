@@ -80,6 +80,9 @@
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (Object.hasOwn(english, node.nodeValue.trim())) staticNodes.push([node, node.nodeValue]);
   }
+  const androidProof = new URLSearchParams(location.hash.slice(1)).get("android");
+  const androidReturn = /^[a-f0-9]{64}$/.test(androidProof || "")
+    ? () => "/desktop/connect/#platform=android&lang=" + lang + "&p=" + androidProof : null;
   const viewURL = result => "/account/?lang=" + lang + (result ? "&result=" + result : "");
   const languageButton = get("account-language");
   let statusSource = "";
@@ -194,7 +197,7 @@
         return;
       }
       if (action === "login") {
-        location.replace(viewURL("verified"));
+        location.replace(androidReturn ? androidReturn() : viewURL("verified"));
       } else if (action === "password") {
         code = "";
         selectMode("login", true);
@@ -230,6 +233,7 @@
       }
       const userEmail = session.user?.email;
       if (typeof userEmail === "string" && userEmail.length > 0 && !(code && session.mode === "pocketbase")) {
+        if (androidReturn && session.mode === "pocketbase") { location.replace(androidReturn()); return; }
         email.textContent = userEmail;
         signedIn.hidden = false;
         setStatus(result === "verified" ? messages.get(result) : "");

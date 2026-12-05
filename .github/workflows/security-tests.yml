@@ -39,6 +39,7 @@ jobs:
           node tests/route-flow.browser.cjs
           node tests/deal-recheck.browser.cjs
           node tests/inventory-transfer.browser.cjs
+          node tests/android-account.browser.cjs
 
   published-assets:
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository

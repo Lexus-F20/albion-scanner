@@ -34,22 +34,32 @@ async function smallBody(request) {
   finally { reader.releaseLock(); }
 }
 
-export async function handleDesktop(request, env, url, account = handleAccount) {
+export function handleDesktop(request, env, url, account = handleAccount) {
+  return handlePairing(request, env, url, "desktop", account);
+}
+
+export function handleAndroid(request, env, url, account = handleAccount) {
+  return handlePairing(request, env, url, "android", account);
+}
+
+async function handlePairing(request, env, url, platform, account) {
   if (url.origin !== DESKTOP_ORIGIN) return json({ error: "not_found" }, 404);
   const path = url.pathname;
-  if (path === "/api/desktop/version" && request.method === "GET") return json(release);
-  const approve = path === "/api/desktop/approve";
-  if (request.method !== "POST" || (!approve && path !== "/api/desktop/status")) return json({ error: "not_found" }, 404);
+  const base = "/api/" + platform;
+  const desktop = platform === "desktop";
+  if (desktop && path === base + "/version" && request.method === "GET") return json(release);
+  const approve = path === base + "/approve";
+  if (request.method !== "POST" || (!approve && path !== base + "/status")) return json({ error: "not_found" }, 404);
   if (!env.ACCOUNT_SESSIONS || env.ACCOUNT_ENABLED !== "true") return json({ error: "unavailable" }, 503);
   const same = request.headers.get("Origin") === DESKTOP_ORIGIN;
   if (approve && (!same || (request.headers.has("Sec-Fetch-Site") && request.headers.get("Sec-Fetch-Site") !== "same-origin")))
     return json({ error: "origin" }, 403);
   if (!approve && request.headers.has("Origin")) return json({ error: "origin" }, 403);
   const input = await smallBody(request);
-  if (typeof input?.proof !== "string" || !opaque.test(input.proof) || !Number.isSafeInteger(input.version) || input.version < 1)
+  if (typeof input?.proof !== "string" || !opaque.test(input.proof) || (desktop && (!Number.isSafeInteger(input.version) || input.version < 1)))
     return json({ error: "bad_request" }, 400);
-  if (input.version < DESKTOP_MINIMUM) return json({ state: "update", ...release }, 426);
-  if (input.version > DESKTOP_LATEST) return json({ error: "unknown_version" }, 400);
+  if (desktop && input.version < DESKTOP_MINIMUM) return json({ state: "update", ...release }, 426);
+  if (desktop && input.version > DESKTOP_LATEST) return json({ error: "unknown_version" }, 400);
 
   try {
     const sessions = env.ACCOUNT_SESSIONS;
@@ -68,12 +78,12 @@ export async function handleDesktop(request, env, url, account = handleAccount) 
       const source = await hash(sid);
       // A local account partition identifier, not the email or session credential.
       const owner = await hash("albion-desktop-owner:v1:" + user.email.toLowerCase());
-      if (!(await session("desktop-v1:" + input.proof).approveDesktop(source, owner))) return json({ error: "already_approved" }, 409);
+      if (!(await session(platform + "-v1:" + input.proof).approveDesktop(source, owner))) return json({ error: "already_approved" }, 409);
       return json({ ok: true });
     }
-    const grant = await session("desktop-v1:" + await hash(input.proof)).desktopGrant();
-    if (!grant || !(await session(grant.source).desktopSourceActive())) return json({ state: "login", ...release });
-    return json({ state: "ready", owner: grant.owner, ...release });
+    const grant = await session(platform + "-v1:" + await hash(input.proof)).desktopGrant();
+    if (!grant || !(await session(grant.source).desktopSourceActive())) return json(desktop ? { state: "login", ...release } : { state: "login" });
+    return json(desktop ? { state: "ready", owner: grant.owner, ...release } : { state: "ready" });
   } catch {
     return json({ error: "unavailable" }, 503);
   }

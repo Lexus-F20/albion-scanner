@@ -1,20 +1,27 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const input = new URLSearchParams(location.hash.slice(1));
+const android = input.get("platform") === "android";
 const en = input.get("lang") === "en";
 const proof = input.get("p"), version = Number(input.get("v"));
-const valid = /^[a-f0-9]{64}$/.test(proof || "") && Number.isSafeInteger(version) && version >= 2;
+const valid = /^[a-f0-9]{64}$/.test(proof || "") && (android || (Number.isSafeInteger(version) && version >= 2));
 const t = (ru, english) => en ? english : ru;
 document.documentElement.lang = en ? "en" : "ru";
-document.querySelector("h1").textContent = t("Подключение Albion Scanner для Windows","Connect Albion Scanner for Windows");
-$("help").textContent = t("Разрешай вход только если сам только что открыл Albion Scanner на своём компьютере. Сверь код с тем, что показан в EXE.",
+document.querySelector("h1").textContent = android ? t("Вход в Albion Scanner на Android","Sign in to Albion Scanner on Android") : t("Подключение Albion Scanner для Windows","Connect Albion Scanner for Windows");
+$("help").textContent = android ? t("Разрешай вход только если сам нажал «Войти» в приложении Albion Scanner. Сверь код из приложения.",
+  "Only approve if you tapped Sign in inside Albion Scanner. Match the code shown in the app.") : t("Разрешай вход только если сам только что открыл Albion Scanner на своём компьютере. Сверь код с тем, что показан в EXE.",
   "Only approve if you just started Albion Scanner on your computer. Match the code shown in the app.");
 $("login").textContent = t("Войти на сайте", "Sign in on the website");
 $("login").href = "/account/?" + (en ? "lang=en" : "lang=ru");
 $("after").textContent = t("После входа вернись сюда и нажми «Разрешить доступ».","After signing in, come back here and click Allow access.");
 $("approve").textContent = t("Разрешить доступ","Allow access");
-if (!valid) $("result").textContent = t("Открой эту страницу из EXE.", "Open this page from the Windows app.");
+$("returnApp").firstElementChild.textContent = t("Вернуться в приложение","Return to the app");
+if (!valid) $("result").textContent = t("Открой эту страницу из приложения Albion Scanner.", "Open this page from the Albion Scanner app.");
 else {
+  if (android) {
+    $("login").removeAttribute("target");
+    $("login").href += "#android=" + proof;
+  }
   $("code").hidden = false;
   $("code").firstElementChild.textContent = t("Код:", "Code:");
   $("digits").textContent = proof.slice(0, 8).toUpperCase();
@@ -24,9 +31,10 @@ $("approve").onclick = async () => {
   $("approve").disabled = true;
   let success = false;
   try {
-    const response = await fetch("/api/desktop/approve", {method:"POST",
-      headers:{"Content-Type":"application/json"}, body:JSON.stringify({proof, version})});
+    const response = await fetch(android ? "/api/android/approve" : "/api/desktop/approve", {method:"POST",
+      headers:{"Content-Type":"application/json"}, body:JSON.stringify(android ? {proof} : {proof, version})});
     success = response.ok;
+    $("returnApp").hidden = !android || !success;
     $("result").textContent = success
       ? t("Доступ разрешён. Вернись в приложение.","Access granted. Return to the app.")
       : response.status === 401 ? t("Сначала войди на сайте, затем повтори.","Sign in on the website, then try again.")

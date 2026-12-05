@@ -3,7 +3,7 @@
  * Прокси: /gi/europe/..., /gi/west/..., /gi/east/... → gameinfo API. Только GET, ответы кэшируются на минуту.
  */
 import { handleApi, Store } from "./store.js";
-import { handleDesktop } from "./desktop.js";
+import { handleAndroid, handleDesktop } from "./desktop.js";
 import { handleAccount } from "./accounts.js";
 import { AccountSession } from "./account-session.js";
 export { Store, AccountSession };
@@ -95,6 +95,7 @@ export default {
       });
     }
     if (url.pathname.startsWith("/gi/")) return gameinfo(request, url, ctx);
+    if (url.pathname.startsWith("/api/android/")) return handleAndroid(request, env, url);
     if (url.pathname.startsWith("/api/desktop/")) return handleDesktop(request, env, url);
     if (url.pathname.startsWith("/api/account/")) return handleAccount(request, env, url);
     if (url.pathname.startsWith("/api/")) {
