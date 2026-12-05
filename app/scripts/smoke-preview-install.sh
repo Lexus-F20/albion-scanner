@@ -13,7 +13,8 @@ adb shell pm path "$pkg" | grep -q '^package:'
 adb shell am start -W -n "$pkg/app.albionscanner.trade.MainActivity" >"$RUNNER_TEMP/android-launch.txt"
 cat "$RUNNER_TEMP/android-launch.txt"
 grep -q 'Status: ok' "$RUNNER_TEMP/android-launch.txt"
-sleep 5
-adb shell pidof "$pkg"
-adb shell dumpsys activity activities >"$RUNNER_TEMP/android-activities.txt"
+# Require a live app process and foreground activity after the cold launch.
+# Bound each ADB call so an emulator transport failure is reported promptly.
+timeout 15 adb shell pidof "$pkg"
+timeout 15 adb shell dumpsys activity activities >"$RUNNER_TEMP/android-activities.txt"
 grep -E "topResumedActivity.*$pkg" "$RUNNER_TEMP/android-activities.txt"

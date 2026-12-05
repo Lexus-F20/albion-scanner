@@ -79,4 +79,5 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-boot-timeout: 360
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader -feature -Vulkan -camera-back none -memory 3072
           script: bash app/scripts/smoke-preview-install.sh
