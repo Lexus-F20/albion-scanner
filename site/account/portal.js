@@ -52,6 +52,15 @@
     "Не удалось связаться с сервисом входа. Попробуй ещё раз.": "Could not reach the sign-in service. Try again.",
     "Вход пока недоступен. Сканером можно пользоваться без аккаунта.": "Sign-in is not available yet. You can use the scanner without an account.",
     "Не удалось проверить вход. Обнови страницу или продолжи без аккаунта.": "Could not check your sign-in status. Reload the page or continue without an account.",
+    "Статистика регистраций": "Registration statistics",
+    "Общее число аккаунтов, подтверждённая почта и регистрации за последние семь суток.": "Total accounts, verified email addresses and registrations over the past seven days.",
+    "Всего зарегистрировано": "Total registrations",
+    "Подтвердили почту": "Verified email",
+    "Зарегистрировались за семь суток": "Registered over seven days",
+    "Обновить цифры": "Refresh counts",
+    "Проверяю статистику…": "Checking registration statistics…",
+    "Нет доступа к статистике.": "Registration statistics are not available to this account.",
+    "Статистика временно недоступна.": "Registration statistics are temporarily unavailable.",
     "Выполняем выход…": "Signing out…",
     "Не удалось выйти. Попробуй ещё раз.": "Could not sign out. Try again.",
     "Проверяем доступность входа…": "Checking sign-in availability…",
@@ -91,6 +100,46 @@
   const signedIn = get("account-signed-in");
   const email = get("account-email");
   const logout = get("account-logout");
+  const stats = get("account-registration-stats"), statRows = get("registration-totals");
+  const refreshStats = get("registration-refresh"), statInfo = get("registration-status");
+  let lastStats = null, statsMessage = "", statsRequest = 0;
+  function showStats() {
+    statRows.hidden = lastStats === null;
+    statInfo.textContent = translate(statsMessage);
+    statInfo.hidden = !statsMessage;
+    if (!lastStats) {
+      for (const id of ["registration-total", "registration-verified", "registration-recent"]) get(id).textContent = "";
+      return;
+    }
+    const number = new Intl.NumberFormat(lang);
+    get("registration-total").textContent = number.format(lastStats.total);
+    get("registration-verified").textContent = number.format(lastStats.verified);
+    get("registration-recent").textContent = number.format(lastStats.last7Days);
+  }
+  async function loadStats() {
+    if (stats.hidden || refreshStats.disabled) return;
+    const run = ++statsRequest;
+    refreshStats.disabled = true;
+    lastStats = null; statsMessage = "Проверяю статистику…"; showStats();
+    try {
+      const response = await fetch("/api/account/registration-stats", {
+        method: "POST", credentials: "same-origin", cache: "no-store", redirect: "error",
+      });
+      if (run !== statsRequest) return;
+      if (response.status === 403) {
+        statsMessage = "Нет доступа к статистике.";
+      } else {
+        const values = response.ok && await response.json();
+        if (run !== statsRequest) return;
+        if (!values || ![values.total, values.verified, values.last7Days].every(v => Number.isSafeInteger(v) && v >= 0) ||
+            values.verified > values.total || values.last7Days > values.total) throw new Error("unavailable");
+        lastStats = values; statsMessage = "";
+      }
+    } catch { if (run === statsRequest) statsMessage = "Статистика временно недоступна."; }
+    finally { if (run === statsRequest) { refreshStats.disabled = false; showStats(); } }
+  }
+  refreshStats.addEventListener("click", loadStats);
+  stats.addEventListener("toggle", () => { if (stats.open && !lastStats) void loadStats(); });
   const messages = new Map([
     ["verified", "Вход выполнен."],
     ["unverified", "Сначала подтверди почту по ссылке из письма, затем войди снова."],
@@ -139,6 +188,7 @@
     languageButton.setAttribute("aria-label", lang === "en" ? "Русская версия" : "English version");
     setStatus(statusSource);
     renderLabels(pbMode);
+    showStats();
   }
 
   languageButton.addEventListener("click", () => {
@@ -236,6 +286,7 @@
         if (androidReturn && session.mode === "pocketbase") { location.replace(androidReturn()); return; }
         email.textContent = userEmail;
         signedIn.hidden = false;
+        stats.hidden = session.mode !== "pocketbase";
         setStatus(result === "verified" ? messages.get(result) : "");
         return;
       }
@@ -253,6 +304,8 @@
 
   logout.addEventListener("click", async () => {
     logout.disabled = true;
+    ++statsRequest; refreshStats.disabled = false;
+    lastStats = null; statsMessage = ""; showStats();
     setStatus("Выполняем выход…");
     try {
       const response = await fetch("/api/account/logout", {

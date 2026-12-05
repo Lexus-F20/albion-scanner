@@ -179,3 +179,23 @@
 .portal-mode .btn[aria-pressed="true"] {
   outline: 1px solid var(--accent);
 }
+
+#account-registration-stats > summary {
+  cursor: pointer;
+  min-height: 36px;
+  line-height: 1.5;
+  font-weight: 700;
+}
+#registration-totals:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px 14px;
+}
+#registration-totals dd {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+#registration-refresh { margin-block-start: 10px; }

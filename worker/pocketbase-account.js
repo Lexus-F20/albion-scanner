@@ -125,6 +125,24 @@ export async function handlePocketBase(request, env, url, outbound) {
       if (sid) await (await obj(sid)).delete();
       return withCookie(json({ ok: true }), "", 0);
     }
+    if (route === "/api/account/registration-stats") {
+      const denied = () => json({ error: "Нет доступа к статистике." }, 403);
+      if (!sid) return denied();
+      const session = await obj(sid);
+      const token = await session.credential(REALM);
+      if (typeof token !== "string" || !jwt.test(token)) return denied();
+      const rate = await obj("pb:registration-stats:" + sid);
+      if (!(await rate.take(60, 12))) return json({ error: "Слишком много попыток. Попробуй через минуту." }, 429);
+      const reply = await call("/api/albion/enroll", { operation: "registrationStats" }, {
+        "X-Albion-Enroll": env.PB_ENROLL_KEY, Authorization: token,
+      });
+      if ([401, 403].includes(reply.status)) return denied();
+      if (!reply.ok) return json({ error: "Статистика временно недоступна." }, 503);
+      const { total, verified, last7Days } = await reply.json();
+      if (![total, verified, last7Days].every(x => Number.isSafeInteger(x) && x >= 0) ||
+          verified > total || last7Days > total) return json({ error: "Статистика временно недоступна." }, 503);
+      return json({ total, verified, last7Days });
+    }
     const action = route.slice("/api/account/".length);
     if (!["login", "signup", "reset", "password"].includes(action)) return json({ error: "Не найдено." }, 404);
     const input = await smallJson(request);

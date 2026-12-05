@@ -45,7 +45,7 @@ def run(binary, data, web, smtp):
     subprocess.run([*common, "superuser", "create", ADMIN, ADMIN_PASSWORD],
                    check=True, stdout=subprocess.DEVNULL)
     with subprocess.Popen([*common, "serve", "--http", f"127.0.0.1:{web}"],
-                          stdout=subprocess.DEVNULL, env={**os.environ, "PB_ENROLL_KEY": ENROLL_KEY}) as proc:
+                          stdout=subprocess.DEVNULL, env={**os.environ, "PB_ENROLL_KEY": ENROLL_KEY, "PB_STATS_OWNER_EMAIL": USER}) as proc:
         try:
             def call(path, body=None, token=None, expected=200, method=None, enroll=None):
                 headers = {"Content-Type": "application/json"}
@@ -118,6 +118,24 @@ def run(binary, data, web, smtp):
             assert session["record"]["verified"] is True
             call(ROUTE + "auth-refresh", {}, session["token"])
             print("PASS: signup via test mail sets chosen password and allows sign-in")
+
+            # Real counts, scoped to this synthetic loopback database.
+            stats = {"operation": "registrationStats"}
+            other = "ordinary@example.invalid"
+            regular = call(ROUTE + "records", {"email": other, "password": NEXT,
+                          "passwordConfirm": NEXT, "verified": True}, token=token)
+            regular_token = call(ROUTE + "auth-with-password", {"identity": other, "password": NEXT})["token"]
+            # Give one record an older creation timestamp, without touching auth data.
+            import sqlite3
+            with sqlite3.connect(Path(data) / "data.db") as db:
+                db.execute("UPDATE users SET created = '2020-01-01 00:00:00.000Z' WHERE id = ?", (regular["id"],))
+            call("/api/albion/enroll", stats, session["token"], expected=403)
+            call("/api/albion/enroll", stats, expected=403, enroll=ENROLL_KEY)
+            call("/api/albion/enroll", stats, regular_token, expected=403, enroll=ENROLL_KEY)
+            call("/api/albion/enroll", stats, token, expected=403, enroll=ENROLL_KEY)
+            counts = call("/api/albion/enroll", stats, session["token"], enroll=ENROLL_KEY)
+            assert counts == {"total": 2, "verified": 2, "last7Days": 1}, counts
+            print("PASS: owner-only aggregate, ordinary users and superuser tokens denied")
             second = set_password(NEXT)
             assert first != second
             login(PASSWORD, 400)
