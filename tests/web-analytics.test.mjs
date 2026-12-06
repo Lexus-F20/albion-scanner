@@ -13,10 +13,10 @@ const src = (await read('worker/index.js')).replace(
 const { default: worker } = await import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
 const origin = 'https://albion-scanner.alexromanov432.workers.dev';
 const publicOrigin = 'https://albionscan.online';
-const beacon = /https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js/g;
+const loader = /\/site-privacy\.js\?v=1/g;
 const html = '<html><head><title>Test</title></head><body>Content</body></html>';
 
-test('production pages receive exactly one beacon, unlike previews or assets', async t => {
+test('production pages receive exactly one privacy-aware loader, unlike previews or assets', async t => {
   const original = globalThis.HTMLRewriter;
   t.after(() => { if (original) globalThis.HTMLRewriter = original; else delete globalThis.HTMLRewriter; });
   globalThis.HTMLRewriter = class {
@@ -45,8 +45,9 @@ test('production pages receive exactly one beacon, unlike previews or assets', a
   );
   for (const base of [origin, publicOrigin]) for (const path of ['/', '/index.html', '/craft/', '/market/t4_bag/', '/guides/refining/']) {
     const body = await (await fetchSite(base + path)).text();
-    assert.equal([...body.matchAll(beacon)].length, 1, path);
-    assert.match(body, /data-cf-beacon='\{"token":"[a-f0-9]{32}"\}'><\/script><\/body>/);
+    assert.equal([...body.matchAll(loader)].length, 1, path);
+    assert.match(body, /data-analytics-token="[a-f0-9]{32}"><\/script><\/body>/);
+    assert.ok(!body.includes("cloudflareinsights.com"));
     assert.equal(body.includes('property="og:url"'), path === '/' || path === '/index.html');
     if (path === '/' || path === '/index.html') {
       assert.ok(body.includes('property="og:url" content="' + publicOrigin + '/"'));
@@ -61,8 +62,11 @@ test('production pages receive exactly one beacon, unlike previews or assets', a
     ['https://preview-' + new URL(origin).hostname + '/', {}],
     [origin + '/missing/', {status: 404}],
     [origin + '/api/test', {}],
+    [publicOrigin + '/privacy/', {}],
+    [publicOrigin + '/en/privacy/', {}],
+    [publicOrigin + '/account/lite/', {}],
     [origin + '/style.css', {type: 'text/css'}],
-  ]) assert.equal([...(await (await fetchSite(url, options)).text()).matchAll(beacon)].length, 0, url);
+  ]) assert.equal([...(await (await fetchSite(url, options)).text()).matchAll(loader)].length, 0, url);
 });
 
 test('every page in the sitemap uses Worker routing, and the Android web bundle has no beacon', async () => {
@@ -73,7 +77,7 @@ test('every page in the sitemap uses Worker routing, and the Android web bundle 
   assert.ok(paths.length > 10);
   for (const path of paths) {
     assert.ok(routes.some(route => route === path || (route.endsWith('*') && path.startsWith(route.slice(0, -1)))), path);
-    assert.equal([...(await read('site' + path + 'index.html')).matchAll(beacon)].length, 0, path);
+    assert.equal([...(await read('site' + path + 'index.html')).matchAll(loader)].length, 0, path);
   }
   assert.ok(!routes.includes('/*'));
 });

@@ -71,11 +71,17 @@ function decorate(res, url, env) {
                 `<meta property="og:image:type" content="image/jpeg"><meta property="og:image:alt" content="Albion Scanner: цены по городам, Чёрный рынок и прибыль рейса"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:image" content="${shareOrigin}/og-albionscan.jpg">`, { html: true });
     },
   });
-  if (isProduction) {
+  if (isProduction && !/^\/(?:en\/)?privacy(?:\/|$)/.test(url.pathname)) {
     const token = /^[a-f0-9]{32}$/i.test(env.CF_BEACON_TOKEN || "") ? env.CF_BEACON_TOKEN : PUBLIC_BEACON_TOKEN;
     rewriter.on("body", {
       element(el) {
-        el.append(`<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"${token}"}'></script>`, { html: true });
+        if (!isHome) {
+          const en = url.pathname.startsWith("/en/");
+          el.append(en
+            ? '<div class="wrap footer muted"><a href="/en/privacy/">Cookies and privacy</a></div>'
+            : '<div class="wrap footer muted"><a href="/privacy/">Файлы cookie и приватность</a></div>', { html: true });
+        }
+        el.append(`<script defer src="/site-privacy.js?v=1" data-analytics-token="${token}"></script>`, { html: true });
       },
     });
   }
