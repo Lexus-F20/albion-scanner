@@ -71,7 +71,17 @@ function decorate(res, url, env) {
                 `<meta property="og:image:type" content="image/jpeg"><meta property="og:image:alt" content="Albion Scanner: цены по городам, Чёрный рынок и прибыль рейса"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:image" content="${shareOrigin}/og-albionscan.jpg">`, { html: true });
     },
   });
-  if (isProduction && !/^\/(?:en\/)?privacy(?:\/|$)/.test(url.pathname)) {
+  const isPrivacy = /^\/(?:en\/)?privacy(?:\/|$)/.test(url.pathname);
+  if (isProduction) {
+    // Permit the app's manually controlled beacon, not Cloudflare's edge-injected
+    // versioned /beacon.min.js/... tag. Keep same-origin challenge scripts and
+    // the existing on-demand OCR script available.
+    res = new Response(res.body, res);
+    res.headers.append("Content-Security-Policy", isPrivacy
+      ? "script-src-elem 'self'"
+      : "script-src-elem 'self' 'unsafe-inline' https://static.cloudflareinsights.com/beacon.min.js https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js");
+  }
+  if (isProduction && !isPrivacy) {
     const token = /^[a-f0-9]{32}$/i.test(env.CF_BEACON_TOKEN || "") ? env.CF_BEACON_TOKEN : PUBLIC_BEACON_TOKEN;
     rewriter.on("body", {
       element(el) {

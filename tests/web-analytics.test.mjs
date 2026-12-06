@@ -44,7 +44,10 @@ test('production pages receive exactly one privacy-aware loader, unlike previews
     {},
   );
   for (const base of [origin, publicOrigin]) for (const path of ['/', '/index.html', '/craft/', '/market/t4_bag/', '/guides/refining/']) {
-    const body = await (await fetchSite(base + path)).text();
+    const response = await fetchSite(base + path);
+    assert.match(response.headers.get('Content-Security-Policy'), /script-src-elem 'self'/);
+    assert.match(response.headers.get('Content-Security-Policy'), /beacon\.min\.js(?: |$)/);
+    const body = await response.text();
     assert.equal([...body.matchAll(loader)].length, 1, path);
     assert.match(body, /data-analytics-token="[a-f0-9]{32}"><\/script><\/body>/);
     assert.ok(!body.includes("cloudflareinsights.com"));
@@ -54,6 +57,10 @@ test('production pages receive exactly one privacy-aware loader, unlike previews
       assert.deepEqual([...body.matchAll(/<meta property="og:image" content="([^"]+)"/g)].map(m => m[1]), [publicOrigin + '/og-albionscan.jpg']);
       assert.ok(body.includes('property="og:image:alt"'));
     }
+  }
+  for (const path of ['/privacy/', '/en/privacy/']) {
+    const response = await fetchSite(publicOrigin + path);
+    assert.equal(response.headers.get('Content-Security-Policy'), "script-src-elem 'self'");
   }
   const override = 'a'.repeat(32);
   assert.ok((await (await fetchSite(origin + '/', {token: override})).text()).includes(override));
@@ -79,5 +86,6 @@ test('every page in the sitemap uses Worker routing, and the Android web bundle 
     assert.ok(routes.some(route => route === path || (route.endsWith('*') && path.startsWith(route.slice(0, -1)))), path);
     assert.equal([...(await read('site' + path + 'index.html')).matchAll(loader)].length, 0, path);
   }
+  for (const path of ['/privacy/*', '/en/privacy/*']) assert.ok(routes.includes(path));
   assert.ok(!routes.includes('/*'));
 });

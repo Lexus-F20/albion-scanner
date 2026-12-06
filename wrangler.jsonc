@@ -13,6 +13,7 @@
       "/market", "/market/*", "/en/market", "/en/market/*", "/craft", "/craft/*", "/routes", "/routes/*",
       "/black-market", "/black-market/*", "/en/black-market", "/en/black-market/*", "/en/routes", "/en/routes/*", "/farming", "/farming/*",
       "/enchanting", "/enchanting/*", "/pvp", "/pvp/*", "/guides", "/guides/*",
+      "/privacy", "/privacy/*", "/en/privacy", "/en/privacy/*",
       "/inventory", "/inventory/*", "/en/inventory", "/en/inventory/*", "/en/guides/*"
     ]
   },
