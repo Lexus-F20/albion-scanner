@@ -226,3 +226,17 @@ test('homepage states the site identity and exposes crawlable localized section 
     for (const prefix of ['', '/en']) assert.ok(sitemap.includes(`<loc>${origin}${prefix}/${slug}/</loc>`));
   }
 });
+
+test('market hubs have contextual links from the homepage and trading guides', async () => {
+  const home = await read('site/index.html');
+  assert.match(home, /<a id="dashboard-market-guide" href="\/market\/" data-en-href="\/en\/market\/">[^<]+<\/a>/);
+  for (const [guide, path] of [
+    ['guides/first-trade', '/market/'],
+    ['guides/fishing-income', '/market/'],
+    ['en/guides/fishing-income', '/en/market/'],
+  ]) {
+    const page = await read(`site/${guide}/index.html`);
+    const main = page.split('<main')[1].split('</main>')[0];
+    assert.equal(main.split(`href="${path}"`).length, 2, guide);
+  }
+});

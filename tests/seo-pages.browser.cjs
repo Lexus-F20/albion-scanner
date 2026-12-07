@@ -28,6 +28,15 @@ const { chromium } = require("playwright");
       assert.deepEqual(links.map(([href]) => href), ["market","black-market","routes","inventory"].map(slug => (lang === "en" ? "/en/" : "/") + slug + "/"));
       assert.ok(links.every(([, label]) => /[А-Яа-яЁё]/.test(label) === (lang === "ru")));
       await narrow(lang + " home shortcuts");
+      const hero = page.locator("#dashboard-market-guide");
+      const marketPath = lang === "en" ? "/en/market/" : "/market/";
+      assert.equal(await hero.getAttribute("href"), marketPath);
+      assert.equal(await hero.textContent(), lang === "en" ? "Compare city prices" : "Сравни цены по городам");
+      await hero.tap();
+      await page.waitForURL(base + marketPath);
+      assert.equal(await page.locator("html").getAttribute("lang"), lang);
+      await page.goBack();
+      await nav.waitFor();
       await nav.locator("a").last().tap();
       await page.waitForURL(base + (lang === "en" ? "/en/inventory/" : "/inventory/"));
     }
@@ -95,6 +104,10 @@ const { chromium } = require("playwright");
       assert.equal(await page.locator("#fish-panel").evaluate(el=>el.open),true);
       await page.waitForFunction(()=>document.activeElement?.id==="inventory-value-form");
       await narrow(path + " catch calculator");
+      await page.goto(base + path);
+      const marketPath = path.startsWith("/en/") ? "/en/market/" : "/market/";
+      await page.locator(`main a[href="${marketPath}"]`).tap();
+      await page.waitForURL(base + marketPath);
     }
     let marketMode = "prices", marketRequests = 0;
     await page.route(/albion-online-data\.com\/api\/v2\/stats\/prices\/(T4_BAG|T4_METALBAR)\.json/, route => {
