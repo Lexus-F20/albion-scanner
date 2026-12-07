@@ -14,7 +14,7 @@ const I18N = {
   "Вход в аккаунт Albion Scanner": "Sign in to Albion Scanner",
   "Торговый сканер Albion Online": "Albion Online trading scanner",
   "РЫНОК ALBION ONLINE": "ALBION ONLINE MARKET",
-  "Сравни цены по городам и на Чёрном рынке. Узнай, сколько принесёт рейс после комиссий и расходов.": "Compare city and Black Market prices. See what a haul earns after fees and travel costs.",
+  "и узнай, сколько принесёт рейс после комиссий и расходов.": "and see what a haul earns after fees and travel costs.",
   "Избранное": "Favorites",
   "Сравни цены по городам, найди сделки и оцени чистую прибыль рейса. Рынки Европы, Америки и Азии.": "Compare city prices, find deals and estimate net trip profit. Europe, Americas and Asia markets.",
   "С чего начать торговлю в Albion Online": "Getting started with trading in Albion Online",
@@ -470,7 +470,7 @@ function initI18n() {
   if (LANG !== "en") return;
   document.documentElement.lang = "en";
   document.title = trText(document.title);
-  for (const link of document.querySelectorAll(".home-section-links a[data-en-href]")) {
+  for (const link of document.querySelectorAll("#dashboard-market-guide[data-en-href], .home-section-links a[data-en-href]")) {
     link.setAttribute("href", link.dataset.enHref);
   }
   trNode(document.body);
